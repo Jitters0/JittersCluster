@@ -65,6 +65,21 @@ const ZEIGER_KEYS = {
     concours: ['concoursFace', 'concoursMids', 'concoursLeft'],
 };
 const ZEIGER_GENERAL = ['engine', 'redFrom', 'yellowFrom', 'startAnim', 'gearLetter', 'shiftX', 'warnTyre', 'needleMotion', 'rpmPoll', 'slotWatch'];
+// the Zeiger tab's own short names: the settings' labels are written for a list and are too long beside a switch or a stepper
+const ZEIGER_SHORT = {
+    weather: "Today's weather (internet)", redFrom: 'Red zone from', yellowFrom: 'Yellow zone from', shiftFlash: 'Shift flash',
+    startAnim: 'Start animation', gearLetter: "Leave BMW's gear letter open", shiftX: 'Theme position', bcButton: 'BC button on the stalk',
+    slotWatch: "Watch BMW's slots (test)", warnTyre: 'Tyre pressure warning', concoursMids: 'Small speed numbers',
+    rpmPoll: 'Revs every 40 ms (test)',
+};
+/** a Zeiger number setting's value, in its own unit (the rpm of the general rows was every number's before Dec 11 2026) */
+function zeigerNum(k, v) {
+    if (k === 'redFrom') return v ? fmtInt(v) + ' rpm' : "The engine's";
+    if (k === 'yellowFrom') return v ? fmtInt(v) + ' rpm' : '500 under red';
+    if (k === 'shiftX') return (v > 0 ? '+' : '') + v + ' px';
+    if (k === 'warnTyre') return v ? Number(v).toFixed(1) + ' bar' : 'Off';
+    return String(v);
+}
 
 // the kit's own chrome (header, bar, Settings sheet) in BMW blue, to match the page
 Object.assign(themes.THEMES.m_tricolour, { sel: C.blue, selText: '#ffffff', accent2: C.blueHi, bg: C.bg });
@@ -749,9 +764,9 @@ class Page {
             const col = Math.floor(i / per);
             if (col > 1) return;
             const x = CX + (col ? colW + 24 : 0), y = 84 + (i % per) * pitch;
-            const s = this.item(k), name = s.label.replace(/^Zeiger:? /, '').replace(/^([a-z])/, (m) => m.toUpperCase());
+            const s = this.item(k), name = ZEIGER_SHORT[k] || s.label.replace(/^Zeiger( [A-Za-z ]+)?:? /, '').replace(/^([a-z])/, (m) => m.toUpperCase());
             if (s.type === 'bool') this.toggleRow(cv, x, y, colW, name, k, h);
-            else if (s.type === 'number') this.stepRow(cv, x, y, colW, name, k, null, h);
+            else if (s.type === 'number') this.stepRow(cv, x, y, colW, name, k, (v) => zeigerNum(k, v), h);
             else this.pickRow(cv, x, y, colW, name, k, null, h);
         });
         if (!z) cv.text('Pick a Zeiger theme on the Themes tab: its own choices show here.', CX, bottom - 30, 16, C.dim, { literal: true });

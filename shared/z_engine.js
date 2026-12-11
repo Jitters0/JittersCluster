@@ -109,6 +109,13 @@ class ZeigerEngine {
         // made with the theme already set: its first build is that theme (a change right after start built twice)
         if (!this.hud) { this._make(name); return; }
         this.settings.setLayout(name || 'off');
+        // turned off for one of our themes: Zeiger drops its layers now, not 30 ms later (its _rebuildSoon), so ours,
+        // built right after this, don't meet its pixel memory still in use (the Car test then the Calibration grid
+        // lost a layer to "the service's pixel memory is full")
+        if (!name && this.hud.rebuildT) {
+            clearTimeout(this.hud.rebuildT); this.hud.rebuildT = null;
+            try { this.hud._rebuild(); } catch (e) { this.log.warn('Zeiger: turning off: ' + (e && e.message || e)); }
+        }
     }
 
     /** One status line for the page (null when no Zeiger theme shows). */

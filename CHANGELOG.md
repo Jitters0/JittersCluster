@@ -2,6 +2,14 @@
 
 Newest first. Dates are when the build was pushed.
 
+## Dec 11 2026 (JittersCluster 1.2.1)
+
+Fixes from a second check of 1.2.0 before it goes into a car.
+
+- **S58 Race's gallery picture was an empty file**, so its card showed only its name. Made again (holiday lights off, mph as by default).
+- **Zeiger tab:** every number row said "rpm" (Theme position "0 rpm", Tyre pressure warning "2 rpm"). Now each shows its own unit: "0 px", "2.0 bar", and "The engine's" / "500 under red" / "Off" for 0. The long setting names ran under the switches and values, so the tab has short names of its own; the theme's own rows drop the "Zeiger <theme>:" prefix the tab's header already says.
+- Leaving a Zeiger theme for one of ours dropped Zeiger's layers only 30 ms later, after ours were made: right after Zeiger's Car test the Calibration grid lost a layer to "the service's pixel memory is full". Zeiger now clears its layers at once when it turns off.
+
 ## Dec 11 2026 (JittersCluster 1.2.0)
 
 - **11 new themes, 49 in all.**

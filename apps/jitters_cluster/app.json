@@ -2,7 +2,7 @@
   "id": "jitters_cluster",
   "title": "JittersCluster",
   "description": "Redraws the instrument cluster in one of 38 themes: Cluster Themes' GT3, M, M view, Vector, Sport, Minimal, Track, Drag, Rally, Retro 80s, Cruise, Dyno and Ribbon, plus KurdBimmer's Apex, Alpina, Concept, Live Cockpit, E46 M3, M Dials, Radar, Starlight and more. Restart the cluster from the app when it goes black. Needs cluster-render.",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "vendor": "custom",
   "loggingId": "OAC1",
   "maxDiskUsage": 67108864,
