@@ -468,6 +468,11 @@ uniform vec4 u_segMax;    // segments per bar
 uniform float u_segSlant; // px each segment leans
 uniform vec4 u_hole;      // the map window x, y, w, h px, already inset (w 0 = none): cut see-through over the map
 uniform float u_holeR;    // its corner radius px
+uniform float u_style;    // 0 = the M8's hatched bezel, 1 = the M3's spine and tick ladder
+uniform float u_fillOnly; // 1 = draw only the live tank and level bar (the bracket is a sprite)
+uniform float u_level;    // the live level line's half thickness in px (a layout may thicken it)
+uniform float u_inner;    // the gauge band's inner circle (180 = the M8's fat wedge, larger = slimmer)
+uniform float u_band;     // the M3 cell's width px (a rare type: lowercase comments only)
 
 const float PI = 3.14159265;
 
@@ -574,6 +579,7 @@ vec4 gauge(vec2 p, vec4 g, float zones, vec4 c) {
     vec2 q = (p - g.xy) / k;
     if (q.x < -140.0 || q.x > 70.0 || q.y < -22.0 || q.y > 140.0) return c;
     float v = clamp(g.w, 0.0, 1.0);
+    float hasV = step(0.0, g.w);           // negative = the car sends no value: draw the bracket, not a level
     // the shared end cuts: the top at y -10, the bottom along a ray from the bezel's centre
     vec2 qb = q - vec2(-13.0, 11.0);
     float ae = radians(zones > 0.5 ? 100.0 : 75.0);
@@ -583,25 +589,56 @@ vec4 gauge(vec2 p, vec4 g, float zones, vec4 c) {
     float bez = rIn(min(rb - 112.5, 124.0 - rb), ends, 2.0);
     if (bez > -1.5) {
         float ab = atan(qb.y, qb.x);
-        float hatch = step(0.5, fract(ab * 30.0));
-        float edge = cov(abs(bez) * k - 0.8);
-        c = over(vec4(0.8, 0.82, 0.88, min(1.0, cov(-bez * k) * (0.4 + 0.35 * hatch) + 0.7 * edge)), c);
+        if (u_style > 0.5) {
+            // the M3's bracket: a single bright spine on the outside, with a fine ladder of radial ticks inside it
+            // (every fifth tick reaches closer to the glass). No hatching: that is the M8's chrome bezel.
+            float tstep = 0.034;                                         // radians between ticks
+            if (u_style < 0.5) { c = c; }                               // (the M3 draws its ladder over the cell instead)
+            float fr = abs(fract(ab / tstep) - 0.5) * tstep * rb;        // px to the nearest tick
+            float major = step(0.5, fract(ab / (tstep * 4.0)));
+            float tickEnd = mix(116.0, 119.0, major);
+            float tick = cov(fr * k - 0.7) * smoothstep(112.0, 114.0, rb) * (1.0 - smoothstep(tickEnd - 0.8, tickEnd, rb));
+            c = over(vec4(0.84, 0.87, 0.92, 0.75 * tick), c);   // the bracket's own outline is the only line
+        } else {
+            float hatch = step(0.5, fract(ab * 30.0));
+            float edge = cov(abs(bez) * k - 0.8);
+            c = over(vec4(0.8, 0.82, 0.88, min(1.0, cov(-bez * k) * (0.4 + 0.35 * hatch) + 0.7 * edge)), c);
+        }
     }
-    // the glass
-    float dOut = 120.0 - length(q);
-    float dIn = length(q - vec2(57.0, -68.0)) - 180.0;
+    // the glass: the M8 cuts it from a big circle set off-centre (a wedge); the M3 needs a slim
+    // constant-width crescent that clears the tick ladder, so it swaps in a concentric annulus
+    float rout = mix(120.0, 119.0, step(0.5, u_style));
+    float rglass = length(q);
+    float dOut = rout - rglass;
+    float dIn = u_style > 0.5
+        ? rglass - (rout - clamp(u_band, 4.0, 26.0))
+        : length(q - vec2(57.0, -68.0)) - u_inner;
     float inside = rIn(min(dOut, dIn), ends, 2.0);
     if (inside > -1.5) {
         float f = clamp(dOut / max(dOut + max(dIn, 0.0), 1.0), 0.0, 1.0);        // 0 at the outer edge, 1 at the inner
         float yv = zones > 0.5 ? mix(97.0, 7.0, v) : mix(100.0, 2.0, v);
-        float lit = clamp((q.y - yv) * k + 0.5, 0.0, 1.0);                        // below the level line
-        vec4 dark = vec4(0.55, 0.57, 0.63, 0.16);
-        vec4 bright = vec4(mix(vec3(0.96, 0.97, 0.99), vec3(0.55, 0.57, 0.63), f), mix(1.0, 0.55, f));
-        vec4 glass = mix(dark, bright, lit);
+        float lit = clamp((q.y - yv) * k + 0.5, 0.0, 1.0) * hasV;                 // below the level line
         float a = cov(-inside * k);
-        c = over(vec4(glass.rgb, glass.a * a), c);
-        c = over(vec4(0.85, 0.87, 0.92, 0.45 * cov(abs(inside * k) - 0.6) * (1.0 - lit)), c);   // the unlit glass's outline
-        c = over(vec4(u_red, a * cov(abs(q.y - yv) * k - 1.2)), c);                              // the level, inside the glass only
+        if (u_style > 0.5) {
+            // The reference's gauge is a hairline bracket, not a filled cell: the fuel reads as a light tank
+            // block at the low end (fine radial hatching) with a thick red bar on the level, and the bracket
+            // itself is one bright line. No dark glass, no chrome — that is the M8's.
+            float gt = clamp((q.y - yv) * k * 0.30 + 0.72, 0.0, 1.0);
+            float hatch2 = step(0.5, fract(atan(q.y, q.x) * 26.0));
+            vec3 tank = mix(vec3(0.40, 0.42, 0.46), vec3(0.88, 0.90, 0.93), gt);
+            // level only: the bracket's outline is the baked sprite, so the frame must not be drawn here
+            c = over(vec4(tank, (0.42 + 0.14 * hatch2) * a * lit), c);
+            c = over(vec4(u_red, a * cov(abs(q.y - yv) * k - 4.2) * hasV), c);
+            if (u_fillOnly < 0.5) c = over(vec4(0.90, 0.92, 0.96, 0.92 * cov(abs(inside) * k - 0.9)), c);
+            // the reference's bracket carries no ladder at all
+        } else {
+            vec4 dark = vec4(0.55, 0.57, 0.63, 0.16);
+            vec4 bright = vec4(mix(vec3(0.96, 0.97, 0.99), vec3(0.55, 0.57, 0.63), f), mix(1.0, 0.55, f));
+            vec4 glass = mix(dark, bright, lit);
+            c = over(vec4(glass.rgb, glass.a * a), c);
+            c = over(vec4(0.85, 0.87, 0.92, 0.45 * cov(abs(inside * k) - 0.6) * (1.0 - lit)), c);
+            c = over(vec4(u_red, a * cov(abs(q.y - yv) * k - u_level) * hasV), c);
+        }
     }
     return c;
 }
@@ -621,6 +658,13 @@ void main() {
         float l = segD(p, u_line.xy + vec2(6.0, 0.0), u_line.xy + vec2(u_line.w, 0.0)) - 2.0 - 1.2 * clamp((p.x - u_line.x) / u_line.w, 0.0, 1.0);
         float r = segD(p, u_line.zy - vec2(u_line.w, 0.0), u_line.zy - vec2(6.0, 0.0)) - 2.0 - 1.2 * clamp((u_line.z - p.x) / u_line.w, 0.0, 1.0);
         c = over(vec4(0.95, 0.96, 0.98, cov(min(l, r))), c);
+        if (u_style > 0.5) {
+            // slanted slabs instead of round caps, with a thin stroke just outside each one
+            float sl = max(abs(p.y - u_line.y) - 5.0, abs(p.x - (u_line.x + 4.0 + (p.y - u_line.y) * 0.9)) - 11.0);
+            float sr = max(abs(p.y - u_line.y) - 5.0, abs(p.x - (u_line.z - 4.0 - (p.y - u_line.y) * 0.9)) - 11.0);
+            c = over(vec4(0.02, 0.02, 0.03, cov(sl) + cov(sr)), c);
+            c = over(vec4(0.95, 0.96, 0.98, cov(sl + 3.0) + cov(sr + 3.0)), c);
+        }
     }
 
     c = tyreBlock(p, c);
@@ -678,6 +722,7 @@ uniform float u_value;    // 0..1
 uniform float u_orange;   // 0..1, orange dashes from here
 uniform float u_redFrom;  // 0..1, red dashes from here (the redline)
 uniform float u_shiftNow;
+uniform float u_style;    // 0 = the M8's bar, 1 = the M3's (two tick lengths, hatched red zone)
 uniform vec3 u_red;
 
 float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
@@ -700,20 +745,82 @@ void main() {
     float d = (p.x - xo) / sqrt(1.0 + slope * slope);      // + = into the blade, towards the middle
     float t = (y0 - p.y) / (y0 - y8);
     float w = mix(u_wid.x, u_wid.y, clamp(t, 0.0, 1.0)) + u_wid.z * exp(-dy * dy / 22000.0);
+    // The M3's outline folds INWARD at every major tick and comes back: the reference's outline is not a smooth
+    // arc with bars laid on it, the bars are part of the path. Perturbing d here bends the rim, the band and
+    // both outlines together, which is what makes the fold read as one edge.
+    if (u_style > 0.5) {
+        float kk = clamp(t, 0.0, 1.0) * u_ticks;
+        float dm = abs(fract(kk + 0.5) - 0.5) * 2.0;
+        d -= 2.8 * exp(-dm * dm / 0.008);
+    }
     vec4 c = vec4(0.0);
+    if (u_style > 1.5) {
+        // Needle-only mode: the dial is a baked sprite, so this layer paints just the live marker — the red
+        // block the reference shows at the idle speed — and nothing else.
+        if (t >= 0.0 && t <= 1.0) {
+            float yn2 = y0 - u_value * (y0 - y8);       // the marker's height for this rpm
+            float inBand2 = clamp(d + 0.5, 0.0, 1.0) * clamp(w - d + 0.5, 0.0, 1.0);
+            float below = step(yn2, p.y);                       // 1 below the marker, 0 above
+            // the M8's own rev band, reused verbatim: a light grey sheet below the needle that fades
+            // towards the inner edge, so the fill reads as the M view's band rather than a flat overlay
+            float across2 = clamp(d / max(w, 1.0), 0.0, 1.0);
+            // this layer composites over black (the dial itself is a sprite), so the M8's 0.34 alpha would
+            // read as near-black here: keep its gradient, raise the sheet to an opaque grey
+            float strip = step(-1.0, d) * step(d, w + 1.0);
+            vec4 g2 = below * strip * vec4(mix(vec3(0.80, 0.82, 0.86), vec3(0.44, 0.46, 0.50), across2),
+                                           mix(0.92, 0.80, across2));
+            float dmn = p.y - yn2;
+            float bar = cov(abs(dmn) - 6.0);                    // the reference's soft red bar
+            g2 = over(vec4(mix(u_red, vec3(1.0, 0.45, 0.4), 0.25 * cov(abs(dmn) - 3.0)),
+                           (bar + 0.30 * exp(-abs(dmn) / 11.0)) * inBand2), g2);
+            c = g2;
+        }
+        gl_FragColor = c;
+        return;
+    }
     if (t >= 0.0 && t <= 1.0) {
         float inBand = clamp(d + 0.5, 0.0, 1.0) * clamp(w - d + 0.5, 0.0, 1.0);
         float across = clamp(d / w, 0.0, 1.0);
         float yn = y0 - u_value * (y0 - y8);
         vec4 g = vec4(0.62, 0.67, 0.74, mix(0.42, 0.06, across));          // empty glass (bright at the outer edge, as the M8's)
-        if (p.y > yn) g = u_shiftNow > 0.5 ? vec4(u_red * 0.8, 0.6) : vec4(mix(vec3(0.86, 0.88, 0.92), vec3(0.6, 0.63, 0.68), across), mix(0.34, 0.22, across));
-        // the foot: the bottom 20 px as an outlined grey block, as the M8 draws it
-        if (p.y > y0 - 20.0) g = over(vec4(0.7, 0.72, 0.78, 0.22), g);
+        if (u_style > 0.5) {
+            // The reference's blade, redrawn: a silver sliver just inside the rim that turns near-black by
+            // a fifth of the width, then a flat dark field. Everything else (rim, ticks, red, foot) is
+            // painted afterwards, on top, so no part of the path is ever erased.
+            float tt = clamp(d / max(w, 1.0), 0.0, 1.0);
+            vec3 glass = mix(vec3(0.62, 0.65, 0.69), vec3(0.30, 0.32, 0.36), smoothstep(0.0, 0.06, tt));
+            glass = mix(glass, vec3(0.055, 0.06, 0.07), smoothstep(0.06, 0.24, tt));
+            glass = mix(glass, vec3(0.02, 0.022, 0.03), smoothstep(0.45, 0.95, tt));
+            // the M view's rev band, inside the glass where it belongs: a light sheet below the needle that
+            // darkens towards the inner edge
+            float ynM = y0 - u_value * (y0 - y8);
+            float belowM = step(ynM, p.y);
+            glass = mix(glass, mix(vec3(0.62, 0.65, 0.69), vec3(0.26, 0.28, 0.31), tt), belowM * 0.92);
+            g = vec4(glass, 1.0);
+        }
+        if (p.y > yn && u_style < 0.5) g = u_shiftNow > 0.5 ? vec4(u_red * 0.8, 0.6) : vec4(mix(vec3(0.86, 0.88, 0.92), vec3(0.6, 0.63, 0.68), across), mix(0.34, 0.22, across));
+        // the foot: the bottom 20 px as an outlined grey block, as the M8 draws it. The M3's is the
+        // reference's panel — solid grey, framed by the blade's own edges plus a bright top line.
+        // the foot panel's edges run across the blade, so they slant with it rather than staying flat
+        float slant = u_style > 0.5 ? -0.62 : 0.0;
+        float yFoot = y0 - (u_style > 0.5 ? 26.0 : 20.0) + slant * d;
+        if (p.y > yFoot)
+            g = over(u_style > 0.5 ? vec4(0.50, 0.53, 0.58, 0.95) : vec4(0.7, 0.72, 0.78, 0.22), g);
+        if (u_style > 0.5) {
+            g = over(vec4(0.93, 0.95, 0.98, 0.9 * cov(abs(p.y - yFoot) - 1.0)), g);        // its top rule
+            g = over(vec4(0.93, 0.95, 0.98, 0.9 * cov(abs(p.y - (y0 - 1.5 + slant * d)) - 1.0)), g);
+        }
         g = over(vec4(0.9, 0.92, 0.95, 0.7 * cov(min(abs(p.y - (y0 - 19.0)), abs(p.y - (y0 - 1.5))) - 0.8)), g);
         // the marker: a red block at the rpm with a glow either side of it
         float dm = abs(p.y - yn);
-        g = over(vec4(u_red, 0.5 * exp(-dm / 26.0)), g);
-        g = over(vec4(mix(u_red, vec3(1.0, 0.45, 0.4), 0.35 * cov(dm - 5.0)), cov(dm - 14.0)), g);
+        if (u_style > 0.5) {
+            // the M3 marks the needle with a hairline and a small tip, not the M8's glowing red block
+            g = over(vec4(0.97, 0.98, 1.0, cov(dm - 1.3)), g);
+            g = over(vec4(0.97, 0.98, 1.0, cov(abs(dm - 4.5) - 2.2) * clamp(10.0 - d, 0.0, 1.0)), g);
+        } else {
+            g = over(vec4(u_red, 0.5 * exp(-dm / 26.0)), g);
+            g = over(vec4(mix(u_red, vec3(1.0, 0.45, 0.4), 0.35 * cov(dm - 5.0)), cov(dm - 14.0)), g);
+        }
         c = vec4(g.rgb, g.a * inBand);
         c = over(vec4(0.93, 0.95, 0.98, cov(abs(d) - 1.6)), c);               // outer edge
         c = over(vec4(1.0, 1.0, 1.0, 0.3 * cov(abs(d - 4.0) - 0.6)), c);       // its bevel
@@ -721,16 +828,47 @@ void main() {
         // BMW's marks: a solid red line from the redline, a few orange dashes in the run-up to it
         bool redM = t >= u_redFrom && d > 6.0 && d < 11.0;
         bool orM = t >= u_orange && t < u_redFrom - 0.01 && d > 6.0 && d < 11.0 && mod(p.y, 20.0) < 7.0;
-        if (redM || orM) {
+        if (u_style < 0.5 && (redM || orM)) {   // the M8's marks; the M3 recolours its own rim instead
             c = over(vec4(redM ? u_red : vec3(1.0, 0.6, 0.1), 0.95), c);
         }
     }
-    // ticks every 1000 rpm: bright, from the outer edge 24 px into the glass, as the M8 draws them
+    // ticks every 1000 rpm: bright, from the outer edge 24 px into the glass, as the M8 draws them.
+    // The M3 draws two lengths — a long mark on every 2000, a short one on the odd 1000 — and hatches the
+    // red zone, so both live behind u_style and the M8's bar is unchanged.
     float kk = floor(t * u_ticks + 0.5);
     float yk = y0 - kk / u_ticks * (y0 - y8);
-    if (kk >= 0.0 && kk <= u_ticks && d > -2.0 && d < 24.0) {
-        float ty = abs(p.y - yk) - 1.5;
-        c = over(vec4(0.93, 0.95, 0.98, cov(ty)), c);
+    if (u_style > 0.5) {
+        // the M3's marks: a short bright bar inside the edge, long on every 2000 rpm
+        float major = 1.0 - mod(kk, 2.0);
+        if (kk >= 0.0 && kk <= u_ticks) {
+            float wid = mix(1.5, 2.2, major);
+            // near 0 the blade is only ~10 px wide, so a fixed 20 px tooth would run past it: cap the reach
+            float reach = min(mix(13.0, 20.0, major), max(w - 1.5, 6.0));
+            float ty = abs(p.y - yk) - wid;
+            // the reference's marks are teeth ON the rim: each one reaches 4 px outside the bright edge and
+            // a long way in, and the edge runs unbroken underneath them
+            c = over(vec4(0.93, 0.95, 0.98,
+                          cov(ty) * clamp(d + 4.0, 0.0, 1.0) * clamp(reach - d, 0.0, 1.0)), c);
+        }
+    } else if (kk >= 0.0 && kk <= u_ticks && d > -2.0 && d < 24.0) {
+        float ty8 = abs(p.y - yk) - 1.5;
+        c = over(vec4(0.93, 0.95, 0.98, cov(ty8)), c);
+    }
+    if (u_style > 0.5) {
+        float yin = clamp(p.y - y8, 0.0, 1.0) * clamp(y0 - p.y, 0.0, 1.0);
+        // the redline: a band just inside the rim from u_redFrom to the top, and two orange dashes before it
+        float rFrom = u_redFrom - 0.030;                 // the reference's red starts just under the top tick
+        // The band is a fat stripe between the rim and the glass. Its lower end is cut on the tick's slant
+        // and its tip closes just before the very top, so it never reads as a hairline running off the end.
+        float rT = smoothstep(rFrom, rFrom + 0.014, t) * (1.0 - smoothstep(0.988, 1.0, t));
+        float rb = rT * clamp(d - 3.6, 0.0, 1.0) * clamp(11.5 - d, 0.0, 1.0) * yin;
+        c = over(vec4(u_red, 0.96 * rb), c);
+        float o1 = 1.0 - smoothstep(0.0, 0.016, abs(t - (u_redFrom - 0.062)));
+        float o2 = 1.0 - smoothstep(0.0, 0.016, abs(t - (u_redFrom - 0.125)));
+        float orn = clamp(o1 + o2, 0.0, 1.0) * yin * clamp(d - 4.0, 0.0, 1.0) * clamp(10.0 - d, 0.0, 1.0);
+        c = over(vec4(1.0, 0.66, 0.10, 0.95 * orn), c);
+        // one unbroken bright rim on top of everything
+        c = over(vec4(0.93, 0.95, 0.98, cov(abs(d - 1.6) - 1.5) * yin), c);
     }
     gl_FragColor = c;
 }
@@ -1126,11 +1264,33 @@ uniform float u_highAt;
 uniform vec4 u_track;
 uniform float u_flash;
 uniform float u_wing;
+// Optional race profile: x start/end, flat top y, left-hand rise.
+uniform vec4 u_profile;
 
 const float PI = 3.14159265359;
 
 void main() {
-    vec2 d = v_uv * u_size - u_center;
+    vec2 p = v_uv * u_size;
+    vec2 d = p - u_center;
+    if (u_profile.y > u_profile.x) {
+        float span = u_profile.y - u_profile.x;
+        float t = clamp((p.x - u_profile.x) / span, 0.0, 1.0);
+        // Flat upper edge and rising lower edge: tall left segments taper toward the right.
+        if (p.x < u_profile.x || p.x >= u_profile.y) { gl_FragColor = vec4(0.0); return; }
+        float index = floor(t * u_segs);
+        float centreT = (index + 0.5) / u_segs;
+        float bottom = u_profile.z + u_profile.w * pow(1.0 - centreT, 4.0) + u_w;
+        float top = u_profile.z;
+        float within = mod(p.x - u_profile.x, span / u_segs);
+        if (within > span / u_segs - 4.0 || p.y < top || p.y > bottom) {
+            gl_FragColor = vec4(0.0); return;
+        }
+        bool lit = u_value > 0.0 && centreT <= u_value;
+        vec3 c = centreT < u_midAt ? u_low : (centreT < u_highAt ? u_mid : u_high);
+        if (lit && u_flash > 0.5) c = vec3(1.0);
+        gl_FragColor = lit ? vec4(c, 1.0) : u_track;
+        return;
+    }
     float rr = length(d);
     float inner = u_r - u_w;
     float edge = clamp(rr - inner + 0.5, 0.0, 1.0) * clamp(u_r - rr + 0.5, 0.0, 1.0);
@@ -2685,7 +2845,7 @@ precision mediump float;
 varying vec2 v_uv;
 uniform vec2 u_size;
 uniform vec2 u_cl[10];     // the band's centre line, bottom to top
-uniform vec4 u_p;          // the number of points, the mirror axis x, the band's half width, the value 0..1
+uniform vec4 u_pb;          // the number of points, the mirror axis x, the band's half width, the value 0..1
 uniform vec4 u_q;          // the redline start 0..1, the tick spacing (px along the line), the edge half width, the inner arc's point count
 uniform vec3 u_oc;         // the orange of the edges
 uniform vec3 u_fc;         // the lit fill
@@ -2707,17 +2867,17 @@ float segD(vec2 p, vec2 a, vec2 b) {
 void main() {
     vec2 p = v_uv * u_size;
     g_acc = vec4(0.0);
-    bool right = p.x > u_p.y;
-    vec2 q = right ? vec2(2.0 * u_p.y - p.x, p.y) : p;
+    bool right = p.x > u_pb.y;
+    vec2 q = right ? vec2(2.0 * u_pb.y - p.x, p.y) : p;
     // the band: the nearest point of the centre line, its arc length and the distance across
     float total = 0.0;
     for (int i = 0; i < 9; i++) {
-        if (float(i) + 1.0 >= u_p.x) break;
+        if (float(i) + 1.0 >= u_pb.x) break;
         total += length(u_cl[i + 1] - u_cl[i]);
     }
     float best = 1e6, s = 0.0, acc = 0.0, sd = 0.0;
     for (int i = 0; i < 9; i++) {
-        if (float(i) + 1.0 >= u_p.x) break;
+        if (float(i) + 1.0 >= u_pb.x) break;
         vec2 a = u_cl[i], b = u_cl[i + 1], ba = b - a;
         float L = max(length(ba), 0.001);
         float h = clamp(dot(q - a, ba) / (L * L), 0.0, 1.0);
@@ -2727,15 +2887,15 @@ void main() {
         acc += L;
     }
     float f = s / max(total, 1.0);                 // 0 at the bottom .. 1 at the top
-    float hw = u_p.z;
+    float hw = u_pb.z;
     float side = step(abs(best - abs(sd)), 1.6);        // 0 where the nearest point is a line's end, not beside it
     float inBand = step(abs(sd), hw) * step(0.0, f) * step(f, 1.0);
     // the fill: dark, lit grey from the bottom up to the value
     if (best < hw + 6.0 && f > -0.01 && f < 1.01 && side > 0.5) {
         float within = cov(abs(sd) - hw);
         vec3 c = vec3(0.04, 0.03, 0.03);
-        if (f <= u_p.w) c = u_fc;
-        lay(c, within * (f <= u_p.w ? 0.85 : 0.55));
+        if (f <= u_pb.w) c = u_fc;
+        lay(c, within * (f <= u_pb.w ? 0.85 : 0.55));
         // little ticks across the band, every u_q.y px
         float tick = cov(abs(mod(s + u_q.y * 0.5, u_q.y) - u_q.y * 0.5) - 0.9) * within * 0.55;
         lay(u_oc, tick);
@@ -3542,7 +3702,7 @@ uniform vec4 u_r;          // slat inner radius, slat outer radius, tick inner r
 uniform vec4 u_t;          // half tick length, tick width, red block's extra inner reach (px), -
 uniform vec4 u_z;          // thousands where yellow, orange and the red block start, and where the bar ends
 uniform float u_ang[12];   // the angle at 0, 1000 ... 11000 rpm (radians, clockwise from straight up)
-uniform float u_v;         // the revs in thousands
+uniform float u_rv;         // the revs in thousands
 const vec3 GREEN = vec3(0.36, 0.88, 0.17);
 const vec3 YEL0 = vec3(0.93, 0.89, 0.15);
 const vec3 YEL1 = vec3(0.90, 0.70, 0.12);
@@ -3581,7 +3741,7 @@ void main() {
         if (tc >= u_z.y) col = mix(ORA0, ORA1, clamp((tc - u_z.y) / max(u_z.z - u_z.y, 0.01), 0.0, 1.0));
         if (red) col = (tc < u_z.z + 0.12) ? RED1 : RED0;
         // lit up to the revs; the rest a dark ghost of its colour
-        vec3 shown = tc <= u_v ? col : col * 0.17 + vec3(0.016);
+        vec3 shown = tc <= u_rv ? col : col * 0.17 + vec3(0.016);
         lay(shown, across * radial);
     }
     // the tick marks inside the bar: long at every thousand (to 8), short at every half thousand (to 8.5)
@@ -3941,12 +4101,12 @@ void main() {
 // ---- the Cream theme (layouts/cream.json): cream-faced dials like an old instrument cluster
 const CREAMDIAL = `// A cream instrument dial (GLSL ES 1.00): an aged cream face with a dark bezel, a ticked band along an arc, a black fill that follows the value and a red
 // zone. u_c: centre x, y (layer px), face radius, how aged the face is (0..1). u_s: start (degrees clockwise from up), sweep, value 0..1, where the red zone
-// starts (0..1, 2 = none). u_b: band in, band out, fill out (fractions of the radius), minor tick intervals. u_m: minors per major tick, 0.. u_n.x: night
+// starts (0..1, 2 = none). u_b: band in, band out, fill out (fractions of the radius), minor tick intervals. u_mt: minors per major tick, 0.. u_n.x: night
 // (0 day, 1 night: the face dims and turns amber, like a backlit dial), u_n.y: glass shine (0..1). Straight alpha out.
 ` + FX_COMMON + `uniform vec4 u_c;
 uniform vec4 u_s;
 uniform vec4 u_b;
-uniform vec4 u_m;
+uniform vec4 u_mt;
 uniform vec4 u_n;
 float ln(float d, float w) { return clamp(w * 0.5 + 0.5 - abs(d), 0.0, 1.0); }
 void main() {
@@ -3999,7 +4159,7 @@ void main() {
     float step_deg = sw / u_b.w;
     float dmin = abs(fract(rel / step_deg + 0.5) - 0.5) * step_deg * 0.0174533 * r;
     float k = floor(rel / step_deg + 0.5);
-    float isMajor = step(abs(mod(k, u_m.x)), 0.001);
+    float isMajor = step(abs(mod(k, u_mt.x)), 0.001);
     float tIn = bi - 0.012, tOut = bo + 0.012 + 0.04 * isMajor;
     float tick = ln(dmin, mix(1.0, 1.6, isMajor)) * step(tIn, u) * step(u, tOut) * step(-0.0001, f) * step(f, 1.0001);
     float ringL = max(max(ln((u - bi) * R, 1.3), ln((u - bo) * R, 1.3)), ln((u - (bi + bo) * 0.5) * R, 0.7) * 0.7);
@@ -4093,12 +4253,12 @@ void main() {
     vec3 col = mix(vec3(0.38, 0.85, 0.36), vec3(0.78, 1.0, 0.66), clamp(core * top, 0.0, 1.0));
     gl_FragColor = vec4(redTint(col, u_tint), a);
 }`;
-const NEONLAMP = `// A neon line drawing (GLSL ES 1.00): chains of vertices (u_v: x, y, width, brightness; a width at or under 0 starts a new chain; a negative brightness is amber)
+const NEONLAMP = `// A neon line drawing (GLSL ES 1.00): chains of vertices (u_vx: x, y, width, brightness; a width at or under 0 starts a new chain; a negative brightness is amber)
 // drawn as lines with a core and a soft glow, up to 4 rings (u_r: centre x, y, radius, width (100 and over: a hexagon), u_rb: their brightness), and a dark glossy
 // filled body (u_f: up to 8 corners, count in u_n.w) with a faint green haze; the glow breathes, dimming and growing again (u_t: seconds): the BMW headlamps of the Radar theme. Straight alpha out.
 ` + FX_COMMON + `uniform float u_tint;
 vec3 redTint(vec3 c, float k) { return mix(c, vec3(min(c.g * 1.05, 1.0), c.r * 0.17 + c.b * 0.05, c.b * 0.10 + c.r * 0.04), k); }
-uniform vec4 u_v[28];
+uniform vec4 u_vx[28];
 uniform vec4 u_r[4];
 uniform vec4 u_rb[4];
 uniform vec4 u_n;
@@ -4119,8 +4279,8 @@ void main() {
     float amber = 0.0;
     for (int i = 1; i < 28; i++) {
         if (float(i) >= u_n.x) break;
-        vec4 a = u_v[i - 1];
-        vec4 b = u_v[i];
+        vec4 a = u_vx[i - 1];
+        vec4 b = u_vx[i];
         if (b.z <= 0.0) continue;
         float d = segd(p, a.xy, b.xy);
         float w = b.z;
@@ -4284,7 +4444,7 @@ void main() {
 const LCBAND = `// A gauge band of BMW's Live Cockpit (GLSL ES 1.00): a polygon (up to 32 points, count in u_n.x) with a track colour, a lit part from the start of the axis
 // (u_a: x0, y0, x1, y1) up to the value (u_n.y, 0..1) with a gradient, red zones along the axis (u_z: from, to, from, to), white outlines along two ranges of the
 // polygon's edges (u_lr: first range from, to, second range from, to; their widths in u_lw.xy; u_lw.z: a second thin line that far outside the first range,
-// 0 = none) and up to 6 straight marks (u_m: x0, y0, x1, y1; u_mw: width, kind: 0 white, 1 dark, 2 red). u_c: lit colour, u_t: track colour (alpha = how
+// 0 = none) and up to 6 straight marks (u_mk: x0, y0, x1, y1; u_mw: width, kind: 0 white, 1 dark, 2 red). u_c: lit colour, u_t: track colour (alpha = how
 // solid it is), u_k.x: darkness of the lit part's lower edge. Straight alpha out.
 ` + FX_COMMON + `uniform vec2 u_pg[32];
 uniform vec4 u_n;
@@ -4294,7 +4454,7 @@ uniform vec4 u_t;
 uniform vec4 u_z;
 uniform vec4 u_lr;
 uniform vec4 u_lw;
-uniform vec4 u_m[6];
+uniform vec4 u_mk[6];
 uniform vec4 u_mw[6];
 uniform vec4 u_k;
 float segd(vec2 p, vec2 a, vec2 b) {
@@ -4333,7 +4493,7 @@ void main() {
     for (int i = 0; i < 6; i++) {
         float w = u_mw[i].x;
         if (w < 0.01) continue;
-        float d = segd(p, u_m[i].xy, u_m[i].zw);
+        float d = segd(p, u_mk[i].xy, u_mk[i].zw);
         float c = clamp(w * 0.5 + 0.5 - d, 0.0, 1.0);
         if (u_mw[i].y < 0.5) wh = max(wh, c); else if (u_mw[i].y < 1.5) dk2 = max(dk2, c); else rd = max(rd, c);
     }
@@ -4473,4 +4633,308 @@ void main() {
     gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
 }`;
 
-module.exports = { musiccard: MUSICCARD, speedarc: SPEEDARC, lcside: LCSIDE, lcmid: LCMID, lcband: LCBAND, radar: RADAR, neonarc: NEONARC, neonlamp: NEONLAMP, creamdial: CREAMDIAL, dewdrops: DEWDROPS, slant: SLANT, stars: STARS, ringfx: RINGFX, beam: BEAM, rails: RAILS, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, aview: ALPINA, cmap: CMAP, cview: CVIEW, eside: ESIDE, wdial: WDIAL, wgauge: WGAUGE, gdial: GDIAL, segarc: SEGARC, artmask: ARTMASK, gaugemask: GAUGEMASK, pneedle: PNEEDLE, gpoly: GPOLY, csky: CSKY, neon: NEON, mrain: MRAIN, aclock: ACLOCK, mband: MBAND, adial: ADIAL, apanel: APANEL, efloor: EFLOOR, lstrip: LSTRIP, lgauge: LGAUGE, vdash: VDASH };
+
+// ---- from aidac/apps (E36 theme, MIT): its three shaders, unchanged ----
+const E36DASH = `// The E36 theme (layouts e36.json, made by tools/gen_e36.py) in one cluster-render "effect" layer (GLSL ES 1.00): the
+// BMW E36 328i cluster of the 90s. The black bezel and the dark grey face (a rounded box under a wide arch), four black
+// dials (fuel, speed, revs, coolant) with their ticks, coloured zones (the red rev zone, the fuel and coolant blocks),
+// the LCD and lamp windows (BMW draws its own turn arrows over the cluster). The printed figures are text widgets on top; the economy gauge is
+// its own small layer (e36econ) and the needles another on top of everything (e36needles), as on the car where they
+// sweep over the print. Under the face, in BMW's bottom row, the black warning-light strips: drawn by the same shader
+// in pieces round the holes where BMW's own items show (gen_e36.py HOLES). Every position is in target px;
+// u_origin is this layer's own top-left. v_uv (0,0) is the top-left.
+// Kept light for the cluster's GPU (tools/shader_budget.js): no lookups inside loops, each loop skips what is far away.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec2 u_origin;
+uniform vec3 u_col[12];    // bezel, face, dial, mark, needle, hub, red, blue, orange, well, strip, bg
+uniform vec4 u_face;       // the face's box: x0, y0, x1, y1
+uniform vec4 u_faceB;      // its corner radius, the arch's centre x, y and radius
+uniform float u_bezel;     // the black bezel round the face, px
+uniform vec4 u_dial[4];    // fuel, speed, revs, coolant: centre x, y, radius, flat cut y below (0 = none)
+uniform vec2 u_piv[4];     // their needles' pivots (the ticks and zones turn round them)
+uniform vec4 u_tick[10];   // tick groups: first angle, last angle, count (0 = none), outer radius
+uniform vec4 u_tickB[10];  // length, width, dial index (they turn round its pivot), (unused)
+uniform vec4 u_zone[6];    // zones: from angle, to angle, inner radius, outer radius
+uniform vec2 u_zoneB[6];   // dial index (round its pivot); colour 0 red, 1 blue, 2 orange (-1 none) + 4 x stripes
+uniform vec4 u_win[3];     // windows (LCD, top lamp, ASC or the M3's /M plate): x, y, w, h (w 0 = none)
+uniform vec3 u_winR;       // their corner radii
+uniform float u_light;     // daylight: 1 by day, 0 at night (the glass's glare goes, the depth stays)
+uniform vec4 u_strip[3];   // the warning-light strips: x, y, w, h (w 0 = none)
+uniform float u_stripR;    // their corner radius
+
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+vec3 put(vec3 c, vec3 col, float a) { return mix(c, col, clamp(a, 0.0, 1.0)); }
+// a fixed noise per pixel (no sin: it loses precision at screen coordinates)
+float hash(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float boxd(vec2 p, vec4 r, float rad) {
+    vec2 hs = r.zw * 0.5;
+    vec2 q = abs(p - (r.xy + hs)) - hs + rad;
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - rad;
+}
+vec2 dir(float a) { float r = radians(a); return vec2(sin(r), -cos(r)); }
+
+void main() {
+    vec2 p = v_uv * u_size + u_origin;
+    vec3 c = u_col[11];
+    vec3 BEZEL = u_col[0], FACE = u_col[1], MARK = u_col[3];
+
+    // the bezel and the face: a rounded box under a wide arch. The face is grained plastic, in the hood's shadow under
+    // the arch and a little along every edge (it sits below the bezel)
+    float ad = length(p - u_faceB.yz) - u_faceB.w;
+    float fd = max(boxd(p, vec4(u_face.xy, u_face.zw - u_face.xy), u_faceB.x), ad);
+    c = put(c, BEZEL, cov(fd - u_bezel));
+    float hood = smoothstep(-110.0, 0.0, ad);
+    float grain = hash(p) * 0.6 + hash(floor(p * 0.5)) * 0.4 - 0.5;
+    c = put(c, FACE * (1.0 + 0.14 * grain) * (1.0 - 0.5 * hood * hood) * (1.0 - 0.3 * smoothstep(-14.0, 0.0, fd)), cov(fd));
+
+    // the dials: black discs with a dark rim, cut flat at the bottom where the LCD and the economy gauge sit. They never
+    // overlap, so the one this pixel is in (if any) is found once and only its ticks and zones are drawn.
+    float K = -1.0;
+    vec2 V = vec2(0.0);
+    vec4 G = vec4(0.0);
+    for (int i = 0; i < 4; i++) {
+        vec4 g = u_dial[i];
+        if (length(p - g.xy) - g.z > 6.0) continue;
+        K = float(i); V = u_piv[i]; G = g;
+    }
+    if (K >= 0.0) {
+        float dc = length(p - G.xy) - G.z;
+        // a cut dial ends flat, its rim along the flat (the rev counter just under the economy gauge's ticks);
+        // the speedometer ends just under the LCD (u_win[0])
+        vec4 w = u_win[0];
+        bool lcd = K == 1.0 && w.z > 0.0;
+        float bot = w.y + w.w;
+        float cut = lcd ? p.y - bot - 4.0 : G.w > 0.0 ? p.y - G.w : -1.0;
+        // the dial sits in a well: its wall dark at the top (facing down), lit at the bottom (facing up); the black dial
+        // a shade lighter below its centre, where the light reaches
+        float low = clamp((p.y - G.y) / G.z * 0.7 + 0.5, 0.0, 1.0);
+        c = put(c, mix(BEZEL * 0.5, FACE * 0.9, low * low), cov(max(dc - 4.0, cut - 4.0)));
+        float inDial = cov(max(dc, cut));
+        c = put(c, u_col[2] + 0.03 * (1.0 - smoothstep(0.0, G.z, length(p - G.xy - vec2(0.0, G.z * 0.3)))), inDial);
+        if (lcd) {
+            // the LCD's window cut up into the speedometer: level over the LCD, then shoulders sloping down to the
+            // rim, grey either side of the LCD
+            float hx = max(abs(p.x - w.x - w.z * 0.5) - w.z * 0.5, 0.0);
+            c = put(c, FACE * 1.15, cov(max(max(dc + 3.0, p.y - bot), (w.y - 3.0 + hx * 0.42 - p.y) * 0.92)));
+        }
+
+        vec2 d = p - V;
+        float r = length(d), a = degrees(atan(d.x, -d.y));
+
+        // the zones (the red rev zone and its stripes, the fuel and coolant blocks)
+        for (int i = 0; i < 6; i++) {
+            vec2 b = u_zoneB[i];
+            if (b.x != K || b.y < 0.0) continue;
+            vec4 z = u_zone[i];
+            float dd = max(radians(max(z.x - a, a - z.y)) * r, max(z.z - r, r - z.w));
+            float n = floor(b.y / 4.0), k = b.y - n * 4.0;
+            if (n > 0.0) dd = max(dd, (abs(fract((a - z.x) / (z.y - z.x) * n) - 0.3) - 0.3) * radians(z.y - z.x) / n * r);
+            c = put(c, k < 0.5 ? u_col[6] : k < 1.5 ? u_col[7] : u_col[8], cov(dd));
+        }
+
+        // the ticks, evenly spaced in each group
+        for (int i = 0; i < 10; i++) {
+            vec4 g = u_tick[i], h = u_tickB[i];
+            if (h.z != K || g.z <= 0.0) continue;
+            float sp = g.z > 1.0 ? (g.y - g.x) / (g.z - 1.0) : 1.0;
+            float k = g.z > 1.0 ? clamp(floor((a - g.x) / sp + 0.5), 0.0, g.z - 1.0) : 0.0;
+            c = put(c, MARK, cov(max(abs(radians(a - (g.x + k * sp))) * r - h.y * 0.5, max(g.w - h.x - r, r - g.w))));
+        }
+
+        // the rim's shadow on the dial and its print, the light from above: where the point a little above is under the
+        // face, this one is in its shade (a crescent under the top rim)
+        c *= 1.0 - 0.55 * inDial * smoothstep(-24.0, 4.0, length(p - vec2(0.0, 16.0) - G.xy) - G.z);
+    }
+
+    // the windows (LCD, top lamp, ASC), over the dials' bevels; the LCD inside the speedometer's rim (it clips a corner)
+    float dsp = length(p - u_dial[1].xy) - u_dial[1].z + 3.0;
+    for (int i = 0; i < 3; i++) {
+        float rad = i == 0 ? u_winR.x : i == 1 ? u_winR.y : u_winR.z;
+        float d = boxd(p, u_win[i], rad);
+        if (i == 0) d = max(d, dsp);
+        float on = step(0.5, u_win[i].z);
+        // sunk like the dials: the frame dark at the top, lit at the bottom, the top edge's shade inside
+        float low = clamp((p.y - u_win[i].y) / max(u_win[i].w, 1.0), 0.0, 1.0);
+        c = put(c, mix(BEZEL * 0.6, FACE * 0.9, low), cov(d - 2.0) * on);
+        c = put(c, u_col[9] * (1.0 - 0.5 * smoothstep(-10.0, 2.0, boxd(p - vec2(0.0, 7.0), u_win[i], rad))), cov(d) * on);
+    }
+
+    // the cluster is lit from the middle: its ends fall off a little
+    c *= 1.0 - 0.18 * smoothstep(560.0, 1000.0, abs(p.x - u_faceB.y));
+    // the glass over it all, by day: a broad soft band of sky across it, a narrow one on the right, brighter under the
+    // hood's arch, a thin bright line where the glass meets the bezel's top
+    float bx = p.x + 0.55 * p.y;
+    float b1 = (bx - 560.0) / 240.0, b2 = (bx - 1560.0) / 110.0;
+    float sky = 0.055 * exp(-b1 * b1) + 0.03 * exp(-b2 * b2) + 0.045 * smoothstep(-240.0, 0.0, ad);
+    sky += 0.12 * cov(abs(fd - u_bezel + 2.0) - 0.8) * smoothstep(420.0, 80.0, p.y);
+    c = mix(c, vec3(0.86, 0.9, 0.96), sky * u_light * cov(fd - u_bezel));
+
+    // the warning-light strips, last: flat black like BMW's own row that shows through their holes (no glare, no
+    // grain, or the holes' edges would show), in a dark rim sunk into the face
+    if (p.y > u_strip[0].y - 4.0) {
+        for (int i = 0; i < 3; i++) {
+            float d = boxd(p, u_strip[i], u_stripR), on = step(0.5, u_strip[i].z);
+            c = put(c, BEZEL * 0.6, cov(d - 2.0) * on);
+            c = put(c, u_col[10], cov(d) * on);
+        }
+    }
+
+    gl_FragColor = vec4(c, 1.0);
+}
+`;
+
+const E36ECON = `// The E36 theme's economy gauge, or the M3's oil temperature gauge (widget e36econ, tools/gen_e36.py): its own small
+// layer over the rev counter's lower cut, so its tick loop runs over that window only. See-through except the window's top line (level, its two corners
+// cut off down to the dial's rim) and the ticks (as printed, end to end: the right-hand ones lean over); its needle is
+// e36needles'. Positions in target px, u_origin the layer's top-left. v_uv (0,0) is the top-left.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec2 u_origin;
+uniform vec3 u_mark;       // the ticks' colour
+uniform vec3 u_line;       // the window's top line
+uniform vec4 u_econ;       // (unused), (unused), (unused), the window's top y
+uniform vec4 u_cham;       // the window's top corners: left corner x, its slope down to the left, right corner x, its slope
+uniform vec4 u_tach;       // the rev counter's centre x, y, radius, flat cut y (the window ends at its edge and cut)
+uniform vec4 u_econT[16];  // the ticks: x0, y0, x1, y1 (width 0 = none)
+uniform vec4 u_econW[4];   // their widths, four to a vec4
+
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+
+void main() {
+    vec2 p = v_uv * u_size + u_origin;
+    float inDial = cov(length(p - u_tach.xy) - u_tach.z + 5.0) * cov(p.y - u_tach.w);
+    // the window's top edge at this x, and how far below it this pixel is (px, square to the edge)
+    float kl = u_cham.y * step(p.x, u_cham.x), kr = u_cham.w * step(u_cham.z, p.x);
+    float top = u_econ.w + (u_cham.x - p.x) * kl + (p.x - u_cham.z) * kr;
+    float below = (p.y - top) / sqrt(1.0 + kl * kl + kr * kr);
+    vec3 c = u_mark;
+    float al = 0.0;
+    float line = cov(abs(below) - 1.2);
+    c = mix(c, u_line, line); al = max(al, line);
+    for (int j = 0; j < 4; j++) {
+        vec4 W = u_econW[j];
+        for (int k = 0; k < 4; k++) {
+            vec4 t = u_econT[j * 4 + k];
+            float w = k == 0 ? W.x : k == 1 ? W.y : k == 2 ? W.z : W.w;
+            vec2 ba = t.zw - t.xy, pa = p - t.xy;
+            float len = length(ba);
+            vec2 u = ba / max(len, 0.001);
+            float along = dot(pa, u), across = abs(pa.x * u.y - pa.y * u.x);
+            float m = cov(max(across - w * 0.5, max(-along, along - len))) * step(0.01, w);
+            c = mix(c, u_mark, m); al = max(al, m);
+        }
+    }
+    gl_FragColor = vec4(c, al * inDial);
+}
+`;
+
+const E36NEEDLES = `// The E36 theme's needles (widget e36needles, tools/gen_e36.py), a see-through layer over the face (e36dash), the
+// economy gauge (e36econ) and the printed figures and icons, as on the car where the needles sweep over the print: the
+// economy (or the M3's oil) needle first, kept inside its window, then the four dials' needles with their dark
+// counterweights and hubs (the rev counter's over the economy one). The dials' needles move by the renderer's own clock
+// (u_time, layer "time" 1) along paths the app sends (shared/e36.js nextPath), so they move on every display frame.
+// Positions in target px, u_origin the layer's top-left. v_uv (0,0) is the top-left.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec2 u_origin;
+uniform vec3 u_col[3];     // needle, hub, bezel (the dark ring round the hub)
+uniform vec4 u_piv[4];     // fuel, speed, revs, coolant: pivot x, y, hub radius, counterweight length
+uniform vec2 u_ndl[4];     // needle length, width (length 0 = none)
+uniform vec4 u_path[8];    // per needle (fuel, speed, revs, coolant) a path: its keys' times (the first in u_time's
+                           // seconds, the others after it), then their angles (degrees clockwise from 12 o'clock)
+uniform float u_time;      // the renderer's clock: seconds since the layer was attached, 0 .. 3600 and again
+uniform vec4 u_econ;       // the economy needle: pivot x, y, length (0 = none), its window's top y
+uniform vec2 u_econB;      // its angle, width
+uniform vec4 u_cham;       // the window's top corners: left corner x, its slope down to the left, right corner x, its slope
+uniform vec4 u_tach;       // the rev counter's centre x, y, radius, flat cut y (the window ends at its edge and cut)
+uniform float u_light;     // daylight: 1 by day, 0 at night (softer shadows)
+
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+vec2 dir(float a) { float r = radians(a); return vec2(sin(r), -cos(r)); }
+// a path's angle now (shared/e36.js pathAt): straight between its keys, held after the last, back along the first leg
+// before the first (up to 0.25 s; further back the clocks disagree: the first key); across the clock's wrap at 3600 s
+float ang(vec4 T, vec4 A) {
+    float s = u_time - T.x;
+    s -= 3600.0 * floor((s + 1800.0) / 3600.0);
+    if (s < -0.25) return A.x;
+    if (s < T.y) return A.x + (A.y - A.x) * s / max(T.y, 0.0001);
+    if (s < T.z) return A.y + (A.z - A.y) * (s - T.y) / max(T.z - T.y, 0.0001);
+    return A.z + (A.w - A.z) * min(1.0, (s - T.z) / max(T.w - T.z, 0.0001));
+}
+// a fixed noise per pixel (no sin: it loses precision at screen coordinates)
+float hash(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+// a dial's needle at d from its pivot, pointing u: the distances to its counterweight, its bar (tapered) and its hub
+vec3 parts(vec2 d, vec2 u, vec4 V, vec2 N) {
+    float t = dot(d, u), side = abs(d.x * u.y - d.y * u.x);
+    float wt = mix(N.y, N.y * 0.55, clamp(t / N.x, 0.0, 1.0)) * 0.5;
+    return vec3(max(side - N.y * 1.1, max(t, -t - V.w)), max(side - wt, max(-t, t - N.x)), length(d) - V.z);
+}
+
+void main() {
+    vec2 p = v_uv * u_size + u_origin;
+    vec3 c = u_col[0];
+    float al = 0.0;
+
+    // the economy needle, under the window's top line only
+    if (u_econ.z > 0.0) {
+        float kl = u_cham.y * step(p.x, u_cham.x), kr = u_cham.w * step(u_cham.z, p.x);
+        float top = u_econ.w + (u_cham.x - p.x) * kl + (p.x - u_cham.z) * kr;
+        float below = (p.y - top) / sqrt(1.0 + kl * kl + kr * kr);
+        float inWin = cov(2.0 - below) * cov(length(p - u_tach.xy) - u_tach.z + 5.0) * cov(p.y - u_tach.w);
+        vec2 ed = p - u_econ.xy;
+        vec2 u = dir(u_econB.x);
+        float t = dot(ed, u), side = abs(ed.x * u.y - ed.y * u.x);
+        float n = cov(max(side - u_econB.y * 0.5, max(-t, t - u_econ.z))) * inWin;
+        c = mix(c, u_col[0], n); al = max(al, n);
+    }
+
+    // the dials' needles never reach each other: the one this pixel is near (if any) is found once, then drawn
+    float K = -1.0;
+    vec4 V = vec4(0.0), PT = vec4(0.0), PA = vec4(0.0);
+    vec2 N = vec2(0.0);
+    for (int i = 0; i < 4; i++) {
+        vec4 v = u_piv[i];
+        vec2 n = u_ndl[i];
+        if (n.x <= 0.0 || length(p - v.xy) > max(n.x, v.w) + n.y + 16.0) continue;
+        K = float(i); V = v; N = n; PT = u_path[2 * i]; PA = u_path[2 * i + 1];
+    }
+    if (K >= 0.0) {
+        vec2 d = p - V.xy, u = dir(ang(PT, PA));
+        // its shadow first (over the economy needle, which lies lower): the needle stands off the dial, the light from
+        // above and a little left. "Over" in straight alpha: what is drawn next covers what is under it
+        vec3 s = parts(d - vec2(3.0, 8.0), u, V, N);
+        float m = clamp(0.5 - min(min(s.x, s.y), s.z - 1.5) / 7.0, 0.0, 1.0) * (0.3 + 0.2 * u_light);
+        float o = m + al * (1.0 - m);
+        c = c * al * (1.0 - m) / max(o, 0.0001); al = o;
+        // a tapered bar from the pivot, a counterweight (tail) behind it, the hub over both: hub and tail one flat piece of fine-grained
+        // plastic, as on the car
+        vec3 q = parts(d, u, V, N);
+        vec3 cap = u_col[1] * (1.0 + 0.3 * (hash(p) * 0.6 + hash(floor(p * 0.5)) * 0.4 - 0.5));
+        for (int j = 0; j < 4; j++) {
+            m = cov(j == 0 ? q.x : j == 1 ? q.y : j == 2 ? q.z - 1.5 : q.z);
+            vec3 col = j == 0 ? cap : j == 1 ? u_col[0] : j == 2 ? u_col[2] : cap;
+            o = m + al * (1.0 - m);
+            c = (col * m + c * al * (1.0 - m)) / max(o, 0.0001); al = o;
+        }
+    }
+    gl_FragColor = vec4(c, al);
+}
+`;
+
+module.exports = { e36dash: E36DASH, e36econ: E36ECON, e36needles: E36NEEDLES, musiccard: MUSICCARD, speedarc: SPEEDARC, lcside: LCSIDE, lcmid: LCMID, lcband: LCBAND, radar: RADAR, neonarc: NEONARC, neonlamp: NEONLAMP, creamdial: CREAMDIAL, dewdrops: DEWDROPS, slant: SLANT, stars: STARS, ringfx: RINGFX, beam: BEAM, rails: RAILS, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, aview: ALPINA, cmap: CMAP, cview: CVIEW, eside: ESIDE, wdial: WDIAL, wgauge: WGAUGE, gdial: GDIAL, segarc: SEGARC, artmask: ARTMASK, gaugemask: GAUGEMASK, pneedle: PNEEDLE, gpoly: GPOLY, csky: CSKY, neon: NEON, mrain: MRAIN, aclock: ACLOCK, mband: MBAND, adial: ADIAL, apanel: APANEL, efloor: EFLOOR, lstrip: LSTRIP, lgauge: LGAUGE, vdash: VDASH };

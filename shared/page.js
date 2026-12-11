@@ -50,7 +50,21 @@ const TAB = {
     gmeter: { name: 'G-meter', icon: 'gmeter' },
     colours: { name: 'Colours', icon: 'colour' },
     settings: { name: 'Settings', icon: 'cog' },
+    zeiger: { name: 'Zeiger', icon: 'gmeter' },      // the embedded Zeiger themes' own choices (z_engine.js)
 };
+
+// The Zeiger tab: each Zeiger theme's own choices first (the one showing, or the last one shown), then Zeiger's general ones
+const ZEIGER_KEYS = {
+    vintage: ['vintageColor'],
+    vfd: ['vfdColor', 'vfdBc', 'bcButton'],
+    apex: ['apexStyle', 'apexBig', 'apexMid', 'apexLeft', 'shiftFlash'],
+    dark_moon: ['darkMoonPhoto', 'darkMoonFont', 'darkMoonMid', 'weather'],
+    ember: ['emberPhoto', 'emberFont', 'emberMid'],
+    horizon: ['horizonPhoto', 'horizonTach'],
+    corsa: ['corsaPhoto', 'corsaTach', 'corsaRing1', 'corsaRing2', 'bcButton'],
+    concours: ['concoursFace', 'concoursMids', 'concoursLeft'],
+};
+const ZEIGER_GENERAL = ['engine', 'redFrom', 'yellowFrom', 'startAnim', 'gearLetter', 'shiftX', 'warnTyre', 'needleMotion', 'rpmPoll', 'slotWatch'];
 
 // the kit's own chrome (header, bar, Settings sheet) in BMW blue, to match the page
 Object.assign(themes.THEMES.m_tricolour, { sel: C.blue, selText: '#ffffff', accent2: C.blueHi, bg: C.bg });
@@ -190,7 +204,7 @@ class Page {
         const target = cv.target;
         if (this.picker || this.confirm) cv.target = function () { return this; };
         this.rail(cv, bottom);
-        const body = { look: this.lookTab, readouts: this.readoutsTab, position: this.positionTab, map: this.mapTab, colours: this.coloursTab, badge: this.badgeTab, alerts: this.alertsTab, gmeter: this.gmeterTab, settings: this.settingsTab }[this.tab];
+        const body = { look: this.lookTab, readouts: this.readoutsTab, position: this.positionTab, map: this.mapTab, colours: this.coloursTab, badge: this.badgeTab, alerts: this.alertsTab, gmeter: this.gmeterTab, settings: this.settingsTab, zeiger: this.zeigerTab }[this.tab];
         if (body) body.call(this, cv, bottom);
         this.demoButton(cv);
         cv.target = target;
@@ -253,6 +267,7 @@ class Page {
         if (id === 'alerts') { const n = WARN_KEYS.filter((k) => this.get(k) > 0).length; return n ? n + ' warning' + (n > 1 ? 's' : '') + ' on' : 'warnings off'; }
         if (id === 'gmeter') return this.optLabel('gRange', this.get('gRange')) + ' · trail ' + this.optLabel('gTrail', this.get('gTrail')).toLowerCase();
         if (id === 'colours') return this.valueText('hudTheme').replace(/ \(.*\)$/, '');
+        if (id === 'zeiger') { const z = this.zeigerTheme(); return z ? this.layoutName('z_' + z) : 'Zeiger themes'; }
         if (id === 'settings') return (this.get('units') === 'metric' ? 'km/h' : 'mph') + ' · ' + fmtInt(this.get('redline')) + ' rpm';
         return '';
     }
@@ -714,6 +729,33 @@ class Page {
             while (t.length > 8 && cv.textWidth(t, 15, { literal: true }) > colW) t = t.slice(0, -1);
             cv.text(t, CX + colW + 24, dy + 20 * i, 15, C.label, { literal: true });
         });
+    }
+
+    /** The Zeiger theme the Zeiger tab is about: the one showing, else the one chosen, else the last one seen here. */
+    zeigerTheme() {
+        const pick = [this.shownName(), this.get('hudLayout')].find((v) => typeof v === 'string' && v.indexOf('z_') === 0 && ZEIGER_KEYS[v.slice(2)]);
+        if (pick) this.zeigerLast = pick.slice(2);
+        return this.zeigerLast || null;
+    }
+
+    /** The Zeiger tab: the showing Zeiger theme's own choices, then Zeiger's general ones (engine, red zone, start animation). */
+    zeigerTab(cv, bottom) {
+        const z = this.zeigerTheme();
+        label(cv, CX, 70, z ? 'Zeiger · ' + this.layoutName('z_' + z).replace(/^Zeiger /, '') : 'Zeiger themes');
+        const own = z ? ZEIGER_KEYS[z] : [];
+        const keys = own.concat(ZEIGER_GENERAL.filter((k) => own.indexOf(k) < 0)).filter((k) => this.item(k));
+        const colW = (CW - 24) / 2, h = 46, pitch = 52, per = Math.max(1, Math.floor((bottom - 30 - 84 - h) / pitch) + 1);
+        keys.forEach((k, i) => {
+            const col = Math.floor(i / per);
+            if (col > 1) return;
+            const x = CX + (col ? colW + 24 : 0), y = 84 + (i % per) * pitch;
+            const s = this.item(k), name = s.label.replace(/^Zeiger:? /, '').replace(/^([a-z])/, (m) => m.toUpperCase());
+            if (s.type === 'bool') this.toggleRow(cv, x, y, colW, name, k, h);
+            else if (s.type === 'number') this.stepRow(cv, x, y, colW, name, k, null, h);
+            else this.pickRow(cv, x, y, colW, name, k, null, h);
+        });
+        if (!z) cv.text('Pick a Zeiger theme on the Themes tab: its own choices show here.', CX, bottom - 30, 16, C.dim, { literal: true });
+        cv.text(this.hud.lastStatus || '', CX, bottom - 6, 15, C.label, { literal: true });
     }
 
     /** The Themes tab's own "Restart cluster" button: for a cluster that went black, tap it (parked). Same as the Settings tab's row. */

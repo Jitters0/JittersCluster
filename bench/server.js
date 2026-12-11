@@ -41,6 +41,7 @@ const { fork, execFileSync } = require('child_process');
 // What the driver sees of each target (hood curve, BMW's gear box and belt light, the HUD window):
 // one source of truth, shared with the app's layout check. The page gets it in the 'hello' event.
 const visible = require('../shared/visible');
+const etc2 = require('../shared/z_etc2');   // ETC2 assets, decoded for the page (from Zeiger's bench, MIT)
 // what each effect shader asks of the KOMBI's GPU against shaders that ran or failed on cars (tools/shader_budget.js)
 const shaderBudget = require('../tools/shader_budget');
 
@@ -54,11 +55,101 @@ const STALL_MS = Math.max(0, Number(process.env.BENCH_STALL_MS) || 0);
 // The service's other two limits, always on (CompositorLimits): 32 layers across every connection, and 16 MiB of
 // pixel memory for every image together, each image counted twice (Compositor::add_image), refused with the
 // service's own words "the service's pixel memory is full". BENCH_PIXEL_MIB overrides the 16 (0 = unlimited).
-const TOTAL_LAYERS = 32;
+// (from Zeiger's bench) since cluster-render 0.4.2: 64 layers a client connection and 96 across every connection;
+// BENCH_TOTAL_LAYERS=32 BENCH_CLIENT_LAYERS=0 model an older one
+const TOTAL_LAYERS = Number(process.env.BENCH_TOTAL_LAYERS) || 96;
+const CLIENT_LAYERS = process.env.BENCH_CLIENT_LAYERS === undefined ? 64 : Number(process.env.BENCH_CLIENT_LAYERS) || 0;   // 0: none
 const PIXEL_BYTES = (process.env.BENCH_PIXEL_MIB === undefined ? 16 : Math.max(0, Number(process.env.BENCH_PIXEL_MIB) || 0)) * 1024 * 1024;
 // the service's accounting: an image or asset costs its bytes twice (compositor.cpp: the pixels and a rectangle scratch)
-function pixelBytes() { let n = 0; layers.forEach((l) => { if (l.image) n += l.iw * l.ih * (l.bpp || 4) * 2; }); return n; }
-function layerCount() { let n = 0; layers.forEach((l) => { if (l.kind !== 'asset') n++; }); return n; }
+// an ETC2 asset counts its blocks once (l.cost), as cluster-render does
+function pixelBytes() { let n = 0; layers.forEach((l) => { if (l.cost) n += l.cost; else if (l.image) n += l.iw * l.ih * (l.bpp || 4) * 2; }); return n; }
+function layerCount() { let n = 0; layers.forEach((l) => { if (l.kind !== 'asset' && l.kind !== 'font') n++; }); return n; }
+/*
+ * Text layers (cluster-render 0.8.11, PROTOCOL.md "Text"): the bench lays the string out as the service does (the font
+ * scaled to size, each glyph's top-left on whole pixels, spacing between characters, aligned by whole pixels, a
+ * character the font lacks advancing by its space) and draws the glyphs from the font's R8 atlas into the layer's own
+ * RGBA pixels, which the page shows as an image. Nothing goes through the upload queue: on the car a change is the
+ * string alone.
+ */
+function parseFont(m, atlas) {
+    const glyphs = new Map();
+    for (const t of String(m.glyphs || '').trim().split(/\s+/)) {
+        const mm = /^(\d+):(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+)$/.exec(t);
+        if (!mm) return 'glyph "' + t + '" is not code:x,y,w,h,left,top,advance';
+        const g = mm.slice(2).map(Number), code = Number(mm[1]);
+        if (glyphs.has(code)) return 'glyph ' + code + ' comes twice';
+        if (g[0] < 0 || g[1] < 0 || g[2] < 0 || g[3] < 0 || g[0] + g[2] > atlas.iw || g[1] + g[3] > atlas.ih) return 'glyph ' + code + ': its box is outside the atlas';
+        if (g[6] < 0 || g[6] > 2048) return 'glyph ' + code + ': advance out of range';
+        glyphs.set(code, { x: g[0], y: g[1], w: g[2], h: g[3], left: g[4], top: g[5], advance: g[6] });
+    }
+    if (!glyphs.size || glyphs.size > 1024) return 'a font has 1 to 1024 glyphs';
+    const kerning = new Map();
+    for (const t of String(m.kerning || '').trim().split(/\s+/).filter(Boolean)) {
+        const mm = /^(\d+),(\d+):(-?\d+)$/.exec(t);
+        if (!mm) return 'kerning "' + t + '" is not first,second:amount';
+        if (!glyphs.has(+mm[1]) || !glyphs.has(+mm[2])) return 'kerning ' + mm[1] + ',' + mm[2] + ': a glyph the font lacks';
+        kerning.set(mm[1] + ',' + mm[2], +mm[3]);
+    }
+    return { glyphs, kerning };
+}
+function drawTextLayer(l) {
+    const f = layers.get(l.fontKey), a = f ? layers.get(f.atlasKey) : null;
+    l.image.fill(0);
+    if (!f || !a) return;
+    const size = l.size > 0 ? l.size : l.h, s = size / f.line, col = l.color;
+    const chars = Array.from(l.text || '').map((c) => c.codePointAt(0)).slice(0, l.max);
+    const space = f.glyphs.get(32);
+    // the pen: each glyph's advance (or the space's for one the font lacks), kerning and spacing between characters
+    const placed = [];
+    let pen = 0, prev = -1;
+    chars.forEach((code, i) => {
+        const g = f.glyphs.get(code);
+        if (i) { const k = f.kerning.get(prev + ',' + code); if (k && g) pen += k * s; pen += l.spacing || 0; }
+        if (g) { placed.push({ g, x: pen }); pen += g.advance * s; } else if (space) pen += space.advance * s;
+        prev = code;
+    });
+    const lead = l.align === 'right' ? Math.round(l.w - pen) : l.align === 'center' ? Math.round((l.w - pen) / 2) : 0;
+    placed.forEach(({ g, x }) => {
+        const gx = Math.round(lead + x + g.left * s), gy = Math.round(g.top * s), gw = Math.round(g.w * s), gh = Math.round(g.h * s);
+        for (let y = 0; y < gh; y++) {
+            const dy = gy + y;
+            if (dy < 0 || dy >= l.ih) continue;
+            const sy = g.y + Math.min(g.h - 1, Math.floor(y / s));
+            for (let x2 = 0; x2 < gw; x2++) {
+                const dx = gx + x2;
+                if (dx < 0 || dx >= l.iw) continue;
+                const v = a.image[sy * a.iw + g.x + Math.min(g.w - 1, Math.floor(x2 / s))] / 255 * col[3];
+                if (!v) continue;
+                const o = (dy * l.iw + dx) * 4, was = l.image[o + 3] / 255, out = v + was * (1 - v);
+                for (let c = 0; c < 3; c++) l.image[o + c] = Math.round((col[c] * 255 * v + l.image[o + c] * was * (1 - v)) / (out || 1));
+                l.image[o + 3] = Math.round(out * 255);
+            }
+        }
+    });
+}
+// a text layer's pixels go to the page after the scene that has the layer (the page drops pixels of a layer it does
+// not know yet: a string set once at creation never showed)
+function sendTextPixels(l) { setTimeout(() => { if (layers.get(l.key) === l) sendPixels(l); }, 40); }
+function textStyle(l, m) {
+    if (m.align !== undefined) { if (['left', 'center', 'right'].indexOf(m.align) < 0) return 'align is left, center or right'; l.align = m.align; }
+    if (m.spacing !== undefined) { if (!(Math.abs(+m.spacing) <= 1024)) return 'spacing is -1024 to 1024'; l.spacing = +m.spacing; }
+    if (m.size !== undefined) { if (!(+m.size >= 0 && +m.size <= 2048)) return 'size is 0 to 2048'; l.size = +m.size; }
+    if (m.color !== undefined) {
+        const c = String(m.color).trim().split(/\s+/).map(Number);
+        if (c.length !== 4 || c.some((v) => !(v >= 0 && v <= 1))) return 'color is "r g b a", each 0 to 1';
+        l.color = c;
+    }
+    if (m.text !== undefined) {
+        const t = String(m.text);
+        if (Buffer.byteLength(t, 'utf8') > 1024) return 'text is at most 1024 bytes of UTF-8';
+        l.text = t;
+    }
+    return '';
+}
+// BENCH_RENDERER=old: the hello of a cluster-render before 0.8.5 (no "curves": replacing an animation was costly)
+// text 1 (cluster-render 0.8.11): fonts and text layers; BENCH_NO_TEXT=1 leaves it out (a 0.8.10 or older)
+const HELLO_FLAGS = process.env.BENCH_RENDERER === 'old' ? {} : Object.assign({ curves: 1 }, process.env.BENCH_NO_TEXT ? {} : { text: 1 });
+
 const TOTAL_ASSETS = 32, ASSETS_PER_CLIENT = 16;   // CompositorLimits assets / assets_per_client
 const mib = (b) => (b / 1048576).toFixed(1) + ' MiB';
 // Windows has no Unix sockets in the temp folder: a named pipe (net.connect takes either)
@@ -144,12 +235,14 @@ function layerWarnings(l) {
 }
 function overCap() { return Array.from(layers.values()).filter((l) => l.state === 'waiting').length; }
 function sceneMeta() {
-    return Array.from(layers.values()).map((l) => ({
+    return Array.from(layers.values()).filter((l) => l.kind !== 'font').map((l) => ({
         key: l.key, conn: l.conn, ref: l.ref, app: l.app, kind: l.kind, target: l.target,
         class: l.class, z: l.z, x: l.x, y: l.y, w: l.w, h: l.h, visible: l.visible, opacity: l.opacity,
         sx: l.sx, sy: l.sy, px: l.px, py: l.py, rotate: l.rotate,
         exclusive: l.exclusive, iw: l.iw, ih: l.ih, fs: l.fs, time: l.time, uniforms: l.uniforms, binds: l.binds, format: l.format,
         state: l.state, reason: l.reason, warnings: l.kind === 'asset' ? [] : layerWarnings(l),
+        // animations (PROTOCOL.md "Animations"): each with how long it has played, so the page plays it on from there
+        anims: l.anims ? Object.keys(l.anims).map((n) => { const a = l.anims[n]; return { anim: +n, property: a.property, name: a.name, keys: a.keys, loop: a.loop, interp: a.interp, age: Date.now() - a.t0 }; }) : [],
     }));
 }
 function helloMsg() {
@@ -250,7 +343,7 @@ const renderServer = net.createServer((sock) => {
             st.app = m.app || '?';
             if (m.proto !== 1) bad('hello proto ' + m.proto + ', service speaks 1');
             log('info', 'renderer: hello from ' + st.app + ' (proto ' + m.proto + ')');
-            writeEv(sock, Object.assign({ ev: 'hello', backend: 'bench', targets: Object.keys(TARGETS).join(',') }, HOST_LAYERS ? { host_layers: 1 } : {}));
+            writeEv(sock, Object.assign({ ev: 'hello', backend: 'bench', targets: Object.keys(TARGETS).join(',') }, HELLO_FLAGS, HOST_LAYERS ? { host_layers: 1 } : {}));
             return;
         }
         if (!st.hello) return bad(m.op + ' before hello');
@@ -263,6 +356,8 @@ const renderServer = net.createServer((sock) => {
                 if (m.z !== undefined && (m.z < -1000 || m.z > 1000)) return refuse('layer', m.ref, 'z out of -1000..1000');
                 const [tw, th] = TARGETS[m.target];
                 if (layerCount() >= TOTAL_LAYERS) return refuse('layer', m.ref, 'too many layers');
+                if (CLIENT_LAYERS) { let mine = 0; layers.forEach((o) => { if (o.conn === conn && o.kind !== 'asset') mine++; }); if (mine >= CLIENT_LAYERS) return refuse('layer', m.ref, 'too many layers'); }
+
                 if (m.kind === 'image' && PIXEL_BYTES && m.iw > 0 && m.ih > 0 && pixelBytes() + m.iw * m.ih * 8 > PIXEL_BYTES) {
                     return refuse('layer', m.ref, "the service's pixel memory is full");
                 }
@@ -292,8 +387,27 @@ const renderServer = net.createServer((sock) => {
                     nl.iw = m.iw; nl.ih = m.ih; nl.bpp = 4;
                     if (!(m.iw > 0 && m.ih > 0 && m.iw <= 1920 && m.ih <= 720)) return refuse('layer', m.ref, 'image iw/ih out of range');
                     nl.image = Buffer.alloc(m.iw * m.ih * 4);
+                } else if (m.kind === 'text') {
+                    if (!HELLO_FLAGS.text) return refuse('layer', m.ref, 'unknown layer kind text');
+                    const f = layers.get(conn + ':' + m.font);
+                    if (!f || f.kind !== 'font') return refuse('layer', m.ref, 'no such font ' + m.font);
+                    if (f.target !== m.target) return refuse('layer', m.ref, "the font's atlas is on another target");
+                    const max = m.max === undefined ? 64 : +m.max;
+                    if (!(Number.isInteger(max) && max >= 1 && max <= 256)) return refuse('layer', m.ref, 'max is 1 to 256');
+                    if (!(nl.w > 0 && nl.h > 0)) return refuse('layer', m.ref, 'a text layer needs a rect');
+                    Object.assign(nl, { fontKey: f.key, max, align: 'left', spacing: 0, size: 0, color: [1, 1, 1, 1], text: '', iw: nl.w, ih: nl.h, bpp: 4, cost: max * 76 * 2 });
+                    nl.image = Buffer.alloc(nl.w * nl.h * 4);
+                    const why = textStyle(nl, Object.assign({}, m, { text: undefined }));
+                    if (why) return refuse('layer', m.ref, why);
+                    if (m.text !== undefined && textStyle(nl, { text: m.text })) writeEv(sock, { ev: 'error', op: 'text', ref: m.ref, reason: 'text is at most 1024 bytes of UTF-8' });
+                    drawTextLayer(nl);
                 } else if (m.kind === 'effect') {
                     if (!m.fs) return refuse('layer', m.ref, 'effect without fs');
+                    // the renderer fills u_mvp, u_mv, u_m, u_v, u_p itself as mat4s (PROTOCOL.md "Shaders"): declared as
+                    // anything else, RAMSES refuses the effect on the car, though WebGL here would take it (Zeiger 0.38.1)
+                    const reserved = /uniform\s+(?:(?:lowp|mediump|highp)\s+)?(\w+)\s+(u_mvp|u_mv|u_m|u_v|u_p)\s*;/.exec(m.fs);
+                    if (reserved && reserved[1] !== 'mat4') return refuse('layer', m.ref, 'effect did not compile: ' + reserved[2] + ' is the renderer\'s mat4, declared ' + reserved[1]);
+
                     nl.fs = m.fs; nl.time = !!m.time; nl.binds = {};
                     try {
                         const b = shaderBudget.layer(m.fs, nl.w, nl.h, m.target);
@@ -303,6 +417,7 @@ const renderServer = net.createServer((sock) => {
                     log('warn', 'layer ' + m.ref + ': kind ' + m.kind + ' is not drawn by the bench');
                 }
                 layers.set(key, nl);   // its visibility warnings (hood, gear box, belt light, HUD window) ride along in sceneMeta()
+                if (nl.kind === 'text') sendTextPixels(nl);
                 if (nl.state === 'waiting') writeEv(sock, { ev: 'layer', ref: m.ref, state: 'waiting', reason: nl.reason });
                 else if (STALL_MS && m.kind === 'image') {
                     writeEv(sock, { ev: 'layer', ref: m.ref, state: 'stalled', reason: 'bench: no frame yet' });
@@ -315,21 +430,51 @@ const renderServer = net.createServer((sock) => {
                 // PROTOCOL.md "asset": an R8 or RGBA8 texture, not drawn, not a layer; effect layers sample it through "bind".
                 // The service's limits: 32 assets, 16 per client, 1..2048 a side, within one frame message; pixel memory twice its bytes.
                 if (!TARGETS[m.target]) return refuse('asset', m.ref, 'unknown target ' + m.target);
-                const format = m.format || 'rgba8', bpp = format === 'r8' ? 1 : format === 'rgba8' ? 4 : 0;
+                const format = m.format || 'rgba8', etcB = format === 'etc2rgba' ? 1 : format === 'etc2rgb' ? 0.5 : 0;
+                const bpp = format === 'r8' ? 1 : format === 'rgba8' || etcB ? 4 : 0;
                 if (!bpp) return refuse('asset', m.ref, 'unknown asset format ' + format);
+                // ETC2 (cluster-render 0.5.8; from Zeiger's bench): w and h multiples of 4, the blocks sent whole once; decoded here (z_etc2.js)
+                if (etcB && process.env.BENCH_NO_ETC2) return refuse('asset', m.ref, 'unknown asset format ' + format);
+                if (etcB && (m.w % 4 || m.h % 4)) return refuse('asset', m.ref, 'an ' + format + " asset's sides must be multiples of 4");
                 if (!(m.w > 0 && m.h > 0 && m.w <= 2048 && m.h <= 2048 && m.w * m.h * bpp + 64 <= 1920 * 720 * 4 + 64)) return refuse('asset', m.ref, 'asset size out of range');
                 let all = 0, mine = 0;
                 layers.forEach((o) => { if (o.kind === 'asset') { all++; if (o.conn === conn) mine++; } });
                 if (all >= TOTAL_ASSETS || mine >= ASSETS_PER_CLIENT) return refuse('asset', m.ref, 'too many assets');
-                if (PIXEL_BYTES && pixelBytes() + m.w * m.h * bpp * 2 > PIXEL_BYTES) return refuse('asset', m.ref, "the service's pixel memory is full");
+                if (PIXEL_BYTES && pixelBytes() + (etcB ? m.w * m.h * etcB : m.w * m.h * bpp * 2) > PIXEL_BYTES) return refuse('asset', m.ref, "the service's pixel memory is full");
                 layers.set(key, {
                     key, conn, ref: m.ref, app: st.app, kind: 'asset', target: m.target, format, bpp, class: '-', z: 0,
                     x: 0, y: 0, w: m.w, h: m.h, iw: m.w, ih: m.h, visible: 0, opacity: 1, exclusive: 0, uniforms: {},
                     image: Buffer.alloc(m.w * m.h * bpp), state: 'shown', reason: '',
+                    etc: etcB ? format : null, etcBytes: etcB ? m.w * m.h * etcB : 0, cost: etcB ? m.w * m.h * etcB : 0, etcSent: false,
                 });
-                log('info', 'asset ' + m.ref + ': ' + format + ' ' + m.w + 'x' + m.h + ' (' + mib(m.w * m.h * bpp * 2) + ' of pixel memory)');
+                log('info', 'asset ' + m.ref + ': ' + format + ' ' + m.w + 'x' + m.h + ' (' + mib(etcB ? m.w * m.h * etcB : m.w * m.h * bpp * 2) + ' of pixel memory)');
                 writeEv(sock, { ev: 'layer', ref: m.ref, state: 'shown' });
                 sceneChanged();
+                return;
+            }
+            case 'font': {
+                if (!HELLO_FLAGS.text) return bad('op "font" not handled by the bench');
+                const a = layers.get(conn + ':' + m.asset);
+                if (!a || a.kind !== 'asset' || a.format !== 'r8') return refuse('font', m.ref, "a font's atlas is an r8 asset");
+                if (!(m.line >= 1 && m.line <= 2048)) return refuse('font', m.ref, 'line is 1 to 2048');
+                let mine = 0;
+                layers.forEach((o) => { if (o.kind === 'font' && o.conn === conn) mine++; });
+                if (mine >= 8) return refuse('font', m.ref, 'a client has at most 8 fonts');
+                const t = parseFont(m, a);
+                if (typeof t === 'string') return refuse('font', m.ref, t);
+                layers.set(key, { key, conn, ref: m.ref, app: st.app, kind: 'font', target: a.target, atlasKey: a.key, line: +m.line,
+                    glyphs: t.glyphs, kerning: t.kerning, class: '-', z: 0, x: 0, y: 0, w: 0, h: 0, visible: 0, opacity: 1, exclusive: 0, uniforms: {}, state: 'shown', reason: '' });
+                a.fontOf = key;
+                log('info', 'font ' + m.ref + ': ' + t.glyphs.size + ' glyphs from asset ' + m.asset + ', line ' + m.line);
+                return;
+            }
+            case 'text': {
+                if (!l || l.kind !== 'text') return refuse('text', m.ref, 'no such text layer');
+                const why = textStyle(l, m);
+                if (why) return refuse('text', m.ref, why);
+                drawTextLayer(l);
+                sendTextPixels(l);
+                textWrites++;
                 return;
             }
             case 'bind': {
@@ -345,11 +490,19 @@ const renderServer = net.createServer((sock) => {
             case 'set': {
                 if (!l) return refuse('set', m.ref, 'no such layer');
                 ['class', 'z', 'x', 'y', 'w', 'h', 'visible', 'exclusive', 'opacity', 'sx', 'sy', 'px', 'py', 'rotate'].forEach((k) => { if (m[k] !== undefined) l[k] = m[k]; });
+                if (l.kind === 'text' && (l.w !== l.iw || l.h !== l.ih)) { l.iw = l.w; l.ih = l.h; l.image = Buffer.alloc(l.w * l.h * 4); drawTextLayer(l); sendTextPixels(l); }
                 sceneChanged();
                 return;
             }
             case 'drop': {
                 if (!l) return refuse('drop', m.ref, 'no such layer');
+                if (l.kind === 'font') {
+                    let used = false;
+                    layers.forEach((o) => { if (o.kind === 'text' && o.fontKey === key) used = true; });
+                    if (used) return refuse('drop', m.ref, 'font in use');
+                    const a = layers.get(l.atlasKey); if (a) delete a.fontOf;
+                }
+                if (l.kind === 'asset' && l.fontOf && layers.has(l.fontOf)) return refuse('drop', m.ref, 'asset in use: a font draws from it');
                 if (l.kind === 'asset') {
                     let used = false;
                     layers.forEach((o) => { if (o.binds && Object.keys(o.binds).some((s) => o.binds[s] === key)) used = true; });
@@ -372,6 +525,26 @@ const renderServer = net.createServer((sock) => {
                     if (v.length > 1024 || v.length % WIDTH[m.type]) return refuse('uniform', m.ref, 'uniform ' + m.name + ': ' + v.length + ' numbers is not whole ' + m.type + 's (or over 1024)');
                 } else if (v.length > 4) return refuse('uniform', m.ref, 'uniform ' + m.name + ': ' + v.length + ' numbers without a type (max 4)');
                 l.uniforms[m.name] = { v, type: m.type || null };
+                sceneChanged();
+                return;
+            }
+            case 'animate': {
+                // PROTOCOL.md "Animations": played by the renderer (here the page) by itself; the same number
+                // again replaces it, starting over; at most 16 a layer. Image and effect layers: rotate, translate,
+                // scale, uniform (meshes are not drawn here)
+                if (!l) return refuse('animate', m.ref, 'no such layer');
+                if (['rotate', 'translate', 'scale', 'uniform'].indexOf(m.property) < 0) return refuse('animate', m.ref, 'unknown property "' + m.property + '"');
+                const keys = String(m.keys || '').trim().split(/\s+/).map((k) => { const p = k.split(':'); return [Number(p[0])].concat(String(p[1] || '').split(',').map(Number)); });
+                if (!keys.length || keys.length > 256 || keys.some((k) => k.some((n) => !isFinite(n)))) return refuse('animate', m.ref, 'bad keys "' + m.keys + '"');
+                l.anims = l.anims || {};
+                if (!l.anims[m.anim] && Object.keys(l.anims).length >= 16) return refuse('animate', m.ref, 'a layer plays at most 16 animations');
+                l.anims[m.anim] = { property: m.property, name: m.name, keys, loop: !!m.loop, interp: m.interp === 'step' ? 'step' : 'linear', t0: Date.now() };
+                sceneChanged();
+                return;
+            }
+            case 'stop': {
+                if (!l) return refuse('stop', m.ref, 'no such layer');
+                if (l.anims) delete l.anims[m.anim];
                 sceneChanged();
                 return;
             }
@@ -416,6 +589,17 @@ const renderServer = net.createServer((sock) => {
         if (l.kind !== 'image' && l.kind !== 'asset') return bad('frame for a ' + l.kind + ' layer (ref ' + ref + ')');
         const head = 14 + n * 8, bpp = l.bpp || 4;
         const px = body.slice(head);
+        if (l.etc) {
+            // an ETC2 asset: no rects, the blocks whole, once (from Zeiger's bench)
+            if (n !== 0) return refuse('frame', ref, 'an ' + l.etc + ' asset takes no rects');
+            if (l.etcSent) return refuse('frame', ref, 'an ' + l.etc + ' asset is sent once');
+            if (px.length !== l.etcBytes) return bad('whole frame for ' + l.etc + ' asset ' + ref + ' is ' + px.length + ' bytes, it needs ' + l.etcBytes);
+            try { etc2.decode(px, l.iw, l.ih, l.etc).copy(l.image); } catch (e) { return refuse('frame', ref, 'not ' + l.etc + ': ' + e.message); }
+            l.etcSent = true;
+            l.sentWhole = true;
+            sendPixels(l);
+            return;
+        }
         if (n === 0) {
             if (px.length !== l.image.length) return bad('whole frame for ref ' + ref + ' is ' + px.length + ' bytes, layer needs ' + l.image.length);
             px.copy(l.image);
@@ -434,6 +618,8 @@ const renderServer = net.createServer((sock) => {
         }
         l.sentWhole = true;
         sendPixels(l);
+        // a font's atlas came in after its text layers drew: they draw again (from Zeiger's bench)
+        if (l.fontOf) layers.forEach((t) => { if (t.kind === 'text' && t.fontKey === l.fontOf) { drawTextLayer(t); sendTextPixels(t); } });
     }
 });
 
@@ -442,6 +628,7 @@ const renderServer = net.createServer((sock) => {
 let child = null;
 let signals = { t: 'signals', mode: 'demo', values: {} };
 let drive = { t: 'drive', value: null };
+let textWrites = 0;          // text layer strings received (cluster-render 0.8.11)
 let fakeNav = null;                         // the fake route (POST /nav, fake-nav.js), replayed to a restarted app   // the drive mode buttons (FES actualValueModeDrivingExperience), null = car hasn't said
 let restartTimer = null;
 let stopping = false;
@@ -537,6 +724,14 @@ const web = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url === '/') {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
         return fs.createReadStream(path.join(__dirname, 'page.html')).pipe(res);
+    }
+    if (req.method === 'GET' && url === '/scene') {
+        // the layers as the service holds them (for checking from a script): sceneMeta plus a text layer's string and font
+        const out = sceneMeta().map((m) => { const l = layers.get(m.key) || {}; return Object.assign({}, m, { fs: undefined, text: l.text, font: l.fontKey }); });
+        // fonts too (the page never draws them): their connection, ref and atlas, to count them per connection
+        layers.forEach((l) => { if (l.kind === 'font') out.push({ key: l.key, conn: l.conn, ref: l.ref, app: l.app, kind: 'font', target: l.target, atlas: l.atlasKey }); });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify(out));
     }
     if (req.method === 'GET' && url === '/px') {
         const q = {};

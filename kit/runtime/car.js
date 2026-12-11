@@ -4,7 +4,8 @@
  *
  *   const car = new Car(ctx, ['rpm', 'speed', 'accel', 'temps', 'gear', 'torque'], extra);
  *   extra (optional) = { iface: { field: fn } }, more fields on the same watches (one proxy per interface);
- *   a "$pollMs" number in an interface's object re-reads its fields that often (for fields the car never notifies)
+ *   a "$pollMs" number in an interface's object re-reads its fields that often (for fields the car never notifies);
+ *   a "$instance" string watches that instance of the interface instead of "1" (app.json "_instances" must allow it)
  *   car.setRedline(rpm) -> the demo drive revs to this rpm (default 7000)
  *   car.data()      -> { rpm, speed, gLong, gLat, coolant, oil, gear, torque, demo }
  *   car.onSample(fn)-> fn(data, tMs) on every new speed/rpm/accel sample (also in demo, 20 Hz)
@@ -108,6 +109,7 @@ class Car {
         const over = (ctx.spec.config && ctx.spec.config.scaling) || {};
         this.S = Object.assign({}, SCALE, over);
         this.live = {}; this.lastCar = 0; this.listeners = [];
+        this.liveAt = {};            // when each live value last arrived (ms), for ageOf() (from Zeiger, MIT)
         this.sim = new Sim(); this.simData = this.sim.sample();
         this.demoActive = false; this.guess = new GearGuess();
         const sc = (k, raw) => {
@@ -117,7 +119,7 @@ class Car {
         };
         const put = (k, v, tick) => {
             if (v === null || v === undefined || (typeof v === 'number' && !isFinite(v))) return;
-            this.live[k] = v; this.lastCar = Date.now();
+            this.live[k] = v; this.lastCar = Date.now(); this.liveAt[k] = this.lastCar;
             // learned gear while driving; nothing at a standstill - the guess can't tell P, N or D
             // there, and "N" shown in park or in D was wrong
             if (k === 'rpm' || k === 'speed') { const g = this.guess.feed(this.live.rpm, this.live.speed); if (g !== null || this.live.speed < 3) this.guessed = this.live.speed < 3 ? undefined : g; }
@@ -163,8 +165,10 @@ class Car {
         // a while" doesn't mean "no car": once a signal's provider is there, stay on live data
         this.subs = [];
         this.t0 = Date.now();
+        this.subBy = {};             // iface -> its subscription (pollField; from Zeiger)
+        this.watches = watches;
         Object.keys(watches).forEach((iface) => ctx.signals.watch(iface, inst[iface] || '1', watches[iface], this.log, pollMs[iface] ? { pollMs: pollMs[iface] } : undefined)
-            .then((s) => { this.subs.push(s); this.log.info('signal ' + iface.split('.').pop() + (s.error ? ' error: ' + s.error : ' subscribed')); }));
+            .then((s) => { this.subs.push(s); this.subBy[iface] = s; this.log.info('signal ' + iface.split('.').pop() + (s.error ? ' error: ' + s.error : ' subscribed')); }));
 
         // demo feed (20 Hz) - also keeps the sim warm so switching is seamless. On a busy or
         // slow CPU the timer fires late; replay every missed 50 ms step (up to 3 s) with its own
@@ -200,6 +204,43 @@ class Car {
         const d = Object.assign({}, src, { demo: this.demoActive });
         if (d.gear === undefined && !this.demoActive) { d.gear = this.guessed; d.gearGuessed = true; }
         return d;
+    }
+
+    /** ms since the car last sent value k (live data only), null if it never has (from Zeiger, MIT). */
+    ageOf(k) { return this.liveAt[k] ? Date.now() - this.liveAt[k] : null; }
+
+    /**
+     * (from Zeiger 0.65.1, MIT; used by the embedded Zeiger engine, z_hud.js) Read one of the watched fields with its
+     * getter every ms too, between the car's notifications: one read waiting at a time, given up after timeoutMs, none in
+     * the demo or while on() says no. A read the car notified the field during is dropped (its answer can be older).
+     * false: the field is not watched.
+     */
+    pollField(iface, field, ms, timeoutMs, on) {
+        const fn = this.watches && this.watches[iface] && this.watches[iface][field];
+        if (!fn) return false;
+        const st = (this.polls = this.polls || {})[field] = { ok: 0, fail: 0, stale: 0, at: Date.now(), busy: false, seq: 0 };
+        this.watches[iface][field] = (v) => { st.seq++; fn(v); };
+        const t = setInterval(() => {
+            const s = this.subBy && this.subBy[iface];
+            if (st.busy || !s || !s.available || !s.proxy || this.demoActive || (on && !on())) return;
+            st.busy = true;
+            const seq0 = st.seq;
+            setImmediate(() => Promise.resolve().then(() => s.proxy.getValue(field, timeoutMs || 300))
+                .then((v) => { st.ok++; if (st.seq !== seq0) st.stale++; else fn(v); }, () => { st.fail++; })
+                .then(() => { st.busy = false; }));
+        }, ms);
+        (this.pollTimers = this.pollTimers || []).push(t);
+        return true;
+    }
+
+    /** A polled field's reads a second since the last call ("50 a second, 0 failed"), or null. */
+    pollStats(field) {
+        const st = this.polls && this.polls[field];
+        if (!st) return null;
+        const now = Date.now(), sec = Math.max(0.001, (now - st.at) / 1000);
+        const t = (st.ok / sec).toFixed(1) + ' a second, ' + st.fail + ' failed, ' + st.stale + ' older than a notification (dropped)';
+        st.ok = 0; st.fail = 0; st.stale = 0; st.at = now;
+        return t;
     }
 
     /** fn(data, tMs) per sample; fn.reset() (optional) when the source switches live<->demo. */

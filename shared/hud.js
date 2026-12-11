@@ -46,7 +46,9 @@
  * rebuild cluster-render's own status text is asked for and logged.
  *
  * Widget types (hud/layouts/*.json, or <data>/layouts/ overrides, see layouts.js):
- *   text      image layer; template tokens below, a font from hud/fonts, colour role
+ *   text      image layer; template tokens below, a font from hud/fonts, colour role; "lead": { icon, w, h, gap, cy } an
+ *             icon (icons.js) in the text's colour just before its first character, wherever the alignment puts it
+ *             (w x h px, gap px to the text, its centre cy px from the box's top; the E36 LCD's range)
  *   scale     image layer; the shift bar's rpm numbers (0 .. bar max / 1000), evenly spread
  *   stripe    image layer; the M tricolour stripe
  *   shiftbar  effect layer; shaders.js shiftbar, lit by rpm, zones from the redline
@@ -234,7 +236,8 @@
  *             (0), headColor "accent" (else the "head" role), toggle }]. Roles "fill" (panel), "line", "head",
  *             "accent" for all of them; the labels are text widgets on top. Sent as array uniforms (vec4 x 12).
  * Any widget: "toggle": "<bool setting>" hides it when that setting is off, "!<setting>" when it is on,
- * "<choice setting>=<value>" shows it only while that choice is picked (also with "!");
+ * "<choice setting>=<value>" shows it only while that choice is picked, "<setting>=<a>|<b>" while either is (also
+ * with "!"); "<a>&<b>" while both parts hold (each part any of these forms);
  * "mapUp" (toggle or holeWhen) is not a saved setting: on while the Waze map shows inside the theme (waze.js; the
  * "mapInTheme" setting). The first widget with holeWhen "mapUp" and a "hole" names the map's window: its hole inset by
  * "holeInset", where cluster-render hosts the map (PROTOCOL.md "Hosting from layers", 0.8.2 and newer) on that
@@ -282,6 +285,7 @@
  * {{gear}} (P / R / N, D3 / S3 / M3 by the shifter programme, or just 3 when the selector position is unknown), {{gearnum}} (3, or P / R / N)
  * {{spd:<i>}} (speed scale label i of SPEED_SCALE: 0..200 mph, 0..320 km/h) {{range}} {{u:distLc}} (mi, km) {{u:dist}} (MI, KM) {{ambient}} (outside, signed: +75) {{u:speedLc}} (mph, km/h) {{speed2}} {{u:speed2Lc}} {{u:speed2}} (the speed in the other unit) {{gearN}} (P R N or the gear number) {{odo}} (the car's total distance; -- until a reading exists) {{rpmK}} (the revs in whole thousands) {{rpmH}} (in hundreds) {{mediaTitle}} {{mediaArtist}} {{mediaElapsed}} {{mediaLeft}} (now playing, HmiMediaState; empty without) {{ampmLc}} (am, pm) {{torque}} {{u:torque}} (lb-ft, Nm) {{torquePct}} {{powerPct}} (% of config.engine's peak) {{boostHi}} {{boostMid}}
  * (gauge labels for 1.4 / 0.7 bar in the display unit) {{stage}} (P R N, D / S / M by the shifter programme) {{gearInD}} (gear number while in D) {{mode}} (COMFORT, SPORT, SPORT PLUS, SPORT INDIVIDUAL, ECO PRO, ...)
+ * {{trip}} (the E36 LCD's trip: 000.0 km or miles driven since the app started, rolling over at 1000)
  * {{temp:<deg C>}} (that temperature in the display unit, °F rounded to 10, for gauge labels) {{setup:engine|chassis|steering|gearbox}} (what that part is set to in the drive mode now)
  * {{time}} {{ampm}} {{u:temp}} (°F / °C) {{gLat}} {{gLong}} (g, 2 decimals) {{gSide}} ("0.42 L", "0.42 R")
  * {{gFwd}} ("0.31 ACC", "0.31 BRK") {{gBest}} (the most g this drive) {{gMax}} (the G-meter's range, "1.2") {{signal:<car.data() key>}} (raw, 1 decimal).
@@ -299,7 +303,8 @@
  * Play demo (demo_script.js, the page's button): a scripted one-minute drive on the real HUD / cluster with a DEMO tag,
  * only while the car stands; it stops past 5 km/h of the car's own speed. this.car is its stand-in for the kit's Car.
  * Night colours (Cluster Themes "nightDim" on Auto): after sunset (sun.js, at _sunPlace(): the time zone's middle) a layout's own theme is
- * built with its whites and greys at 60 %; the minute timer rebuilds at sunset and sunrise.
+ * built with its whites and greys at 60 % (hud_themes.js nightTheme), or with its own "night" roles when it has them (E36's
+ * orange-red lighting); the minute timer rebuilds at sunset and sunrise.
  *
  * Boost is a PUSH signal, not a diagnostic poll: tracing cauliflowermossgrape's
  * car_vitals showed its boost reading is de.bmw.infotainment.drivingexcitement.FES /
@@ -315,12 +320,14 @@ const path = require('path');
 const sensors = require('./sensors');
 const { ClusterRender, DEFAULT_PATH } = require('./cluster_render_client.js');
 const Layouts = require('./layouts');
-const { THEMES, M_STRIPE, LIGHTS, VERDICT, color } = require('./hud_themes');
+const { THEMES, M_STRIPE, LIGHTS, VERDICT, color, nightTheme, dimTheme } = require('./hud_themes');
 const ShiftScore = require('./shift_score');
 const visible = require('./visible');
 const sun = require('./sun');
 const textRaster = require('./hud_text');
 const { paintIcon } = require('./icons');
+const sprites = require('./sprites');
+const tyreGrade = require('./tyre_grade');
 const shaders = require('./shaders');
 const calibration = require('./calibration');
 const Car = require('./kit/car');
@@ -330,6 +337,7 @@ const badges = require('./badges');
 const { Logos } = require('./logos');
 const { SafeStart } = require('./safe_start');
 const { Favorites } = require('./favorites');
+const { ZeigerEngine } = require('./z_engine');       // Zeiger's themes, on its own engine (z_engine.js)
 const data = require('./hud_data');
 const zlibInflate = require('zlib').inflateSync;
 const { fit: pngFit } = require('./png');
@@ -342,6 +350,7 @@ const smartTemps = require('./smart_temps');        // "showWhen": "abnormal", t
 const hudHoliday = require('./hud_holiday');
 const DemoShow = require('./demo_script');
 const Garland = require('./garland');               // the holiday light string (widget type "garland")
+const e36 = require('./e36');                       // the E36 theme's needle and economy maths (widget e36dash)
 const DEMO_AMBER = [255, 176, 40];      // the DEMO tag's colour
 const CAL_LAYOUTS = { grid: true, wincal: true, mapcal: true };
 // sharing the HUD with other kit apps (Redline, issue #4): kit/runtime/hud_claim.js, from cauliflowermossgrape's kit
@@ -353,7 +362,7 @@ const CLAIM_MS = 1000;
 
 const BOOST_SCALE = { factor: 0.01, offset: 0, invalid: 255 }; // see header comment
 // the widget types drawn as pixels (image layers, packed into sheets unless "own": true); the rest are shaders
-const IMAGE_TYPES = { lamp: true, badgemark: true, text: true, scale: true, stripe: true, badge: true, gridlabels: true, icon: true, swatchimg: true, nav: true, garland: true };
+const IMAGE_TYPES = { lamp: true, badgemark: true, text: true, scale: true, stripe: true, badge: true, gridlabels: true, icon: true, sprite: true, swatchimg: true, nav: true, garland: true };
 const STATUS_ASK_MS = 2000;      // after a rebuild: ask cluster-render for its own status text
 // an image layer is "stalled" until its first pixels reach cluster-render, which after a rebuild takes a second or two
 // through the upload budget: normal. Only one still stalled this long is logged as a problem (and its recovery)
@@ -384,6 +393,15 @@ const TICK_MS = 50;              // 20 Hz: shift bar and gauges
 // the themes whose shaders do the most work per pixel redraw no faster than this (ms between updates), whatever "updateRate" says: the cluster's GPU
 // keeps up (Alpina, Concept and Live Cockpit made it flash / go black)
 const HEAVY_TICK = { alpina: 125, concept: 125, live: 125, e46: 100, glass: 100, mdigital: 100, neon: 100, livehyb: 100 };
+// The E36's needles (e36needles): each follows its value with a real needle's inertia (shared/e36.js Needle) and goes
+// to the renderer as a path in its own clock (e36.nextPath, layer "time" 1), which it plays on every display frame.
+// Sent as angles they stepped on the car (Nov 17 2026), even at 60 Hz: cluster-render applies uniforms at its own
+// 30 Hz tick, out of step with the display. A path keeps the one before for PATH_KEEP s (longer than the tick and the
+// tick after which we send again), so one landing late still joins on.
+const NEEDLE_W = 28;             // 1/s: a steady sweep trails the value by 2 / 28 s (71 ms)
+const PATH_KEEP = 0.06;          // s
+const PATH_AHEAD = 0.07;         // s: then on to where the needle will be by then
+function mono() { const t = process.hrtime(); return t[0] * 1000 + t[1] / 1e6; }
 const TEXT_MS = 200;             // text re-draws at most 5 times a second (what BMW's own readouts do)
 const TARGET_SIZES = { hud: [800, 480], panel: [1920, 720] };
 const MODE_KEY = { comfort: 'inComfort', sport: 'inSport', eco: 'inEco' };
@@ -425,9 +443,13 @@ const TILE_MAX = 14;       // half a flash: red, then the normal colour
 // widgets that show the shift cue (the reaction time is learned only while one of them is drawn)
 const MVIEW_RPM = 8000;            // the M view theme's rev scale: 0..8
 const MVIEW_SPEED = { us: 200, metric: 330 };
+// the E36 shader's colour roles, in u_col order (hud_themes.js e36)
+const E36_ROLES = ['bezel', 'face', 'dial', 'mark', 'needle', 'hub', 'red', 'blue', 'orange', 'well', 'strip', 'bg'];
+const E36_ZONE_COLORS = ['red', 'blue', 'orange'];      // u_zoneB's colour codes
 const VDASH_RPM = 8000;            // the Vector theme's rev counter: 0..8
 const LIVE_SPEED = { us: [0, 20, 40, 60, 80, 100, 120, 160, 200], metric: [0, 40, 80, 120, 160, 200, 240, 280, 320] };   // the Live Cockpit's speed labels
 const MEDIA_IF = 'de.bmw.infotainment.hmi.hmimediastate.HmiMediaState';   // the head unit's now playing (front)
+const MEDIA_INST = 'HMI_CID';     // its front screen's instance
 const MEDIA_TYPES = { 1: 'ARTIST', 2: 'ALBUM', 3: 'TITLE' };
 /** A song's text for the baked fonts: accents dropped, curly quotes and dashes made plain, the rest left out. */
 function mediaText(v) {
@@ -607,6 +629,7 @@ class HudApp {
         this.layouts = new Layouts(ctx.dataDir, this.log, this.size);
         this.safe = new SafeStart(ctx.dataDir, ctx.settings.file, this.log);   // the heavy themes stay locked for the first start (safe_start.js)
         this.favs = new Favorites(ctx.dataDir, this.log);       // the starred themes (favorites.js)
+        this.zeiger = new ZeigerEngine(ctx, this.log);       // a "z_" theme is drawn by Zeiger's engine (z_engine.js), made at its first use
         this.logos = new Logos(ctx.dataDir, this.log);        // the owner's badge logo PNGs (logos.js)
         this.widgets = new Map();        // widget.id -> { w, ref, sheet | null, last, lastPaint }
         this.sheets = [];                // the packed image layers: { ref, klass, z, x, y, w, h, members, buf }
@@ -919,6 +942,8 @@ class HudApp {
         // now playing (the Vector layouts' music panel): the head unit's own media state, front screen only. Optional
         // (app.json): not every unit may have it, and whether CarPlay fills it is not known yet. Added last, so the
         // one-at-a-time SOME/IP setup (signals.js) reaches every vehicle signal before it, whatever this one does
+        // The instance is HMI_CID (the front screen; HMI_FoMo_Left / _Right are the rear screens): asking for "1" in the
+        // manifest made the app manager refuse the whole app (issues #17 to #20); app.json allows any instance ("*")
         extra[MEDIA_IF] = {
             $instance: 'HMI_CID',        // the front screen (the unit names its instances; there is no "1")
             playerMetadata: (v) => this._mediaFeed('meta', v),
@@ -987,6 +1012,8 @@ class HudApp {
             this.layerStates.set(key, st);
             const name = () => { const w = this._widgetOf(ci, ref); return 'layer ' + ref + tag + (w ? ' (' + w + ')' : ''); };
             if (state === 'error' || (state === 'waiting' && !same)) this.log.warn(name() + ' ' + state + (reason ? ': ' + reason : ''));
+            // a layer with u_time: its clock starts (again) as it is attached, about when it shows: paths start over
+            if (state === 'shown' && !same) this.widgets.forEach((x) => { if (x.ci === ci && x.ref === ref && x.w.type === 'e36needles') { x.t0 = mono(); x.path = null; } });
             if (state === 'stalled' && !same) {
                 // normal for a moment after a rebuild (pixels on their way); a problem only if it lasts
                 clearTimeout(this.stallTimers.get(key));
@@ -1188,6 +1215,7 @@ class HudApp {
     }
 
     stop() {
+        if (this.zeiger) this._guard('zeiger stop', () => this.zeiger.stop());
         clearTimeout(this.tickTimer);
         clearTimeout(this.restartT);
         clearInterval(this.themeTimer);
@@ -1278,6 +1306,23 @@ class HudApp {
         x.c.pixels(ref, null, Buffer.alloc(G_ENV_TEX, 0));
         this.gEnvTex.set(key, ref);
         return ref;
+    }
+
+    /** A text widget's "lead" icon, painted into its picture just before the text (see the header). */
+    _leadIcon(buf, w, s, font, col) {
+        const L = w.lead, iw = Math.round(L.w), ih = Math.round(L.h), tw = textRaster.measure(s, font, w.spacing);
+        const x0 = w.align === 'right' ? w.w - tw : w.align === 'center' ? Math.round((w.w - tw) / 2) : 0;
+        const ix = Math.round(x0 - (L.gap || 0) - iw), iy = Math.round((isNum(L.cy) ? L.cy : w.h / 2) - ih / 2);
+        const ic = paintIcon(L.icon, iw, ih, col);
+        for (let y = 0; y < ih; y++) {
+            const dy = iy + y;
+            if (dy < 0 || dy >= w.h) continue;
+            for (let xx = 0; xx < iw; xx++) {
+                const dx = ix + xx, o = (y * iw + xx) * 4, d = (dy * w.w + dx) * 4;
+                if (dx < 0 || dx >= w.w || ic[o + 3] <= buf[d + 3]) continue;
+                ic.copy(buf, d, o, o + 4);
+            }
+        }
     }
 
     /** The glyph codes of a text in an atlas widget's cells, aligned; -1 is an empty cell. */
@@ -1481,6 +1526,10 @@ class HudApp {
             return there ? this.label + ': connecting to cluster-render' : this.label + ' off: cluster-render is not installed or not running';
         }
         if (this.problem) return this.label + ': ' + this.problem;
+        if (typeof this.activeName === 'string' && this.activeName.indexOf('z_') === 0) {
+            const zs = this.zeiger && this.zeiger.statusText();
+            return zs || this.label + ': ' + this._layoutLabel(this.activeName) + ' (Zeiger engine starting)';
+        }
         const byMode = this.setting('byMode') === true;
         const mode = byMode ? (this.driveRaw ? ' (drive mode not recognised: the car sends ' + this.driveRaw + ')'
             : this.driveMode ? ' (' + MODE_NAME[this.driveMode] + (this.drivePhev ? ', ' + this.drivePhev : '') + ')' : ' (drive mode not seen yet)') : '';
@@ -1601,7 +1650,7 @@ class HudApp {
     _garlandHoliday(name, shown) {
         if (['grid', 'wincal', 'mapcal'].indexOf(name) >= 0 || shown.some((w) => ['grid', 'gridlabels', 'swatch', 'swatchimg'].indexOf(w.type) >= 0)) return null;
         const base = this.layoutTheme && THEMES[this.layoutTheme];
-        if (base && base.holidays) return null;
+        if (base && (base.holidays || base.noGarland)) return null;     // Ribbon: its own editions; E36: none
         return this.holidayAt || null;
     }
 
@@ -2016,6 +2065,12 @@ class HudApp {
         return [redFrom, redFrom - 700 / max];
     }
 
+    /** An e36dash's rev counter for the redline setting (tools/gen_e36.py "revs", one per step): { dial, map, ticks,
+     *  zones }, its ticks and zones added to the face's; none (the face's own) when the layout has no such face. */
+    _e36Revs(w) {
+        return (w.revs && w.revs[this.setting('redline')]) || { dial: -1, map: null, ticks: [], zones: [] };
+    }
+
     /** The scale label nearest the value now: 'speed' (SPEED_SCALE index) or 'rpm' (thousands); null without data. */
     _nearMark(kind) {
         if (kind === 'rpm') { const r = this._raw('rpm'); return isNum(r) ? Math.round(r / 1000) : null; }
@@ -2130,6 +2185,7 @@ class HudApp {
             case 'boostHi': return usP ? '20' : '1.4';
             case 'boostMid': return usP ? '10' : '0.7';
             case 'ampmLc': return this._token('ampm').toLowerCase();
+            case 'trip': return e36.tripText(this.tripKm, us);     // the E36 LCD's trip: 000.0 km or miles this drive
             case 'gLat': case 'gLong': { const v = this._raw(tok); return isNum(v) ? Math.abs(v).toFixed(2) : '--'; }
             case 'gSide': case 'gFwd': {
                 // the car's left / right (gFlipLat: its sign the other way round); brake on top doesn't change the words
@@ -2286,6 +2342,15 @@ class HudApp {
         this.mapLayout = false;
         this.mapRect = null;
         this.mapShown = this.setting('mapUp');
+        // a Zeiger theme ("z_<name>"): its engine draws it (z_engine.js), ours nothing; any other choice turns it off
+        const zName = typeof name === 'string' && name.indexOf('z_') === 0 ? name.slice(2) : null;
+        this._guard('zeiger', () => this.zeiger.show(zName));
+        if (zName) {
+            this._wazeWant();
+            this.problem = null; this.layoutTheme = null; this.needsBoost = false; this.needsIntake = false; this.needsHv = false; this.needsFuel = false;
+            this.log.info('Zeiger theme "' + zName + '": drawn by the Zeiger engine, nothing of ours');
+            return;
+        }
         if (name === 'off') {
             this._wazeWant();
             this.problem = null; this.layoutTheme = null; this.needsBoost = false; this.needsIntake = false; this.needsHv = false; this.needsFuel = false;
@@ -2313,7 +2378,9 @@ class HudApp {
         this.hudHoliday = this._hudHoliday();      // the HUD's holiday colours (hud_holiday.js), null for none
         if (this.hudHoliday) this.theme = hudHoliday.theme(this.theme, this.hudHoliday);
         this.nightOn = this._nightDim();
-        if (this.nightOn) { this.theme = dimTheme(this.theme, NIGHT_DIM); if (this.theme.night) Object.assign(this.theme, this.theme.night); }      // a theme's "night": colours that replace its own at night (backlit numerals)
+        // a theme's "night": with "nightOnly" (E36) its own night roles replace it as a whole (aidac/apps); else its whites and greys
+        // dim and its night roles replace those (Cream's backlit numerals)
+        if (this.nightOn) { if (this.theme.night && this.theme.nightOnly) this.theme = nightTheme(this.theme, NIGHT_DIM); else { this.theme = dimTheme(this.theme, NIGHT_DIM); if (this.theme.night) Object.assign(this.theme, this.theme.night); } }
         this.log.info('layout "' + layout.name + '", theme ' + this.theme.name + (this.layoutTheme ? '' : ' (' + this.setting('hudTheme') + ')'));
         // full screen (Nov 14 2026): the layout's strip widgets (design/genlib.py full_screen) cover BMW's strip except a
         // window over its gear letter, and the theme's own strip row ("stripRow" l / r) shows the clock, range and outside
@@ -2650,12 +2717,34 @@ class HudApp {
         if (c) this._blit(x, [c.rect], c.px);
     }
 
-    /** "key" is on while that bool setting is on; "!key" while it is off. */
+    /** "key" is on while that bool setting is on; "!key" while it is off; "a&b" while both are. */
     _toggleOn(t) {
+        if (t.indexOf('&') >= 0) return t.split('&').every((part) => this._toggleOn(part));
         const not = t.charAt(0) === '!';
         const k = not ? t.slice(1) : t, eq = k.indexOf('=');
-        const on = eq > 0 ? String(this.setting(k.slice(0, eq))) === k.slice(eq + 1) : this.setting(k) !== false;
+        const on = eq > 0 ? k.slice(eq + 1).split('|').indexOf(String(this.setting(k.slice(0, eq)))) >= 0 : this.setting(k) !== false;
         return not ? !on : on;
+    }
+
+    /** An icon's colour: its own "color", or the tyre band when the widget names a corner ("grade": "tyre"). */
+    _iconColor(w) {
+        if (w.grade === 'tyre' && w.corner) return tyreGrade.rgba(tyreGrade.of(this, w.corner));
+        return color(this.theme, w.color || 'fg');
+    }
+
+    _paintIcon(x) {
+        const w = x.w;
+        x.blit = this._iconColor(w);
+        this._blit(x, null, paintIcon(w.icon, w.w, w.h, x.blit));
+    }
+
+    /** A bitmap from hud/sprites (the car, the wheel), tinted with the widget's colour when it is a mask. */
+    _paintSprite(x) {
+        const w = x.w;
+        x.blit = this._iconColor(w);
+        const buf = sprites.paint(w.name, w.w, w.h, x.blit);
+        if (!buf) { this.log.warn('widget "' + w.id + '": no sprite "' + w.name + '"'); return; }
+        this._blit(x, null, buf);
     }
 
     /** A widget: on its own layer (sheet null: an effect, or an image widget with "own": true), or a member of a sheet. */
@@ -2666,7 +2755,8 @@ class HudApp {
             c = this._clientAt(this._connOf(w));
             const base = { target: this.target, klass: w.class || 'content', z: w.z || 0, x: w.x, y: w.y, w: w.w, h: w.h };
             if (IMAGE_TYPES[w.type]) ref = c.image(Object.assign({ iw: w.w, ih: w.h }, w.type === 'nav' ? this._navImage(w) : null, base));
-            else ref = c.effect(Object.assign({ fs: w.type === 'swatch' ? calibration.SWATCH : shaders[w.type] }, base));
+            // the E36's needles read the renderer's clock (u_time): they are sent as paths in it
+            else ref = c.effect(Object.assign({ fs: w.type === 'swatch' ? calibration.SWATCH : shaders[w.type] }, w.type === 'e36needles' ? { time: true } : null, base));
             if (!ref) { this.log.warn('widget "' + w.id + '": layer refused'); return; }
             this.placed.push({ c, ref, x: w.x, y: w.y, w: w.w, h: w.h });
         }
@@ -2689,7 +2779,8 @@ class HudApp {
         } else if (w.type === 'gridlabels') this._paintGridLabels(x);
         else if (w.type === 'nav') this._navCreate(x);
         else if (w.type === 'garland') { x.tw = new Garland.Twinkle(w); this._blit(x, null, Garland.paint(w, x.tw.lvl, null)); }
-        else if (w.type === 'icon') this._blit(x, null, paintIcon(w.icon, w.w, w.h, color(t, w.color || 'fg')));
+        else if (w.type === 'icon') this._paintIcon(x);
+        else if (w.type === 'sprite') this._paintSprite(x);
         else if (w.type === 'sdash') {
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_geo', w.geo);
@@ -2941,7 +3032,7 @@ class HudApp {
             const rgb = (a) => a.map((v) => v / 255);
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_cl', v2(w.band, 10), { type: 'vec2' });
-            c.uniform(ref, 'u_p', [Math.min(10, w.band.length), w.axis - w.x, w.halfWidth, 0]);
+            c.uniform(ref, 'u_pb', [Math.min(10, w.band.length), w.axis - w.x, w.halfWidth, 0]);
             c.uniform(ref, 'u_q', [w.redFrom, w.tickSpacing, w.edge, Math.min(8, w.inner.length)]);
             c.uniform(ref, 'u_oc', rgb(w.orange));
             c.uniform(ref, 'u_fc', rgb(w.fill));
@@ -3038,7 +3129,7 @@ class HudApp {
             c.uniform(ref, 'u_c', [d.center[0] - w.x, d.center[1] - w.y, d.radius, d.age === undefined ? 1 : d.age]);
             c.uniform(ref, 'u_s', [d.start, d.sweep, 0, d.red === undefined ? 2 : d.red]);
             c.uniform(ref, 'u_b', [d.band[0], d.band[1], d.band[2], d.minors]);
-            c.uniform(ref, 'u_m', [d.majorEvery || 2, d.hot === undefined ? 0 : d.hot, 0, 0]);
+            c.uniform(ref, 'u_mt', [d.majorEvery || 2, d.hot === undefined ? 0 : d.hot, 0, 0]);
             c.uniform(ref, 'u_n', [this.nightOn ? 1 : 0, d.shine === undefined ? 1 : d.shine, 0, 0]);       // night (nightDim on Auto, after sunset): a dimmer amber face
         } else if (w.type === 'lcside') {
             // a chevron scale of the Live Hybrid theme (shaders.js LCSIDE), all points in target px: "outline" (<= 24), "panel" (the polygon, <= 16), "leaders" (<= 12: [root x, y, end x, y]), "focus" [x, y] (a point inside the scale), "lead" (their strength), "width", "tickStep" (px), "glow" (strength) and
@@ -3099,7 +3190,7 @@ class HudApp {
                 mk.push(m ? [m[0] - w.x, m[1] - w.y, m[2] - w.x, m[3] - w.y] : [0, 0, 0, 0]);
                 mw.push(m ? [m[4], m[5] || 0, 0, 0] : [0, 0, 0, 0]);
             }
-            c.uniform(ref, 'u_m', mk.reduce((a, r) => a.concat(r), []), { type: 'vec4' });
+            c.uniform(ref, 'u_mk', mk.reduce((a, r) => a.concat(r), []), { type: 'vec4' });
             c.uniform(ref, 'u_mw', mw.reduce((a, r) => a.concat(r), []), { type: 'vec4' });
             c.uniform(ref, 'u_k', [w.edgeDark || 0, 0, 0, 0]);
         } else if (w.type === 'musiccard') {
@@ -3141,7 +3232,7 @@ class HudApp {
             (w.chains || []).forEach((ch) => ch.forEach((v, i) => { if (vs.length < 28) vs.push([v[0] - w.x, v[1] - w.y, i === 0 ? 0 : v[2], v[3]]); }));
             const nv = vs.length;
             while (vs.length < 28) vs.push([0, 0, 0, 0]);
-            c.uniform(ref, 'u_v', vs.reduce((a, r) => a.concat(r), []), { type: 'vec4' });
+            c.uniform(ref, 'u_vx', vs.reduce((a, r) => a.concat(r), []), { type: 'vec4' });
             const rg = [], rb = [];
             for (let i = 0; i < 4; i++) {
                 const g = (w.rings || [])[i];
@@ -3192,7 +3283,7 @@ class HudApp {
             const ang = w.angles.map((d) => d * Math.PI / 180);
             while (ang.length < 12) ang.push(ang[ang.length - 1] + 0.2);
             c.uniform(ref, 'u_ang', ang, { type: 'float' });
-            c.uniform(ref, 'u_v', [0]);
+            c.uniform(ref, 'u_rv', [0]);
         } else if (w.type === 'gdial') {
             // the Glass theme's dial (shaders.js GDIAL): "rings" [outer white, glass inner, glass outer, ticks outer], "start" / "sweep", "tail" (comet degrees), "majors" / "minors" /
             // "tickLen", "level" { radius, width, start, sweep, signal, min, max }, "redBand" [from, to] (fractions), "needle" { length, tail, width }, "glow" rgb
@@ -3283,6 +3374,62 @@ class HudApp {
             c.uniform(ref, 'u_n', [w.needle.inner, w.needle.half, w.needle.glow, w.fill ? 1 : 0]);
             c.uniform(ref, 'u_r', w.block || [0, 0, 0, 0]);
             c.uniform(ref, 'u_f', [w.fill ? w.fill.inner : 0, 0, 0, 0]);
+        } else if (w.type === 'e36dash') {
+            // the E36 cluster (tools/gen_e36.py): every position in target px, the layer's own top-left in u_origin
+            const pad = (arr, n, fill) => { const out = arr.slice(0, n); while (out.length < n) out.push(fill); return out; };
+            const flat = (rows) => [].concat.apply([], rows);
+            const F = w.face, D = pad(w.dials || [], 4, null);
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_origin', [w.x, w.y]);
+            // "needleColor": another role for the needles (the M3 face's red ones)
+            c.uniform(ref, 'u_col', flat(E36_ROLES.map((r) => rgb(color(t, r === 'needle' && w.needleColor ? w.needleColor : r)))), { type: 'vec3' });
+            c.uniform(ref, 'u_face', F.box);
+            c.uniform(ref, 'u_faceB', [F.radius, F.arch[0], F.arch[1], F.arch[2]]);
+            c.uniform(ref, 'u_bezel', [F.bezel || 0]);
+            c.uniform(ref, 'u_dial', flat(D.map((d) => (d ? [d.c[0], d.c[1], d.r, d.cut || 0] : [0, 0, 0, 0]))), { type: 'vec4' });
+            c.uniform(ref, 'u_piv', flat(D.map((d) => (d ? [d.pivot[0], d.pivot[1]] : [0, 0]))), { type: 'vec2' });
+            const R = this._e36Revs(w);
+            const T = pad((w.ticks || []).concat(R.ticks), 10, null);    // [dial, first angle, last angle, count, outer r, length, width]
+            c.uniform(ref, 'u_tick', flat(T.map((g) => (g ? [g[1], g[2], g[3], g[4]] : [0, 0, 0, 0]))), { type: 'vec4' });
+            c.uniform(ref, 'u_tickB', flat(T.map((g) => (g ? [g[5], g[6], g[0], 0] : [0, 0, -1, 0]))), { type: 'vec4' });
+            const Z = pad((w.zones || []).concat(R.zones), 6, null);    // [dial, from angle, to angle, inner r, outer r, colour, stripes]
+            c.uniform(ref, 'u_zone', flat(Z.map((z) => (z ? [z[1], z[2], z[3], z[4]] : [0, 0, 0, 0]))), { type: 'vec4' });
+            c.uniform(ref, 'u_zoneB', flat(Z.map((z) => (z ? [z[0], E36_ZONE_COLORS.indexOf(z[5]) + 4 * (z[6] || 0)] : [-1, -1]))), { type: 'vec2' });
+            const Wn = pad(w.windows || [], 3, null);   // [x, y, w, h, radius]
+            c.uniform(ref, 'u_win', flat(Wn.map((g) => (g ? g.slice(0, 4) : [0, 0, 0, 0]))), { type: 'vec4' });
+            c.uniform(ref, 'u_winR', Wn.map((g) => (g ? g[4] : 0)));
+            c.uniform(ref, 'u_light', [this.nightOn ? 0 : 1]);     // the glass's glare by day only
+            c.uniform(ref, 'u_strip', flat(pad(w.strips || [], 3, [0, 0, 0, 0])), { type: 'vec4' });
+            c.uniform(ref, 'u_stripR', [w.stripR || 0]);
+        } else if (w.type === 'e36econ') {
+            // the E36 economy (or the M3's oil temperature) gauge: its own small layer over the rev counter's lower cut
+            const E = w.econ, T = w.tach, tk = E.ticks.slice(0, 16);     // [x0, y0, x1, y1, width]
+            while (tk.length < 16) tk.push([0, 0, 0, 0, 0]);
+            const ch = E.cham || [-1e5, 0, 1e5, 0];
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_origin', [w.x, w.y]);
+            c.uniform(ref, 'u_mark', rgb(color(t, 'mark')));
+            c.uniform(ref, 'u_line', rgb(color(t, 'face')));
+            c.uniform(ref, 'u_econ', [0, 0, 0, E.top]);
+            c.uniform(ref, 'u_cham', ch);
+            c.uniform(ref, 'u_tach', [T[0], T[1], T[2], T[3] || 1e5]);
+            c.uniform(ref, 'u_econT', [].concat.apply([], tk.map((k) => k.slice(0, 4))), { type: 'vec4' });
+            c.uniform(ref, 'u_econW', tk.map((k) => k[4]), { type: 'vec4' });
+        } else if (w.type === 'e36needles') {
+            // the E36 needles, on top of the face, the economy gauge and the print: the four dials' and the economy's
+            // (or the M3's oil gauge's), in its window ("econ": pivot, len, width, top, cham, tach)
+            const flat = (rows) => [].concat.apply([], rows);
+            const D = [0, 1, 2, 3].map((i) => (w.dials || [])[i]), E = w.econ, T = E ? E.tach : null;
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_origin', [w.x, w.y]);
+            c.uniform(ref, 'u_col', flat([w.needleColor || 'needle', 'hub', 'bezel'].map((r) => rgb(color(t, r)))), { type: 'vec3' });
+            c.uniform(ref, 'u_piv', flat(D.map((d) => (d ? [d.pivot[0], d.pivot[1], d.hub, d.tail || 0] : [0, 0, 0, 0]))), { type: 'vec4' });
+            c.uniform(ref, 'u_ndl', flat(D.map((d) => (d ? [d.needle[0], d.needle[1]] : [0, 0]))), { type: 'vec2' });
+            c.uniform(ref, 'u_econ', E ? [E.pivot[0], E.pivot[1], E.len, E.top] : [0, 0, 0, 0]);
+            c.uniform(ref, 'u_cham', (E && E.cham) || [-1e5, 0, 1e5, 0]);
+            c.uniform(ref, 'u_tach', T ? [T[0], T[1], T[2], T[3] || 1e5] : [0, 0, 0, 0]);
+            c.uniform(ref, 'u_light', [this.nightOn ? 0 : 1]);     // softer needle shadows at night
+            x.econ = new e36.Smooth(1000);
         } else if (w.type === 'vdash') {
             // the bracket lines (target px): [x0, y0, x1, y1, width, brightness 0..1]
             const seg = [], segW = [];
@@ -3331,10 +3478,19 @@ class HudApp {
             c.uniform(ref, 'u_segSlant', [isNum(w.segSlant) ? w.segSlant : 9]);
             c.uniform(ref, 'u_hole', this._hole(w));
             c.uniform(ref, 'u_holeR', [this._holeRadius(w)]);
+            c.uniform(ref, 'u_style', [w.style === 'm3' ? 1 : 0]);   // the M3's spine + tick ladder instead of the M8's bezel
+            c.uniform(ref, 'u_inner', [isNum(w.inner) ? w.inner : 180]);   // >180 = a slimmer band
+            c.uniform(ref, 'u_band', [isNum(w.band) ? w.band : 9]);   // the M3 cell's width px
+            c.uniform(ref, 'u_fillOnly', [w.fillOnly ? 1 : 0]);
+            c.uniform(ref, 'u_level', [isNum(w.level) ? w.level : 1.2]);
             x.gauges = [['u_gaugeL', L], ['u_gaugeR', R]];
             x.bars = bars;
         } else if (w.type === 'mtach') {
-            const max = w.max || 8000, [redFrom, orange] = this._redMarks(max);
+            const max = w.max || 8000, marks = this._redMarks(max);
+            // A layout may place the red band itself (`redFrom`, 0..1 along the dial), for dials whose
+            // scale does not follow the car's redline setting; otherwise the setting decides.
+            const redFrom = isNum(w.redFrom) ? w.redFrom : marks[0];
+            const orange = isNum(w.redFrom) ? w.redFrom - 700 / max : marks[1];
             const right = w.side === 'right';
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_side', [right ? 1 : -1]);
@@ -3345,6 +3501,7 @@ class HudApp {
             c.uniform(ref, 'u_orange', [orange]);
             c.uniform(ref, 'u_redFrom', [redFrom]);
             c.uniform(ref, 'u_red', rgb(t.hot));
+            c.uniform(ref, 'u_style', [w.style === 'm3' ? 1 : (w.style === 'needle' ? 2 : 0)]);   // 0 M8, 1 M3, 2 needle only
         }
         else if (w.type === 'grid') {
             c.uniform(ref, 'u_size', [w.w, w.h]);
@@ -3384,6 +3541,7 @@ class HudApp {
             const max = this._barMax(), red = this.setting('redline');
             const midAt = t.bar.midAt === 'shift' ? (red - 1500) / max : t.bar.midAt;
             c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_profile', w.raceProfile || [0, 0, 0, 0]);
             c.uniform(ref, 'u_center', w.center);
             c.uniform(ref, 'u_r', [w.r]);
             c.uniform(ref, 'u_w', [w.band || 40]);
@@ -3712,6 +3870,12 @@ class HudApp {
         this.widgets.forEach((x) => this._guard('widget ' + x.w.id, () => this._update(x, now, false)));
     }
 
+    /** The engine speed as it comes: the shift test's sweep while it runs, else the car's own (rpm, unfiltered). */
+    _rpmIn(now) {
+        const test = this._testRpm(now);
+        return isNum(test) ? test : this.car.data().rpm;
+    }
+
     /** This drive's distance and moving time (the car's own data only; standing still doesn't count). */
     _trip(now) {
         const d = this.car.data(), dt = this.tripT ? Math.min(1000, now - this.tripT) : 0;
@@ -3779,8 +3943,7 @@ class HudApp {
 
     /** BMW-like tach: a 120 ms filter, and a readout that moves in 50 rpm steps, only by 40 rpm or more. */
     _smoothRpm(now) {
-        const test = this._testRpm(now);
-        const raw = isNum(test) ? test : this.car.data().rpm;
+        const raw = this._rpmIn(now);
         const dt = this.lastTickT ? Math.min(500, now - this.lastTickT) : 0;
         this.lastTickT = now;
         if (!isNum(raw)) { this.rpmF = null; this.rpmShown = null; return; }
@@ -3796,6 +3959,11 @@ class HudApp {
             if (!force && s === x.last) return;
             x.last = s; x.lastPaint = now;
             x.c.uniform(x.ref, 'u_text', this._atlasCodes(x, s), { type: 'vec4' });
+        } else if (w.type === 'icon' || w.type === 'sprite') {
+            if (w.grade !== 'tyre' || !w.corner) return;
+            const c = this._iconColor(w);
+            if (x.blit && c.join() === x.blit.join()) return;   // still the same band: nothing to redraw
+            if (w.type === 'sprite') this._paintSprite(x); else this._paintIcon(x);
         } else if (w.type === 'nav') this._navUpdate(x, now, force);
         else if (w.type === 'garland') this._garlandTick(x, now);
         else if (w.type === 'text') {
@@ -3803,6 +3971,11 @@ class HudApp {
             let s = (w.navHide && this.navShown) || smartTemps.hidden(this, w) || !this._shownNow(w) ? '' : this._resolve(w.text);   // nav turn showing / "showWhen"
             let role = w.color || 'fg';
             if (w.colorBy === 'verdict' && this.score.last) role = VERDICT[this.score.last.verdict] || role;
+            // a tyre that is fine keeps the widget's own white: only an out of band corner is coloured
+            if (w.colorBy === 'tyre' && w.corner) {
+                const g = tyreGrade.of(this, w.corner);
+                if (g !== 'ok') role = tyreGrade.rgba(g);
+            }
             if (w.near && this._nearMark(w.near[0]) === w.near[1]) role = w.nearColor || 'fg';
             // a readout slot goes red / blue at the shift point only while it shows engine speed or the shift point
             const shiftish = !w.slot || ['rpm', 'shiftAt'].indexOf((this.slotSensor(this.activeName, w.slot, this.layoutSlots) || {}).id) >= 0;
@@ -3840,6 +4013,7 @@ class HudApp {
                 color2: w.color2 && role !== 'hot' ? color(this.theme, w.color2) : null,
                 glow: w.glow ? this.theme.glow : 0,
             });
+            if (w.lead && s) this._leadIcon(buf, w, s, font, color(this.theme, role));
             this._blitDiff(x, w.angle ? textRaster.rotate(buf, w.w, w.h, w.angle) : buf);      // "angle": turned clockwise about the box's centre (a number on a dial)
         } else if (w.type === 'lamp') {
             // a warning lamp (Arc Digital): its icon or text in the lit colour while _lamp(id) says so, else in the dim one
@@ -4007,6 +4181,49 @@ class HudApp {
             x.c.uniform(x.ref, 'u_rpm', [vals[1]]);
             x.c.uniform(x.ref, 'u_fuel', [vals[2]]);
             x.c.uniform(x.ref, 'u_oil', [vals[3]]);
+        } else if (w.type === 'e36needles') {
+            // the needles: each dial's value read off its traced scale ([value, angle] pairs); no data parks it on its pin.
+            // Each follows its angle with inertia (e36.Needle), the rev needle from the unfiltered rpm: the follower is
+            // its only smoothing. Sent as paths in the renderer's clock (see NEEDLE_W): t0 from when the layer showed
+            const sp = this._raw('speed'), R = this._e36Revs(w);
+            const val = (sig) => (sig === 'speed' ? (isNum(sp) && w.mph ? sp * 0.621371 : sp) : sig === 'rpm' ? this._rpmIn(now) : this._raw(sig));
+            const tm = mono();
+            if (!isNum(x.t0)) x.t0 = tm;
+            const ts = (tm - x.t0) / 1000;
+            if (!x.ndl) { x.ndl = [0, 1, 2, 3].map(() => new e36.Needle(NEEDLE_W)); x.path = null; }
+            const paths = [0, 1, 2, 3].map((i) => {
+                const d = (w.dials || [])[i];
+                const a = d ? e36.frac(val(d.signal), i === R.dial && R.map ? R.map : d.map) : 0;
+                const to = d ? (a === null ? d.rest : a) : 0;
+                x.ndl[i].step(to, now);
+                return e36.nextPath(x.path && x.path[i], ts, PATH_KEEP, PATH_AHEAD, x.ndl[i].ahead(to, (PATH_KEEP + PATH_AHEAD) * 1000));
+            });
+            // the economy needle: the M3's oil temperature (its scale in F on the mph face), or the economy estimated
+            // from the engine's power (shared/e36.js): the car has no fuel-flow signal
+            const E = w.econ;
+            let ea = 0;
+            if (E) {
+                let raw;
+                if (E.signal === 'oil') {
+                    const oil = this._raw('oil');
+                    raw = isNum(oil) && w.mph ? oil * 9 / 5 + 32 : oil;
+                } else {
+                    const pw = this._raw('powerPct'), peak = (this.config.engine || {}).powerKw;
+                    const flow = isNum(pw) && isNum(peak) ? e36.flowLph(pw / 100 * peak) : null;
+                    raw = e36.economy(this._raw('speed'), flow, !!w.mph);
+                }
+                const a = e36.frac(x.econ.step(raw, now), E.map);
+                ea = Math.round((a === null ? E.rest : a) * 10) / 10;
+            }
+            // still needles send nothing: the same angles (a path's times move on, its angles don't)
+            const key = paths.map((P) => P.a.map((v) => v.toFixed(2)).join(',')).join('|') + '|' + ea;
+            if (!force && key === x.last) return;
+            x.last = key;
+            x.path = paths;
+            // u_path: per needle its keys' times (the first wrapped as u_time is, 0 .. 3600) and their angles
+            x.c.uniform(x.ref, 'u_path', [].concat.apply([], paths.map((P) => [P.t[0] % 3600, P.t[1], P.t[2], P.t[3]].map((v) => Math.round(v * 1e4) / 1e4)
+                .concat(P.a.map((v) => Math.round(v * 100) / 100)))), { type: 'vec4' });
+            if (E) x.c.uniform(x.ref, 'u_econB', [ea, E.width]);
         } else if (w.type === 'vdash') {
             const T = w.tach, q = (v) => Math.round(Math.min(1, Math.max(0, v)) * 400) / 400;
             const frac = (g) => { const v = g && g.signal ? this._raw(g.signal) : null; return isNum(v) ? q((v - g.min) / (g.max - g.min)) : 0; };
@@ -4136,7 +4353,7 @@ class HudApp {
             const q = Math.round(v * 500) / 500;
             if (!force && q === x.last) return;
             x.last = q;
-            x.c.uniform(x.ref, 'u_p', [Math.min(10, w.band.length), w.axis - w.x, w.halfWidth, q]);
+            x.c.uniform(x.ref, 'u_pb', [Math.min(10, w.band.length), w.axis - w.x, w.halfWidth, q]);
         } else if (w.type === 'aclock') {
             const tm = this._now(), mi = tm.getMinutes(), key = tm.getHours() + ':' + mi;
             if (!force && key === x.last) return;
@@ -4269,7 +4486,7 @@ class HudApp {
             const rpm = this._raw('rpm'), q = Math.round((isNum(rpm) ? Math.max(0, rpm) / 1000 : 0) * 100) / 100;
             if (!force && q === x.last) return;
             x.last = q;
-            x.c.uniform(x.ref, 'u_v', [q]);
+            x.c.uniform(x.ref, 'u_rv', [q]);
         } else if (w.type === 'gdial') {
             const us = this.setting('units') === 'us';
             const pick = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? (us ? v.us : v.metric) : v);
@@ -4310,7 +4527,8 @@ class HudApp {
         } else if (w.type === 'mdash') {
             const vals = x.gauges.map(([u, G]) => {
                 const v = G.signal ? this._raw(G.signal) : null;
-                return [u, G, isNum(v) ? Math.round(Math.min(1, Math.max(0, (v - G.min) / (G.max - G.min))) * 200) / 200 : 0];
+                // -1: no value from the car, so the shader draws the bracket without a level line
+                return [u, G, isNum(v) ? Math.round(Math.min(1, Math.max(0, (v - G.min) / (G.max - G.min))) * 200) / 200 : -1];
             });
             // the setup level bars: the segment at round(signal) is lit (1-based; 0 = none)
             const lit = [0, 1, 2, 3].map((i) => {
@@ -4497,17 +4715,6 @@ class HudApp {
 }
 
 /** A theme with its whites and greys (any colour with little tint) at k brightness; colours keep theirs. */
-function dimTheme(theme, k) {
-    const out = {};
-    Object.keys(theme).forEach((key) => {
-        const c = theme[key];
-        const grey = Array.isArray(c) && c.length >= 3 && Math.max(c[0], c[1], c[2]) - Math.min(c[0], c[1], c[2]) < 40;
-        out[key] = grey ? [Math.round(c[0] * k), Math.round(c[1] * k), Math.round(c[2] * k)].concat(c.length > 3 ? [c[3]] : []) : c;
-    });
-    out.name = theme.name;
-    return out;
-}
-
 function pad2(n) { return n < 10 ? '0' + n : String(n); }
 function mib(bytes) { return (bytes / 1048576).toFixed(1) + ' MiB'; }
 

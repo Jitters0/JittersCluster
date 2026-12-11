@@ -35,7 +35,7 @@ function writeStatus() {
     if (h) s.hosted = 1;
     if (h !== wasHosted) { wasHosted = h; log(h ? 'map hosted (status "hosted": 1)' : 'map on its own slot'); }
     fs.writeFileSync(statusPath + '.tmp', JSON.stringify(s) + '\n', { mode: 0o644 });
-    fs.renameSync(statusPath + '.tmp', statusPath);
+    try { fs.renameSync(statusPath + '.tmp', statusPath); } catch (e) { /* Windows: the app is reading it right now; the next second writes it again */ }
 }
 setInterval(writeStatus, 1000);
 writeStatus();

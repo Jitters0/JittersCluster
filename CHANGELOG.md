@@ -2,6 +2,20 @@
 
 Newest first. Dates are when the build was pushed.
 
+## Dec 11 2026 (JittersCluster 1.2.0)
+
+- **11 new themes, 49 in all.**
+  - **Zeiger** by vucko-adv (0.83.5, MIT): Vintage, VFD, Apex, Dark Moon (Underpass, Mist), Ember, Horizon, Corsa, Concours, named `z_<theme>`, and the Lab's Car test in the Theme list only. Zeiger's engine comes along whole (`shared/z_*.js`, data in `apps/jitters_cluster/zhud/`, `shared/z_engine.js` glues it in): while a Zeiger theme is chosen our engine draws nothing and Zeiger's draws on connections of its own. Made the first time a Zeiger theme shows, with that theme as its first build (it used to build twice and lose its numbers), then kept. A new **Zeiger** tab on the page has the chosen Zeiger theme's own choices and Zeiger's general ones.
+  - **S58 Race** (Carrajaula), **M + TPMS** (8g6487, layout `mtpms`, the mdash and mtach shader changes, tyre colours, car sprites) and **E36** (aidac, night colours) from forks of Cluster Themes, MIT.
+- **Leave BMW's bottom strip clear** with all of them: Zeiger reads it as its own "stripClear". S58 Race got a strip row (its clock and outside temperature sat on BMW's strip): covered without the switch, left out with it.
+- Zeiger themes other than Apex print km/h, km and °C in their pictures and labels, so they get metric numbers whatever the Units setting says (with the default mph Ember read miles as "km" and VFD °F as "°C").
+- A Zeiger font's text layers are dropped before the font, and the font before its atlas, so cluster-render never refuses a drop with "font in use" and a theme switch can't run into its 8 fonts per connection.
+- Theme pictures for the gallery and the README for all 11.
+- Five KurdBimmer shaders (Cream's dials, Radar's and Radar Red's neon lines, M Digital's bands, Arc Digital's rev arc, and the Live Cockpit band no layout uses yet) named a uniform u_m, u_v or u_p, names cluster-render fills itself as a mat4: on the car RAMSES refuses such an effect (found by Zeiger 0.38.1; the bench now refuses it as well). Renamed, nothing else changed.
+- `kit/tools/build.py` copies into a folder a failed delete left behind (Windows) without needing Python 3.8 where the Store builds.
+- Bench: understands Zeiger's animations, text layers and ETC2 pictures; `GET /scene` lists the layers, fonts included, for checking from a script.
+- Checked on the bench only (every new theme with the switch on and off, and switching between them), not yet on a car.
+
 ## Dec 11 2026 (JittersCluster 1.1.0)
 
 - **Favorite themes:** a star in the corner of every theme on the Themes tab. Starred themes come first in the gallery and in every theme list (Comfort, Sport, Eco Pro, Hybrid, Electric), marked with a star. The star button between the gallery's arrows shows only the starred ones. Saved on the car in the app's data folder (`favorites.json`), so an update keeps them.

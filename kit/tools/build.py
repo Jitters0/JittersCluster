@@ -153,6 +153,15 @@ def fetch_assets(adir, assets):
         open(dst, 'wb').write(data)
 
 
+def _copytree(a, b):
+    """copytree into a folder a failed rmtree left behind (Windows holds files open). dirs_exist_ok is Python 3.8+;
+    the Store may build with an older Python, so without it this is the plain copytree."""
+    try:
+        shutil.copytree(a, b, dirs_exist_ok=True)
+    except TypeError:
+        shutil.copytree(a, b)
+
+
 def build_ui(spec, language='en'):
     """screens/settings -> (application.xml, uiDescription.json, strings, screen meta)"""
     app = spec['id']
@@ -193,6 +202,11 @@ def build_ui(spec, language='en'):
 
     def settings_items(items):
         for s in spec['settings']:
+            # JittersCluster: "hidden" settings (the page's own, e.g. the embedded Zeiger themes' choices) stay out of
+            # the HMI's list, as out of the kit's settings sheet (sheet.js): every label and value here is a string
+            # resource, and BMW's bundle holds 1024
+            if s.get('hidden'):
+                continue
             name = 'SET_' + s['key'].upper()
             if s['type'] == 'bool':
                 items.append(comp('checkbox', name, rows=[text_row('SET_' + s['key'], s['label'])]))
@@ -454,7 +468,7 @@ def build_start_widget(spec, app_id, icon_src, out, pkg_out=None):
     wuuid = u(app_id, 'start-widget')
     shutil.rmtree(out, ignore_errors=True)
     for d in ('uiDescription', 'strings', 'resources'):
-        os.makedirs(os.path.join(out, d))
+        os.makedirs(os.path.join(out, d), exist_ok=True)
     app_json = {'schemaVersion': '1.3.0', 'application': {
         'uuid': wuuid, 'type': 'StartWidget', 'name': app_id + '_widget', 'vendor': spec.get('vendor', 'custom'),
         'version': '1.0', 'defaultLanguage': 'en_GB',
@@ -481,9 +495,9 @@ def build_start_widget(spec, app_id, icon_src, out, pkg_out=None):
     shutil.copy(icon_src, os.path.join(out, 'resources', icon))
     if pkg_out:
         shutil.rmtree(pkg_out, ignore_errors=True)
-        os.makedirs(os.path.join(pkg_out, 'uiDescriptions', 'ID7'))
-        os.makedirs(os.path.join(pkg_out, 'variantGroups', 'Common', 'texts'))
-        os.makedirs(os.path.join(pkg_out, 'variantGroups', 'Common', 'images'))
+        os.makedirs(os.path.join(pkg_out, 'uiDescriptions', 'ID7'), exist_ok=True)
+        os.makedirs(os.path.join(pkg_out, 'variantGroups', 'Common', 'texts'), exist_ok=True)
+        os.makedirs(os.path.join(pkg_out, 'variantGroups', 'Common', 'images'), exist_ok=True)
         a = app_json['application']
         pj = {'schemaVersion': app_json['schemaVersion'], 'application': {k: a[k] for k in (
             'uuid', 'type', 'name', 'vendor', 'version', 'defaultLanguage', 'stringBundleUuid', 'resourceBundleUuid', 'entryPoints')}}
@@ -508,9 +522,9 @@ def build(app_id, language='en'):
     stage = os.path.join(DIST, app_id)
     shutil.rmtree(stage, ignore_errors=True)
     src = os.path.join(stage, 'source')
-    os.makedirs(os.path.join(src, 'javascript', 'kit'))
-    os.makedirs(os.path.join(src, 'config'))
-    os.makedirs(os.path.join(src, 'node_modules', 'oap-sdk'))
+    os.makedirs(os.path.join(src, 'javascript', 'kit'), exist_ok=True)
+    os.makedirs(os.path.join(src, 'config'), exist_ok=True)
+    os.makedirs(os.path.join(src, 'node_modules', 'oap-sdk'), exist_ok=True)
 
     manifest = manifest_for(json.loads(json.dumps(spec)))
     missing = fit_to_unit(manifest, spec)
@@ -537,6 +551,10 @@ def build(app_id, language='en'):
     # impl.background runs then, without screens (from the upstream MGU App Kit)
     if spec.get('autostart'):
         pkg['mguAppStartType'] = 'autostart'
+    # app.json "internet": true -> the Store's deploy tool lets the app out through mgu-uplink (from Zeiger's kit, MIT:
+    # JittersCluster's embedded Zeiger fetches today's weather for Dark Moon with it)
+    if spec.get('internet') is True:
+        pkg['mguInternet'] = True
     json.dump(pkg, open(os.path.join(src, 'package.json'), 'w', encoding='utf-8', newline='\n'), indent=2)
     json.dump(manifest, open(os.path.join(src, 'manifest.json'), 'w', encoding='utf-8', newline='\n'), indent=2)
     shutil.copy(os.path.join(KIT, 'platform', 'permissions.json'), os.path.join(src, 'permissions.json'))
@@ -586,7 +604,7 @@ def build(app_id, language='en'):
     for f in os.listdir(kr):
         p = os.path.join(kr, f)
         if os.path.isdir(p):
-            shutil.copytree(p, os.path.join(src, 'javascript', 'kit', f))
+            _copytree(p, os.path.join(src, 'javascript', 'kit', f))
         else:
             shutil.copy(p, os.path.join(src, 'javascript', 'kit', f))
     if missing:
@@ -640,9 +658,9 @@ def build(app_id, language='en'):
         },
     }
     pr = os.path.join(src, 'rhmiData')
-    os.makedirs(os.path.join(pr, 'uiDescriptions', 'ID7'))
-    os.makedirs(os.path.join(pr, 'variantGroups', 'Common', 'texts'))
-    os.makedirs(os.path.join(pr, 'variantGroups', 'Common', 'images'))
+    os.makedirs(os.path.join(pr, 'uiDescriptions', 'ID7'), exist_ok=True)
+    os.makedirs(os.path.join(pr, 'variantGroups', 'Common', 'texts'), exist_ok=True)
+    os.makedirs(os.path.join(pr, 'variantGroups', 'Common', 'images'), exist_ok=True)
     pj = json.loads(json.dumps(app_json))
     pj['application']['uiDescriptions'] = [{'applicationFilePath': './uiDescriptions/ID7/application.xml',
                                             'uiDescriptionFilePath': './uiDescriptions/ID7/uiDescription.json', 'hmi': ['ID7']}]
@@ -656,9 +674,9 @@ def build(app_id, language='en'):
     make_icon(spec, os.path.join(pr, 'variantGroups', 'Common', 'images', icon))
 
     ir = os.path.join(stage, 'rhmiData')
-    os.makedirs(os.path.join(ir, 'uiDescription'))
-    os.makedirs(os.path.join(ir, 'strings'))
-    os.makedirs(os.path.join(ir, 'resources'))
+    os.makedirs(os.path.join(ir, 'uiDescription'), exist_ok=True)
+    os.makedirs(os.path.join(ir, 'strings'), exist_ok=True)
+    os.makedirs(os.path.join(ir, 'resources'), exist_ok=True)
     ij = json.loads(json.dumps(app_json))
     ij['application'].update({
         'entryPointsStringBundleUuid': u(app_id, 'ep-strings'), 'entryPointsResourceBundleUuid': u(app_id, 'ep-resources'),
@@ -677,7 +695,7 @@ def build(app_id, language='en'):
         print('  home-screen widget: %s (%s)' % (info['component'], info['layout']))
 
     # --- installer helpers + metadata ---
-    shutil.copytree(os.path.join(KIT, 'tools', 'oapgen'), os.path.join(stage, 'oapgen'))
+    _copytree(os.path.join(KIT, 'tools', 'oapgen'), os.path.join(stage, 'oapgen'))
     meta = {'id': app_id, 'version': ver, 'title': spec['title'], 'native': NATIVE, 'kit': 1}
     # app.json signals with "_optional": "<what the app loses>": a unit without that interface
     # still installs the app, without it (deploy/mgu-app-install.sh says what is missing)
