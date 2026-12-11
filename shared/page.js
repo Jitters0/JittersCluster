@@ -59,7 +59,9 @@ class Page {
     constructor(ctx, hud, cfg) {
         this.ctx = ctx; this.hud = hud; this.cfg = cfg;
         this.tab = cfg.tabs[0];
-        this.picker = null;              // { key, title } while a list of choices is open over the page
+        this.picker = null;              // { key, title, off, max } while a list of choices is open over the page (off: how far it is scrolled)
+        this.galleryPage = 0;            // Themes tab: which page of the theme gallery shows
+        if (ctx.onScroll) ctx.onScroll((dy) => this.scrollPicker(dy));
         this.loop = null;
         this.slotLayout = null;          // Readouts: the layout whose slots are edited (null: the one showing)
         this.slot = null;                // Readouts: the slot picked (its id)
@@ -108,6 +110,10 @@ class Page {
         if (s.type === 'number') return k === 'shiftBefore' ? (v ? fmtInt(v) + ' rpm before' : 'At the redline') : fmtInt(v) + ' rpm';
         return this.optLabel(k, v);
     }
+    /** a theme that is locked for the first start (safe_start.js, from KurdBimmer Themes) */
+    isLocked(v) { return !!(this.hud.themeLocked && this.hud.themeLocked(v)); }
+    /** a line over the Themes tab for a few seconds (what a tap on a locked theme says) */
+    say(text) { this.toast = { text, until: Date.now() + 5000 }; this.kick(); setTimeout(() => this.kick(), 5200); }
     /** the layout showing now, else the one meant to (before cluster-render answers) */
     shownName() { return this.hud.activeName || this.hud._layoutName() || 'off'; }
     /** the layouts a theme card can show (not the calibration ones) */
@@ -118,6 +124,7 @@ class Page {
      * the screen (the other app steps aside), Cancel changes nothing. Any pick here ends our own stepping aside.
      */
     chooseLayout(key, v) {
+        if (this.isLocked(v)) { this.say(this.layoutName(v) + ' is locked: ' + (this.hud.lockText() || 'it unlocks at the next start')); return; }
         const scr = this.hud.screen;
         if (v === 'off' || !scr || !scr.otherOn()) {
             if (scr) scr.release();
@@ -241,6 +248,9 @@ class Page {
     lookHero(cv, bottom) {
         const shown = this.shownName();
         label(cv, CX, 70, 'Now showing');
+        this.restartPill(cv, CX + 160, 44);
+        if (this.toast && Date.now() < this.toast.until) cv.text(this.toast.text, CX + 160 + 330, 69, 15, '#e0a340', { literal: true });
+        else if (this.hud.lockText && this.hud.lockText()) cv.text(this.hud.lockText(), CX + 160 + 330, 69, 14, C.dim, { literal: true });
         const pw = 523, ph = 196, px = CX, py = 82;
         this.picture(cv, shown, 'big', px, py, pw, ph);
         // right: name, tag line, the drive modes side by side
@@ -253,18 +263,36 @@ class Page {
             const now = this.nowKey(), modes = this.modes(), cw = (rw - 12 * (modes.length - 1)) / modes.length, five = modes.length > 3;
             modes.forEach((m, i) => this.modeCell(cv, rx + i * (cw + 12), y, cw, m[1] + (m[0] === now && !five ? '  ·  now' : ''), m[0], five && m[0] === now));
         } else this.pickRow(cv, rx, y, rw, 'Theme', 'hudLayout', (v) => this.layoutName(v), 52);
-        // the gallery, two rows: a tap shows that theme (in the drive mode the car is in, when it changes with it)
-        const looks = this.looks(), cols = Math.max(5, Math.ceil(looks.length / 2)), gap = 12, gy = py + ph + 16;
-        const gw = (CW - gap * (cols - 1)) / cols, gh = (bottom - gy - 4 - gap) / 2;
-        looks.forEach((v, i) => {
+        // the gallery, two rows of GALLERY_COLS, in pages (JittersCluster has too many themes for one): a tap shows that theme
+        // (in the drive mode the car is in, when it changes with it); the arrows at the right end turn the page
+        const looks = this.looks(), cols = GALLERY_COLS, per = cols * 2, pages = Math.max(1, Math.ceil(looks.length / per));
+        if (this.galleryPage === null || this.galleryPage === undefined || this.galleryPage >= pages) this.galleryPage = 0;
+        const gap = 12, gy = py + ph + 16, aw = pages > 1 ? 56 : 0, gx1 = CR - (aw ? aw + gap : 0);
+        const gw = (gx1 - CX - gap * (cols - 1)) / cols, gh = (bottom - gy - 4 - gap) / 2;
+        looks.slice(this.galleryPage * per, this.galleryPage * per + per).forEach((v, i) => {
             const x = CX + (i % cols) * (gw + gap), yy = gy + Math.floor(i / cols) * (gh + gap), sel = v === shown;
             glass(cv, x, yy, gw, gh, sel);
             const ih = Math.min(gh - 34, (gw - 16) * 0.375), iw = ih / 0.375;
             this.picture(cv, v, 'small', x + (gw - iw) / 2, yy + 8, iw, ih);
-            cv.text(this.layoutName(v), x + 12, yy + gh - 10, 16, '#ffffff', { font: 'bold', literal: true });
-            cv.text(this.tag(v), x + gw - 12, yy + gh - 10, 13, C.dim, { align: 'right', literal: true });
+            let name = this.layoutName(v);
+            if (cv.textWidth) while (name.length > 3 && cv.textWidth(name, 16, { font: 'bold', literal: true }) > gw - 24) name = name.slice(0, -2) + '…';
+            cv.text(name, x + 12, yy + gh - 10, 16, '#ffffff', { font: 'bold', literal: true });
+            if (this.isLocked(v)) {          // the first start: dimmed, with a padlock
+                cv.roundRect(x, yy, gw, gh, 16, '#000000b8');
+                lockIcon(cv, x + gw / 2, yy + gh / 2 - 12, '#e0a340');
+                cv.text('Locked', x + gw / 2, yy + gh / 2 + 22, 15, '#e0a340', { align: 'center', font: 'bold', literal: true });
+            }
             cv.target(x, yy, gw, gh, () => this.chooseLayout(this.lookKey(), v), 'look:' + v, 16);
         });
+        if (pages > 1) {
+            const ax = CR - aw, ah = (bottom - gy - 4 - gap - 30) / 2, turn = (d) => { this.galleryPage = (this.galleryPage + d + pages) % pages; this.kick(); };
+            [[-1, gy], [1, gy + ah + gap + 30]].forEach(([d, ay]) => {
+                glass(cv, ax, ay, aw, ah, false);
+                chevron(cv, ax + aw / 2 + (d < 0 ? 4 : -4), ay + ah / 2, C.text, d < 0 ? 'left' : 'right');
+                cv.target(ax, ay, aw, ah, () => turn(d), 'gallery:' + (d < 0 ? 'prev' : 'next'), 14);
+            });
+            cv.text((this.galleryPage + 1) + ' / ' + pages, ax + aw / 2, gy + ah + gap + 21, 15, C.dim, { align: 'center', literal: true });
+        }
     }
 
     /** A drive mode's theme as a small two-line cell (name over value), a tap opens the list. */
@@ -622,6 +650,7 @@ class Page {
     settingsTab(cv, bottom) {
         label(cv, CX, 70, 'Settings');
         const keys = this.cfg.settings.filter((k) => this.item(k));
+        if (this.hud.restartCluster) keys.push('@restart');      // an action, not a setting: the last row
         const colW = (CW - 24) / 2, half = Math.ceil(keys.length / 2);
         // issue #8: the drive mode check (raw signal values, only the signals this app listens to: cfg.modeCheck)
         // under the right column while "Change with the drive mode" is on
@@ -637,6 +666,7 @@ class Page {
         keys.forEach((k, i) => {
             const x = CX + (i < per ? 0 : colW + 24), y = 84 + (i % per) * pitch;
             if (y + h > bottom) return;
+            if (k === '@restart') { this.restartRow(cv, x, y, colW, h); return; }
             const s = this.item(k);
             if (s.type === 'bool') this.toggleRow(cv, x, y, colW, s.label, k, h);
             else if (s.type === 'number') this.stepRow(cv, x, y, colW, s.label, k, null, h);
@@ -651,6 +681,34 @@ class Page {
             while (t.length > 8 && cv.textWidth(t, 15, { literal: true }) > colW) t = t.slice(0, -1);
             cv.text(t, CX + colW + 24, dy + 20 * i, 15, C.label, { literal: true });
         });
+    }
+
+    /** The Themes tab's own "Restart cluster" button: for a cluster that went black, tap it (parked). Same as the Settings tab's row. */
+    restartPill(cv, x, y) {
+        if (!this.hud.restartCluster) return;
+        const busy = this.hud.isRestarting && this.hud.isRestarting();
+        const d = this.hud.car && this.hud.car.data(), moving = !!d && !d.demo && !(d.speed <= 2);
+        const text = busy ? 'Restarting...' : moving ? 'Stop the car first' : 'Cluster black? Restart it', h = 36;
+        const w = cv.textWidth(text, 16, { font: 'bold', literal: true }) + 40;
+        cv.roundRect(x, y, w, h, h / 2, busy || moving ? '#ffffff12' : A('#e0a340', 0.22));
+        cv.strokeRoundRect(x, y, w, h, h / 2, 1, busy || moving ? '#ffffff22' : '#e0a340');
+        cv.text(text, x + w / 2, y + 24, 16, busy || moving ? C.dim : '#f4c27a', { align: 'center', font: 'bold', literal: true });
+        if (!busy && !moving) cv.target(x, y, w, h, () => { if (this.hud.restartCluster()) { this.kick(); setTimeout(() => this.kick(), 5000); setTimeout(() => this.kick(), 25000); } }, 'restart:themes', h / 2);
+    }
+
+    /** "Restart cluster": our layers go for a few seconds (BMW's own cluster shows), then the theme is drawn again. */
+    restartRow(cv, x, y, w, h) {
+        const busy = this.hud.isRestarting && this.hud.isRestarting();
+        const d = this.hud.car && this.hud.car.data(), moving = !!d && !d.demo && !(d.speed <= 2);      // moving, or the speed is unknown
+        const base = this.rowBox(cv, x, y, w, 'Restart cluster', h);
+        const bt = busy ? 'Restarting...' : moving ? 'Stop the car first' : 'Restart', bw = cv.textWidth(bt, 16, { font: 'bold', literal: true }) + 40, bh = Math.min(36, h - 8);
+        cv.roundRect(x + w - bw - 14, y + (h - bh) / 2, bw, bh, bh / 2, busy || moving ? '#ffffff12' : C.blue);
+        cv.text(bt, x + w - 14 - bw / 2, base - 1, 16, busy || moving ? C.dim : '#ffffff', { align: 'center', font: 'bold', literal: true });
+        if (!busy && !moving) {
+            cv.target(x, y, w, h, () => {
+                if (this.hud.restartCluster()) { this.kick(); setTimeout(() => this.kick(), 5000); setTimeout(() => this.kick(), 25000); }
+            }, 'restart:cluster', 14);
+        }
     }
 
     /* ---------- rows ---------- */
@@ -702,23 +760,59 @@ class Page {
     drawPicker(cv, bottom) {
         const p = this.picker, s = this.item(p.key), opts = s.type === 'number' ? (s.steps || []).map((v) => [v, null]) : s.options || [];
         cv.fillRect(0, 36, W, bottom + 20, '#000000b0');
-        const w = 620, rh = 58, h = 76 + opts.length * rh, x = (W - w) / 2, y = Math.max(52, (bottom + 44 - h) / 2);
-        cv.card(x, y, w, h, 18, [[0, '#18233a'], [1, '#0c111b']]);
-        cv.strokeRoundRect(x, y, w, h, 18, 1, A(C.blueHi, 0.3));
-        cv.text(p.title.toUpperCase(), x + 26, y + 42, 15, C.label, { font: 'bold', spacing: 2.4, literal: true });
+        // a long list scrolls inside a card that fits the screen: a finger dragged on it, or the controller turned (ctx.onScroll,
+        // scrollPicker); rows are cut at the card's edges, a bar on the right shows where you are
+        const w = 620, rh = 58, n = opts.length, ch = Math.min(76 + n * rh, bottom - 52), x = (W - w) / 2, y = Math.max(52, (bottom + 44 - ch) / 2);
+        const vTop = y + 60, vh = ch - 60 - 14, listH = n * rh, max = Math.max(0, listH - vh);
+        p.max = max;
         const v = this.get(p.key);
+        if (p.off === undefined) {                  // opened: the picked row in the middle
+            const si = Math.max(0, opts.findIndex((o) => o[0] === v));
+            p.off = si * rh - Math.round(vh / 2) + rh / 2;
+        }
+        p.off = Math.min(max, Math.max(0, p.off));
+        cv.card(x, y, w, ch, 18, [[0, '#18233a'], [1, '#0c111b']]);
+        cv.strokeRoundRect(x, y, w, ch, 18, 1, A(C.blueHi, 0.3));
+        cv.text(p.title.toUpperCase(), x + 26, y + 42, 15, C.label, { font: 'bold', spacing: 2.4, literal: true });
+        const clip = max > 0 && typeof cv.clip === 'function';
+        if (clip) cv.clip(x + 4, vTop, w - 8, vh);
         opts.forEach((o, i) => {
-            const ry = y + 60 + i * rh, sel = o[0] === v;
+            const ry = vTop + i * rh - p.off, ry1 = ry + rh - 6;
+            if (ry1 < vTop || ry > vTop + vh) return;
+            if (!clip && max > 0 && (ry < vTop || ry1 > vTop + vh)) return;      // no clipping here: whole rows only
+            const sel = o[0] === v;
             if (sel) cv.roundRect(x + 12, ry, w - 24, rh - 6, 12, A(C.blue, 0.35));
-            const text = p.fmt ? p.fmt(o[0]) : o[1] !== null ? o[1] : fmtInt(o[0]) + ' rpm';
-            cv.text(text, x + 30, ry + 34, 20, sel ? '#ffffff' : C.text, { font: sel ? 'bold' : 'label', literal: true });
+            const lockedRow = LOOK_KEYS.indexOf(p.key) >= 0 && this.isLocked(o[0]);
+            const text = (p.fmt ? p.fmt(o[0]) : o[1] !== null ? o[1] : fmtInt(o[0]) + ' rpm') + (lockedRow ? '  (locked)' : '');
+            cv.text(text, x + 30, ry + 34, 20, lockedRow ? C.dim : sel ? '#ffffff' : C.text, { font: sel ? 'bold' : 'label', literal: true });
             if (sel) check(cv, x + w - 50, ry + 26, '#ffffff');
-            cv.target(x + 12, ry, w - 24, rh - 6, () => {
+            const ty0 = Math.max(ry, vTop), ty1 = Math.min(ry1, vTop + vh);
+            if (ty1 - ty0 >= 14) cv.target(x + 12, ty0, w - 24, ty1 - ty0, () => {
                 this.picker = null;
                 if (LOOK_KEYS.indexOf(p.key) >= 0) this.chooseLayout(p.key, o[0]); else this.set(p.key, o[0]);
             }, 'pick:' + p.key + ':' + o[0], 12);
         });
+        if (clip) cv.noclip();
+        if (max > 0) {
+            // the scroll bar, and the page's scroll area (cv.scroll) so the controller and a finger scroll the list
+            const bh = Math.max(40, Math.round(vh * vh / listH)), by = vTop + Math.round((vh - bh) * p.off / max);
+            cv.roundRect(x + w - 11, vTop, 5, vh, 2.5, '#ffffff14');
+            cv.roundRect(x + w - 11, by, 5, bh, 2.5, A(C.blueHi, 0.8));
+            cv.text(p.off < max ? 'more below' : 'end', x + w - 26, y + 42, 13, C.dim, { align: 'right', literal: true });
+            cv.scroll = { y: vTop, bar: { x: x + w - 11, y: by, w: 5, h: bh } };
+        }
         cv.target(0, 36, W, bottom, () => { this.picker = null; this.kick(); }, 'pick:close');
+    }
+
+    /** The open list scrolled by dy px (+ = further down), from a finger or the controller; false at its end (display.js onScroll). */
+    scrollPicker(dy) {
+        const p = this.picker;
+        if (!p || !(p.max > 0)) return false;
+        const o = Math.min(p.max, Math.max(0, (p.off || 0) + dy));
+        if (o === p.off) return false;
+        p.off = o;
+        this.kick();
+        return true;
     }
 
     /** The question chooseLayout asks, over the page: the answer button, Cancel, a tap beside it cancels. */
@@ -744,6 +838,14 @@ class Page {
 }
 
 /* ---------- small pieces ---------- */
+const GALLERY_COLS = 7;      // the Themes tab's gallery: themes per row (two rows a page)
+/** A small padlock centred at (x, y). */
+function lockIcon(cv, x, y, c) {
+    cv.arc(x, y - 4, 7, 10, 180, 360, c);
+    cv.line(x - 8.5, y - 4, x - 8.5, y + 1, 3, c);
+    cv.line(x + 8.5, y - 4, x + 8.5, y + 1, 3, c);
+    cv.roundRect(x - 13, y, 26, 19, 4, c);
+}
 const LOOK_KEYS = ['hudLayout', 'inComfort', 'inSport', 'inEco', 'inHybrid', 'inElectric'];
 const WARN_KEYS = ['warnOil', 'warnCoolant', 'warnBoost'];
 /** A warning limit as the page shows it, in the display units: "266 °F", "1.2 bar", "Off". */
@@ -808,7 +910,10 @@ function padBtn(cv, x, y, s, what, run, key) {
     else cv.text('Centre', cx, cy + 6, 17, C.blueHi, { align: 'center', font: 'bold', literal: true });
     cv.target(x, y, s, s, run, key, 16);
 }
-function chevron(cv, x, y, c) { cv.line(x - 4, y - 7, x + 3, y, 2.5, c); cv.line(x + 3, y, x - 4, y + 7, 2.5, c); }
+function chevron(cv, x, y, c, dir) {
+    const k = dir === 'left' ? -1 : 1;
+    cv.line(x - 4 * k, y - 7, x + 3 * k, y, 2.5, c); cv.line(x + 3 * k, y, x - 4 * k, y + 7, 2.5, c);
+}
 function check(cv, x, y, c) { cv.line(x - 9, y, x - 3, y + 6, 3, c); cv.line(x - 3, y + 6, x + 9, y - 7, 3, c); }
 
 /** Line icons for the rail, about 26 px, centred on (x, y). */

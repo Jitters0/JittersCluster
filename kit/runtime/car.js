@@ -18,6 +18,7 @@
  */
 const Sim = require('./sim');
 
+
 const SCALE = {
     rpm: { factor: 0.25, offset: 0, invalid: 65535 },
     speed: { factor: 0.015625, offset: 0, invalid: 65535 },
@@ -149,7 +150,7 @@ class Car {
         }
         if (groups.includes('condition')) add('de.bmw.infrastructure.VehicleCondition', 'VehicleCondition', (v) => put('condition', conditionOf(v && v.statusConditionVehicle)));
         // negative torque (engine braking while the rpm falls) counts as 0
-        if (groups.includes('torque')) add('de.bmw.infotainment.drivingexcitement.FES', 'statusActualValueTorque2', (v) => { const tq = sc('torque', v.actualValueTorqueCrankshaft); put('torque', tq === null ? null : Math.max(0, tq)); });
+        if (groups.includes('torque')) add('de.bmw.infotainment.drivingexcitement.FES', 'statusActualValueTorque2', (v) => { const tq = sc('torque', v.actualValueTorqueCrankshaft); put('torque', tq === null ? null : Math.max(0, tq)); put('torqueRaw', tq); });
         // extra[iface].$pollMs: re-read that interface's fields that often (signals.js), for fields the car never notifies
         // extra[iface].$instance: the instance to subscribe (the one its app.json "_instances" names), "1" by default
         const pollMs = {}, inst = {};

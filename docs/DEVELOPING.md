@@ -11,7 +11,9 @@ kit/              cauliflowermossgrape's MGU App Kit (MIT, kit/LICENSE): runtime
                   tools/ builds it. One change from upstream: kit/tools/build.py copies the app.json
                   "shared" files (marked "bimmer-lab addition")
 bench/            Mac test bench (fake cluster-render + the kit's stub head unit), see bench/README.md
-tools/            bake_fonts.py re-bakes each app's fonts from tools/fonts-src (needs Pillow)
+tools/            bake_fonts.py re-bakes each app's fonts from tools/fonts-src (needs Pillow);
+                  keep_strip_fit.py writes the "keepStrip" overrides of the KurdBimmer themes that drew
+                  past y 660; preview/page_preview.js draws the center-screen page to PNG
 scripts/          deploy.sh pushes layout files to the car over SSH
 docs/images/      the screenshots and GIFs in the READMEs, taken from the bench
 mgu-repo.json     tells the Store how to build the apps
@@ -24,11 +26,23 @@ mgu-repo.json     tells the Store how to build the apps
 ## Test on the Mac
 
 ```sh
-node bench/server.js                   # HUD Widgets, then open http://localhost:8078
-node bench/server.js cluster_themes    # Cluster Themes
+node bench/server.js                   # JittersCluster, then open http://localhost:8078
 ```
 
 The page has buttons for the drive mode (COMFORT, SPORT, SPORT+, ECO PRO), fed in as the car's FES signal. It builds the app with the kit and runs the build in the kit's stub head unit on Node 8.16.2 (the car's version), against a fake cluster-render. The page shows the HUD or the cluster with the app's real pixels and shaders, the center-screen status and settings, and signal sliders. Details in `bench/README.md`.
+
+## Where JittersCluster comes from
+
+- **bimmer-lab/apps** (Cluster Themes 0.19.11, MIT): the base, with its whole git history. Its HUD Widgets app is left out.
+- **FDX100/KB** (KurdBimmer Themes 0.38.0, MIT): its 25 themes (`apps/jitters_cluster/hud/layouts`, their fonts and pictures),
+  their widget types and shaders, the first-start lock of the heaviest themes (`shared/safe_start.js`), the logo badges
+  (`shared/logos.js`, `shared/png.js`) and Restart cluster (`kit/runtime/cluster-reset.js`, `restartCluster()` in
+  `shared/hud.js`, the buttons in `shared/page.js`). It forked Cluster Themes at 0.19.0, so `shared/` was merged three ways
+  from that commit (`ab81cee`). Left out of it: the Kurdish interface, its rpm-based hybrid guess (Cluster Themes reads the
+  car's own PHEV mode) and its own Waze fallback (Cluster Themes hosts the map in cluster-render).
+- KurdBimmer's Classic theme's palette is `classicdial` here: `classic` stays the HUD palette other layouts fall back to.
+- **Leave BMW's bottom strip clear** works with every theme: a widget may carry `"keepStrip": { ... }`, fields that replace its
+  own while the switch is on (Cream's smaller dials and raised LCD, the 660 px backdrops of Cream and Radar).
 
 ## Layouts
 
@@ -40,7 +54,7 @@ Each app's layouts are `apps/<id>/hud/layouts/<name>.json` (`schemaVersion: 2`).
 - **Sport theme:** `sdash` draws the whole theme (brackets, fills, the map cut-out or a black middle, fuel and oil bars, bottom strip) in one shader. Text `near: ["speed" | "rpm", i]` lights up the scale label nearest the value.
 - **GT3 theme:** `boxes` draws the background, the map cut-out and every framed box in one shader (array uniforms, up to 12 boxes); the labels are text widgets on top.
 - **M theme pieces:** `mdash` (the whole backdrop: cards, the tyre block's car glyph, side gauges and the four setup bars in one shader, nothing uploaded), `mtach` (the bowed glass rev blade with its red marker), `icon` (line icons drawn in `shared/icons.js`), and text `color2` (a chrome fade).
-- **Layout generators:** the GT3, Sport and M layouts are written by `design/gen_gt3.py`, `gen_sport.py` and `gen_m.py` (next to the repo, `python3 design/gen_m.py apps/cluster_themes/hud/layouts/m.json`); edit the generator, not the JSON.
+- **Layout generators:** the GT3, Sport and M layouts are written by `design/gen_gt3.py`, `gen_sport.py` and `gen_m.py` (next to the repo, `python3 design/gen_m.py apps/jitters_cluster/hud/layouts/m.json`); edit the generator, not the JSON.
 - **Calibration:** `grid` (lines every `step` px, brighter every `major` steps) and `gridlabels` (x/y labels every `step` px). Each app ships a `grid.json` layout.
 - **Off:** the layout name `off` draws nothing and releases the screen. With `byMode` on, the `inComfort` / `inSport` / `inEco` settings pick the layout from the car's drive mode (FES `statusFESVehicleDynamicSwitchHMI`).
 - **Effect shaders:** cluster-render's `v_uv` has (0,0) at the top-left. The bench draws the same way.
@@ -53,7 +67,7 @@ To try an edited layout on the car without reinstalling:
 
 ```sh
 ./scripts/deploy.sh root@<car-ip-or-hostname> my-layout.json                    # HUD Widgets
-APP=cluster_themes ./scripts/deploy.sh root@<car-ip-or-hostname> gt3.json        # Cluster Themes
+./scripts/deploy.sh root@<car-ip-or-hostname> gt3.json        # JittersCluster
 ```
 
 The file lands in the app's `data/layouts/` on the car, overrides the built-in layout of the same name, and the running app reloads it by itself.

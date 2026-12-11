@@ -1757,4 +1757,2720 @@ void main() {
 }
 `;
 
-module.exports = { shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH };
+const ALPINA = `// The Alpina theme in one cluster-render "effect" layer (GLSL ES 1.00), after a photo of the Alpina cluster
+// (layout alpina.json, made by tools/gen_alpina.py; every shape is measured off that photo). Black everywhere
+// (opaque). Drawn in the LEFT frame and mirrored for the right half (p.x > half the width): the speed scale on
+// the left, the rev scale on the right. A white chevron line (u_path, bottom end to top end), a light blue
+// hatched band inside it with white marks (u_tkL / u_tkR: the arc length of each of the 8 numbers), the dark
+// navy field with the numbers' dark backings, two blue glass panels cut by two black lines, the bottom line with
+// its blue glow, a red needle across the band at the value (its height follows the path) and, on the rev side,
+// a red zone from the redline up. v_uv (0,0) is the top-left.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec2 u_path[16];   // the left scale's line, layer px
+uniform float u_cum[16];   // arc length at each point
+uniform float u_n;         // points used
+uniform vec4 u_geo;        // band width, arc length of the top corner, x where the top line turns thin, y of the top line
+uniform float u_tkL[8];    // arc length of the speed scale's numbers
+uniform float u_tkR[8];    // the same for the rev scale
+uniform vec2 u_labL[8];    // centres of the speed numbers
+uniform vec2 u_labR[8];    // centres of the rev numbers
+uniform vec2 u_navy[8];    // the navy field's edge (the band's inner side comes from the path)
+uniform vec2 u_pR[8];      // the glass panel (both halves), shrunk by u_pn.w (its corners are that round)
+uniform vec4 u_pn;         // vertex counts: navy, panel; w: corner radius
+uniform vec4 u_l1;         // the black divider lines (x0, y0, x1, y1)
+uniform vec4 u_l2;
+uniform vec4 u_bl;         // the bottom line: x0, y, x1, -
+uniform vec4 u_nd;         // the needle: px outside the line, px inside it, -, -
+uniform vec3 u_mark;       // the ALPINA wordmark: centre x, y and the letter height in px
+uniform vec4 u_hole;       // the map window x, y, w, h (w 0 = none): an oval, see-through
+uniform float u_oval;      // its edge is feathered over this many px
+uniform vec4 u_halo;       // a dark soft patch behind the big number: centre x, y, radii
+// Everything below is worked out once by the app (hud.js), so a pixel only does what shows at it: boxes (x0, y0, x1, y1,
+// layer px, left frame) round the line's band, the navy field, the panels and the numbers' backings; the value's arc
+// length (left, right) and the needle's point (left x, y, right x, y), as arcAt / pathAt would give; the redline's arc length.
+uniform vec4 u_bb;
+uniform vec4 u_bbN;
+uniform vec4 u_bbP;
+uniform vec4 u_bbL;
+uniform vec2 u_sv;
+uniform vec4 u_np;
+uniform float u_sred;
+
+const vec3 WHITE = vec3(0.93, 0.95, 1.0);
+const vec3 RED = vec3(0.92, 0.1, 0.16);
+
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+vec3 put(vec3 c, vec3 col, float a) { return mix(c, col, clamp(a, 0.0, 1.0)); }
+float segD(vec2 p, vec2 a, vec2 b) {
+    vec2 pa = p - a, ba = b - a;
+    return length(pa - ba * clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0));
+}
+// signed distance to a polygon (negative inside) and the inside test for an arbitrary one
+float polyN(vec2 p) {
+    bool in_ = false;
+    for (int i = 0; i < 8; i++) {
+        if (float(i) >= u_pn.x) break;
+        vec2 a = u_navy[i];
+        vec2 b = (float(i) + 1.0 >= u_pn.x) ? u_navy[0] : u_navy[i + 1];
+        if (((a.y > p.y) != (b.y > p.y)) && (p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x)) in_ = !in_;
+    }
+    return in_ ? -1.0 : 1.0;
+}
+float polyR(vec2 p) {
+    float d = 1e6; bool in_ = false;
+    for (int i = 0; i < 8; i++) {
+        if (float(i) >= u_pn.y) break;
+        vec2 a = u_pR[i];
+        vec2 b = (float(i) + 1.0 >= u_pn.y) ? u_pR[0] : u_pR[i + 1];
+        d = min(d, segD(p, a, b));
+        if (((a.y > p.y) != (b.y > p.y)) && (p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x)) in_ = !in_;
+    }
+    return in_ ? -d : d;
+}
+// a convex quad's signed distance (negative inside), corners in order
+float quadD(vec2 p, vec2 a, vec2 b, vec2 c, vec2 d) {
+    vec2 e0 = b - a;
+    vec2 e1 = c - b;
+    vec2 e2 = d - c;
+    vec2 e3 = a - d;
+    float r = dot(p - a, normalize(vec2(e0.y, -e0.x)));
+    r = max(r, dot(p - b, normalize(vec2(e1.y, -e1.x))));
+    r = max(r, dot(p - c, normalize(vec2(e2.y, -e2.x))));
+    r = max(r, dot(p - d, normalize(vec2(e3.y, -e3.x))));
+    return r;
+}
+// the ALPINA wordmark in units of its letter height (0..11.6 across, 0..1 down); corners as the photo's flat wide letters
+float wordD(vec2 u) {
+    float d = 1e6;
+    // A (twice): a flat-topped trapezoid with a wide slot under the top bar and a small notch at the foot
+    for (int k = 0; k < 2; k++) {
+        float o = k == 0 ? 0.0 : 9.13;
+        float a = quadD(u, vec2(0.52 + o, 0.0), vec2(1.95 + o, 0.0), vec2(2.48 + o, 1.0), vec2(0.0 + o, 1.0));
+        float s = quadD(u, vec2(0.62 + o, 0.3), vec2(1.85 + o, 0.3), vec2(1.7 + o, 0.58), vec2(0.8 + o, 0.58));
+        float n = quadD(u, vec2(1.02 + o, 0.84), vec2(1.46 + o, 0.84), vec2(1.52 + o, 1.01), vec2(0.96 + o, 1.01));
+        d = min(d, max(a, max(-s, -n)));
+    }
+    // L
+    d = min(d, quadD(u, vec2(2.57, 0.0), vec2(3.15, 0.0), vec2(3.15, 1.0), vec2(2.57, 1.0)));
+    d = min(d, quadD(u, vec2(2.57, 0.72), vec2(4.1, 0.72), vec2(4.1, 1.0), vec2(2.57, 1.0)));
+    // P: stem, bowl with a slot
+    d = min(d, quadD(u, vec2(4.2, 0.0), vec2(4.78, 0.0), vec2(4.78, 1.0), vec2(4.2, 1.0)));
+    d = min(d, max(quadD(u, vec2(4.2, 0.0), vec2(6.0, 0.0), vec2(6.0, 0.62), vec2(4.2, 0.62)),
+                   -quadD(u, vec2(4.78, 0.26), vec2(5.6, 0.26), vec2(5.6, 0.4), vec2(4.78, 0.4))));
+    // I
+    d = min(d, quadD(u, vec2(6.38, 0.0), vec2(6.96, 0.0), vec2(6.96, 1.0), vec2(6.38, 1.0)));
+    // N: two stems and a diagonal, the three-cornered gaps showing
+    d = min(d, quadD(u, vec2(7.35, 0.0), vec2(7.85, 0.0), vec2(7.85, 1.0), vec2(7.35, 1.0)));
+    d = min(d, quadD(u, vec2(8.63, 0.0), vec2(9.13, 0.0), vec2(9.13, 1.0), vec2(8.63, 1.0)));
+    d = min(d, quadD(u, vec2(7.35, 0.0), vec2(7.95, 0.0), vec2(9.13, 1.0), vec2(8.53, 1.0)));
+    return d;
+}
+void main() {
+    vec2 p = v_uv * u_size;
+    bool right = p.x > u_size.x * 0.5;
+    vec2 q = right ? vec2(u_size.x - p.x, p.y) : p;
+    vec3 c = vec3(0.0);
+
+    // the nearest point of the line: its arc length s and the signed distance sd (+ inside the scale)
+    float best = 1e6, s = 0.0, sd = 1e5;      // far from the line: nothing of it shows (sd: far inside)
+    if (q.x > u_bb.x && q.x < u_bb.z && q.y > u_bb.y && q.y < u_bb.w) {
+        sd = 0.0;
+        for (int i = 0; i < 15; i++) {
+            if (float(i) >= u_n - 1.0) break;
+            vec2 a = u_path[i], b = u_path[i + 1], ba = b - a;
+            float L = max(length(ba), 0.001);
+            float h = clamp(dot(q - a, ba) / (L * L), 0.0, 1.0);
+            vec2 d = q - (a + ba * h);
+            float dist = length(d);
+            if (dist < best) { best = dist; s = u_cum[i] + h * L; sd = (ba.x * d.y - ba.y * d.x) / L; }
+        }
+    }
+    float W = u_geo.x, sCor = u_geo.y;
+    float sv = right ? u_sv.y : u_sv.x;
+
+    // blue haze above the bottom line
+    float hz = exp(-abs(q.y - u_bl.y + 22.0) / 20.0) * smoothstep(u_bl.x + 60.0, u_bl.x + 200.0, q.x)
+        * (1.0 - smoothstep(u_bl.z - 120.0, u_bl.z + 70.0, q.x));
+    c += vec3(0.04, 0.22, 0.95) * hz * 0.55;
+
+    // the navy field: inside the band, right of it up to the panels
+    if (sd > W - 0.5 && q.x > u_bbN.x && q.x < u_bbN.z && q.y > u_bbN.y && q.y < u_bbN.w && polyN(q) < 0.0) {
+        float ty = clamp((q.y - u_geo.w) / (u_bl.y - u_geo.w), 0.0, 1.0);
+        c = mix(vec3(0.012, 0.035, 0.21), vec3(0.02, 0.075, 0.34), ty);
+    }
+    // the two glass panels
+    float rr = u_pn.w;
+    float dR = (q.x > u_bbP.x && q.x < u_bbP.z && q.y > u_bbP.y && q.y < u_bbP.w) ? polyR(q) - rr : 1e3;
+    if (dR < 0.5) {
+        float ty = clamp((q.y - u_geo.w) / (u_bl.y - u_geo.w), 0.0, 1.0);
+        // which side of the second divider: the lower left half is the brighter one
+        float side = (u_l2.z - u_l2.x) * (q.y - u_l2.y) - (u_l2.w - u_l2.y) * (q.x - u_l2.x);
+        vec3 big = mix(vec3(0.035, 0.14, 0.64), vec3(0.09, 0.34, 0.97), pow(ty, 1.2));
+        big = mix(big, big * 0.8, 1.0 - smoothstep(0.0, 70.0, -dR));
+        vec3 small = mix(vec3(0.02, 0.08, 0.5), vec3(0.07, 0.27, 0.92), pow(ty, 1.1));
+        vec2 gc = vec2(u_l2.z - 175.0, u_bl.y - 40.0);
+        small += vec3(0.62, 0.74, 1.0) * exp(-length((q - gc) / vec2(200.0, 150.0))) * 1.05;
+        c = put(c, mix(big, small, smoothstep(-2.0, 2.0, side)), cov(dR));
+    }
+    // the black divider lines
+    c = put(c, vec3(0.0), cov(segD(q, u_l1.xy, u_l1.zw) - 2.2));
+    c = put(c, vec3(0.0), cov(segD(q, u_l2.xy, u_l2.zw) - 2.2));
+    // the dark backings behind the numbers
+    if (q.x > u_bbL.x && q.x < u_bbL.z && q.y > u_bbL.y && q.y < u_bbL.w) {
+        for (int i = 0; i < 8; i++) {
+            vec2 lc = right ? u_labR[i] : u_labL[i];
+            float bd = length(max(abs(q - lc) - vec2(28.0, 13.0), 0.0)) - 9.0;
+            c = mix(c, vec3(0.0), 0.8 * (1.0 - smoothstep(-2.0, 9.0, bd)));
+        }
+    }
+    // a dark soft patch behind the big number
+    vec2 hh = (q - u_halo.xy) / u_halo.zw;
+    c *= 1.0 - 0.55 * (1.0 - smoothstep(0.55, 1.0, length(hh)));
+
+    // the band: light blue and hatched, brighter up to the value
+    if (sd > 0.0 && sd < W && s <= sCor && q.y >= u_geo.w - 1.0 && q.y <= u_bl.y + 1.0) {
+        float a = smoothstep(0.0, 1.5, sd) * (1.0 - smoothstep(W - 1.0, W + 0.5, sd));
+        float hatch = step(0.5, fract((q.x + q.y) / 3.2));
+        vec3 bc = vec3(0.45, 0.62, 0.97) * (0.93 + 0.07 * hatch);
+        bc = mix(bc, vec3(0.5, 0.68, 1.0), 0.35 * (1.0 - smoothstep(0.0, W, sd)));
+        if (s <= sv) bc = mix(bc, vec3(0.74, 0.86, 1.0), 0.42);
+        if (right) {
+            float sRed = u_sred;
+            if (s >= sRed) {
+                float zf = (s - sRed) / max(sCor - sRed, 1.0);
+                vec3 zc = zf < 0.55 ? vec3(0.70, 0.22, 0.42) : (zf < 0.64 ? vec3(0.35, 0.55, 0.95) : RED);
+                bc = zc * (0.94 + 0.06 * hatch);
+            }
+        }
+        c = put(c, bc, a);
+    }
+    // the band's inner edge: a thin light line
+    if (s <= sCor + 4.0) c = put(c, vec3(0.8, 0.88, 1.0), cov(abs(sd - W) - 1.1) * 0.9);
+    // the white marks from the line inwards, at each number but the first and last
+    if (sd > 2.0 && sd < 66.0) {
+        for (int k = 1; k < 7; k++) {
+            float tk = right ? u_tkR[k] : u_tkL[k];
+            c = put(c, WHITE, cov(abs(s - tk) - 2.2) * cov(sd - 64.0));
+        }
+    }
+    // the line: thick white, thin and lilac along the top past x = u_geo.z
+    {
+        float thin = (s > sCor - 1.0) ? smoothstep(u_geo.z - 5.0, u_geo.z + 5.0, q.x) : 0.0;
+        float hw = mix(5.6, 1.4, thin);
+        vec3 lc = mix(WHITE, vec3(0.76, 0.7, 0.98), thin);
+        float ends = smoothstep(0.0, 8.0, s);
+        c = put(c, lc, cov(best - hw) * ends);
+    }
+    // the bottom line, its glow, and the end flare
+    if (q.x >= u_bl.x - 2.0 && q.x <= u_bl.z + 30.0) {
+        float fade = 1.0 - smoothstep(u_bl.z - 150.0, u_bl.z, q.x);
+        float dy = abs(q.y - u_bl.y);
+        c += vec3(0.04, 0.2, 0.9) * exp(-dy / 7.0) * 0.55 * (1.0 - smoothstep(u_bl.z - 20.0, u_bl.z + 30.0, q.x));
+        c = put(c, vec3(0.88, 0.92, 1.0), cov(dy - 1.5) * (0.35 + 0.65 * fade));
+        float fl = exp(-length((q - vec2(u_bl.z, u_bl.y)) / vec2(26.0, 7.0)));
+        c += vec3(0.45, 0.62, 1.0) * fl * 0.7;
+    }
+    // the needle: a red line across the band at the value, level (as BMW's)
+    {
+        vec2 np = right ? u_np.zw : u_np.xy;
+        float inX = q.x - np.x;
+        if (inX > -u_nd.x && inX < u_nd.y) c = put(c, RED, cov(abs(q.y - np.y) - 1.9));
+    }
+    {
+        vec2 mu = (p - u_mark.xy) / u_mark.z + vec2(5.8, 0.5);
+        // only inside the wordmark's own box (its letters span 0..11.6 by 0..1 of the letter height, the edge reaches 1 px out)
+        if (u_hole.z <= 0.0 && mu.x > -0.3 && mu.x < 11.9 && mu.y > -0.3 && mu.y < 1.3) {
+            float md = wordD(mu) * u_mark.z;
+            c = put(c, WHITE, cov(md));
+        }
+    }
+    float alpha = 1.0;
+    if (u_hole.z > 0.0) {
+        // the Waze map's window between the panels, an oval whose edge fades into the black
+        vec2 hs = u_hole.zw * 0.5;
+        vec2 e = (p - (u_hole.xy + hs)) / hs;
+        float ed = (length(e) - 1.0) * min(hs.x, hs.y);
+        alpha = smoothstep(-u_oval, 0.0, ed);
+    }
+    gl_FragColor = vec4(c, alpha);
+}`;
+
+// ---- the Concept theme (layouts/concept.json, made by tools/gen_concept.py; every shape measured off the photo by
+// tools/concept/measure.py). Two effect layers: CMAP, the middle (black, a soft haze, the navigation map's roads, route,
+// ring and arrow; cut see-through for the Waze map while u_hole is set), and CVIEW over it, the two gauges.
+const polyFn = (name, arr, cnt, n) => `
+float ${name}(vec2 p) {
+    float d = 1e6; bool in_ = false;
+    for (int i = 0; i < ${n}; i++) {
+        if (float(i) >= ${cnt}) break;
+        vec2 a = ${arr}[i];
+        vec2 b = (float(i) + 1.0 >= ${cnt}) ? ${arr}[0] : ${arr}[i + 1];
+        vec2 pa = p - a, ba = b - a;
+        d = min(d, length(pa - ba * clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0)));
+        if (((a.y > p.y) != (b.y > p.y)) && (p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x)) in_ = !in_;
+    }
+    return in_ ? -d : d;
+}`;
+const CMAP = `// The Concept theme's middle in one cluster-render "effect" layer (GLSL ES 1.00): opaque black (the middle of the
+// photo is a navigation map; here it is the Waze map, so without Waze it stays empty), with the little grey dashes at
+// the top right. While u_hole is set the dashes go and an oval window opens for the Waze map. v_uv (0,0) is the top-left.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_hole;       // the map window x, y, w, h (w 0 = none)
+uniform float u_oval;      // its edge is feathered over this many px
+uniform vec4 u_bar[6];     // the little grey dashes at the top right (x0, y0, x1, y1)
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+void main() {
+    vec2 p = v_uv * u_size;
+    vec3 c = vec3(0.0);
+    float alpha = 1.0;
+    if (u_hole.z > 0.0) {
+        vec2 hs = u_hole.zw * 0.5;
+        vec2 e = (p - (u_hole.xy + hs)) / hs;
+        float ed = (length(e) - 1.0) * min(hs.x, hs.y);
+        alpha = smoothstep(-u_oval, 0.0, ed);
+    } else {
+        for (int i = 0; i < 6; i++) {
+            vec4 r = u_bar[i];
+            if (r.z > r.x) c = mix(c, vec3(0.5, 0.55, 0.6), clamp(cov(max(max(r.x - p.x, p.x - r.z), max(r.y - p.y, p.y - r.w))), 0.0, 1.0));
+        }
+    }
+    gl_FragColor = vec4(c, alpha);
+}`;
+const CVIEW = `// One of the Concept theme's two gauges in a cluster-render "effect" layer (GLSL ES 1.00), after the photo: the layout
+// has one for the left half (speed, fuel) and one for the right (revs, coolant), each with its own measured shapes. A glossy blue-white line (u_path, bottom end to top end), a dark glass band and
+// the panel inside it with its three-pointed stars, white marks at the numbers, the amber swoosh lit from 0 up to the
+// value (a band between two depths of the line, u_sw), its glow, the little fuel (left) and coolant (right) gauge and
+// the line under the speed / the drive mode. Straight alpha out: it sits over CMAP. v_uv (0,0) is the top-left.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_path[24];   // x, y, arc length, -
+uniform float u_n;
+uniform vec4 u_lwS;        // arc lengths of four line-width keypoints
+uniform vec4 u_lwW;        // and their widths (px)
+uniform vec4 u_val;        // the swoosh's end (arc length) and the little gauge's
+uniform float u_flip;      // +1 when the gauge is on the right-hand side of the lines' direction, -1 on the left
+uniform vec4 u_tk[7];      // arc lengths of the marks: + a number's, - a small one between
+uniform vec4 u_sw[12];     // the swoosh: arc length, depth from, depth to, -
+uniform vec4 u_cn;         // counts: swoosh samples, panel vertices, little line points, little band samples
+uniform vec2 u_pan[36];    // the panel's outline
+uniform vec4 u_mp[12];     // the little gauge's line (x, y, arc length, -)
+uniform vec4 u_msw[14];    // its band (arc length, depth from, depth to, -)
+uniform vec4 u_ul;         // the line under the speed: x0, x1, y, half thickness
+uniform vec4 u_star;       // the star lattice: pitch x, pitch y, offset x, offset y of the second set
+uniform vec2 u_sorg;       // a point of the lattice
+// Boxes (x0, y0, x1, y1, layer px) the app works out once (hud.js), so a pixel only does what shows at it: round the main line
+// and its glow, round the panel, round the little gauge.
+uniform vec4 u_bb;
+uniform vec4 u_bbP;
+uniform vec4 u_bbM;
+bool inBox(vec2 q, vec4 b) { return q.x > b.x && q.x < b.z && q.y > b.y && q.y < b.w; }
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+float segD(vec2 p, vec2 a, vec2 b) {
+    vec2 pa = p - a, ba = b - a;
+    return length(pa - ba * clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0));
+}
+vec4 g_acc;
+void lay(vec3 col, float a) {
+    a = clamp(a, 0.0, 1.0);
+    g_acc.rgb = col * a + g_acc.rgb * (1.0 - a);
+    g_acc.a = a + g_acc.a * (1.0 - a);
+}
+`+polyFn('polyPan','u_pan','u_cn.y','36')+`
+// the three-pointed star at a lattice point: the distance to its nearest arm
+float starD(vec2 l) {
+    float d = segD(l, vec2(0.0), vec2(0.0, 3.6));
+    d = min(d, segD(l, vec2(0.0), vec2(-3.2, -1.9)));
+    d = min(d, segD(l, vec2(0.0), vec2(3.2, -1.9)));
+    return d;
+}
+float stars(vec2 p) {
+    vec2 pitch = u_star.xy;
+    vec2 a = ((p - u_sorg) / pitch);
+    vec2 la = (a - floor(a + 0.5)) * pitch;
+    vec2 pb = p - u_sorg - u_star.zw;
+    vec2 b = (pb / pitch);
+    vec2 lb = (b - floor(b + 0.5)) * pitch;
+    return min(starD(la), starD(lb));
+}
+vec2 swAB(float s) {
+    vec2 r = u_sw[0].yz;
+    for (int i = 0; i < 11; i++) {
+        if (float(i) + 1.0 >= u_cn.x) break;
+        vec4 a = u_sw[i], b = u_sw[i + 1];
+        if (s >= a.x) r = mix(a.yz, b.yz, clamp((s - a.x) / max(b.x - a.x, 0.001), 0.0, 1.0));
+    }
+    return r;
+}
+vec2 mAB(float s) {
+    vec2 r = u_msw[0].yz;
+    for (int i = 0; i < 13; i++) {
+        if (float(i) + 1.0 >= u_cn.w) break;
+        vec4 a = u_msw[i], b = u_msw[i + 1];
+        if (s >= a.x) r = mix(a.yz, b.yz, clamp((s - a.x) / max(b.x - a.x, 0.001), 0.0, 1.0));
+    }
+    return r;
+}
+// the amber of a swoosh across its width t (0 outer .. 1 inner)
+vec3 amber(float t) {
+    vec3 c = mix(vec3(0.98, 0.62, 0.08), vec3(1.0, 0.84, 0.2), smoothstep(0.0, 0.35, t));
+    c = mix(c, vec3(1.0, 0.94, 0.55), smoothstep(0.45, 0.88, t));
+    return mix(c, vec3(1.0, 0.98, 0.9), smoothstep(0.9, 1.0, t));
+}
+float lineW(float s) {
+    // piecewise linear through the four keypoints
+    float w = u_lwW.x;
+    w = mix(w, u_lwW.y, clamp((s - u_lwS.x) / max(u_lwS.y - u_lwS.x, 0.001), 0.0, 1.0));
+    w = mix(w, u_lwW.z, clamp((s - u_lwS.y) / max(u_lwS.z - u_lwS.y, 0.001), 0.0, 1.0) * step(u_lwS.y, s));
+    w = mix(w, u_lwW.w, clamp((s - u_lwS.z) / max(u_lwS.w - u_lwS.z, 0.001), 0.0, 1.0) * step(u_lwS.z, s));
+    return w;
+}
+void tickAt(float tk, float s, float sd, float sigma) {
+    if (tk == 0.0) return;
+    float a = abs(tk);
+    float len = tk > 0.0 ? 15.0 : 8.0;
+    float m = cov(abs(s - a) - (tk > 0.0 ? 1.0 : 0.7)) * cov(abs(sd - (5.0 + len * 0.5)) - len * 0.5);
+    lay(vec3(0.95, 0.97, 1.0), m * (tk > 0.0 ? 0.95 : 0.45));
+}
+
+void main() {
+    vec2 p = v_uv * u_size;
+    vec2 q = p;
+    g_acc = vec4(0.0);
+
+    // the nearest point of the main line
+    float best = 1e6, s = 0.0, sd = 0.0;
+    bool near = inBox(q, u_bb);
+    if (near) {
+        for (int i = 0; i < 23; i++) {
+            if (float(i) >= u_n - 1.0) break;
+            vec2 a = u_path[i].xy, b = u_path[i + 1].xy, ba = b - a;
+            float L = max(length(ba), 0.001);
+            float h = clamp(dot(q - a, ba) / (L * L), 0.0, 1.0);
+            vec2 d = q - (a + ba * h);
+            float dist = length(d);
+            if (dist < best) { best = dist; s = u_path[i].z + h * (u_path[i + 1].z - u_path[i].z); sd = u_flip * (ba.x * d.y - ba.y * d.x) / L; }
+        }
+    }
+    float sv = u_val.x;
+    // 1 where the nearest point of the line is not just its end (beside the line, not past its end)
+    float side = step(abs(best - abs(sd)), 1.6);
+
+    vec2 ab = near ? swAB(s) : vec2(0.0);       // (side is 0 off the box: none of it shows there)
+    float over = max(sd - ab.y, 0.0);
+    float past = max(s - sv, 0.0);
+    float glow = exp(-over / 36.0) * exp(-past / 28.0) * step(0.0, sd - ab.x + 4.0) * smoothstep(u_sw[0].x - 30.0, u_sw[0].x + 10.0, s) * side;
+    // the glass just inside the line: a faint blue glow
+    if (sd > 0.0) lay(vec3(0.1, 0.26, 0.5), 0.42 * exp(-sd / 38.0) * side);
+
+    // the panel: dark blue glass, its outline, the stars
+    float dP = inBox(q, u_bbP) ? polyPan(q) : 1e3;
+    if (dP < 0.8) {
+        float ty = clamp((q.y - 410.0) / 330.0, 0.0, 1.0);
+        vec3 pc = mix(vec3(0.055, 0.125, 0.21), vec3(0.075, 0.17, 0.28), ty);
+        lay(pc, 0.86 * cov(dP));
+        lay(vec3(0.45, 0.66, 0.94), cov(abs(dP) - 0.9) * 0.6);
+        if (dP < -11.0) {
+            float sc = cov(stars(q) - 1.0);
+            float inner = smoothstep(0.0, 90.0, -dP);
+            vec3 stc = mix(vec3(0.72, 0.84, 1.0), vec3(1.0, 0.82, 0.35), clamp(glow * 1.7, 0.0, 1.0));
+            lay(stc, sc * (0.8 + 0.2 * ty) * (0.65 + 0.35 * inner));
+        }
+    }
+
+    // the swoosh's glow: amber light spilling over the panel from the lit band
+    lay(vec3(1.0, 0.78, 0.2), glow * 0.5);
+    // the swoosh itself, lit from 0 to the value, cut square at the top
+    if (side > 0.5 && sd >= ab.x - 1.0 && sd <= ab.y + 1.0 && s <= sv + 0.5 && s >= u_sw[0].x - 6.0) {
+        float t = clamp((sd - ab.x) / max(ab.y - ab.x, 1.0), 0.0, 1.0);
+        float edge = cov(ab.x - sd) * cov(sd - ab.y);
+        float cut = cov(s - sv) ;
+        vec3 col = amber(t);
+        col = mix(col, vec3(1.0, 0.98, 0.88), smoothstep(2.5, 0.0, sv - s) * 0.85);
+        lay(col, clamp(edge, 0.0, 1.0) * cut);
+    }
+
+    // the glossy line: a blue glow, the bright core, a faint second line inside it
+    float w = lineW(s);
+    lay(vec3(0.25, 0.55, 0.95), exp(-best / 5.0) * 0.22);
+    lay(vec3(0.78, 0.91, 1.0), cov(best - w * 0.5));
+    lay(vec3(0.4, 0.64, 0.95), cov(abs(sd - 10.0) - 0.7) * 0.7 * step(0.0, sd));
+    // the marks at the numbers
+    if (sd > 4.4 && sd < 20.6) {      // the marks only reach 4.5 .. 20.5 px inside the line
+        for (int i = 0; i < 7; i++) {
+            vec4 t4 = u_tk[i];
+            tickAt(t4.x, s, sd, 0.0); tickAt(t4.y, s, sd, 0.0); tickAt(t4.z, s, sd, 0.0); tickAt(t4.w, s, sd, 0.0);
+        }
+    }
+
+    // the little gauge: fuel on the left, coolant on the right
+    float mb = 1e6, ms = 0.0, msd = 0.0;
+    if (inBox(q, u_bbM)) {
+        for (int i = 0; i < 11; i++) {
+            if (float(i) >= u_cn.z - 1.0) break;
+            vec2 a = u_mp[i].xy, b = u_mp[i + 1].xy, ba = b - a;
+            float L = max(length(ba), 0.001);
+            float h = clamp(dot(q - a, ba) / (L * L), 0.0, 1.0);
+            vec2 d = q - (a + ba * h);
+            float dist = length(d);
+            if (dist < mb) { mb = dist; ms = u_mp[i].z + h * (u_mp[i + 1].z - u_mp[i].z); msd = u_flip * (ba.x * d.y - ba.y * d.x) / L; }
+        }
+        float mv = u_val.y;
+        vec2 mab = mAB(ms);
+        if (abs(mb - abs(msd)) < 1.6 && msd >= mab.x - 1.0 && msd <= mab.y + 1.0 && ms <= mv + 0.5) {
+            float t = clamp((msd - mab.x) / max(mab.y - mab.x, 1.0), 0.0, 1.0);
+            vec3 col = amber(t);
+            col = mix(col, vec3(1.0, 0.98, 0.88), smoothstep(2.5, 0.0, mv - ms) * 0.85);
+            lay(col, cov(mab.x - msd) * cov(msd - mab.y) * cov(ms - mv));
+        }
+        lay(vec3(0.25, 0.55, 0.95), exp(-mb / 6.0) * 0.28);
+        lay(vec3(0.8, 0.92, 1.0), cov(mb - 1.7) );
+    }
+
+    // the line under the speed (left) and the drive mode (right): a bright bar over a thinner one
+    if (q.x >= u_ul.x && q.x <= u_ul.y) {
+        float f = smoothstep(u_ul.x, u_ul.x + 14.0, q.x) * (1.0 - smoothstep(u_ul.y - 24.0, u_ul.y, q.x));
+        lay(vec3(0.96, 0.98, 1.0), cov(abs(q.y - u_ul.z) - u_ul.w) * (0.55 + 0.45 * f));
+        lay(vec3(0.7, 0.82, 0.95), cov(abs(q.y - (u_ul.z + u_ul.w * 2.4)) - u_ul.w * 0.5) * 0.7 * f);
+    }
+    gl_FragColor = vec4(g_acc.rgb / max(g_acc.a, 0.0001), g_acc.a);
+}`;
+// ---- the Live Cockpit theme (layouts/live.json, made by tools/gen_live.py; every shape traced off a native 1920x720 render of
+// the cluster by tools/live6/). Two effect layers: LSTRIP (the blue / red strip along the bottom, the Waze map's window cut
+// see-through while u_hole is set) and one LGAUGE for each half: the bright outer line, the thin inner line, the filled band
+// lit from the bottom up to a cut, little ticks, the red marks at the top of the rev band and the rounded bar (fuel / oil).
+const LSTRIP = `// The Live Cockpit theme's bottom strip in one cluster-render "effect" layer (GLSL ES 1.00): opaque black with the strip
+// along the bottom (a blue half and a red half, split by thin dark slanted lines); while u_hole is set (the Waze map shows)
+// the map's window, u_win (a polygon), is cut see-through. v_uv (0,0) is the top-left.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_hole;       // the map window's bounding box x, y, w, h (w 0 = no map)
+uniform vec2 u_win[8];     // the map window's outline
+uniform vec4 u_cnt;        // counts: window vertices, strip vertices
+uniform vec2 u_strip[6];   // the strip's outline
+uniform vec4 u_sy;         // the strip's top and bottom y, the middle x, -
+uniform vec4 u_cl;         // the blue half's colour (rgb) top, -
+uniform vec3 u_cl1;        // and bottom
+uniform vec3 u_cr0;        // the red half's colour top
+uniform vec3 u_cr1;        // and bottom
+uniform vec4 u_div[8];     // the thin lines across it (x0, y0, x1, y1)
+uniform vec4 u_bl;         // the thin line along the top of the strip: x0, x1 (the middle is u_sy.z), y, half thickness
+uniform vec3 u_blc;        // its colour, blue half
+uniform vec3 u_brc;        // and red half
+uniform vec3 u_dvl;        // the blue half's lines' colour
+uniform vec3 u_dvr;        // the red half's
+uniform vec4 u_bs;         // boxes the app works out once (hud.js): round the strip (x0, y0, x1, y1), and
+uniform vec4 u_bw;         // round the map window: a pixel outside them has nothing of it
+bool inBox(vec2 q, vec4 b) { return q.x > b.x && q.x < b.z && q.y > b.y && q.y < b.w; }
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+float segD(vec2 p, vec2 a, vec2 b) {
+    vec2 pa = p - a, ba = b - a;
+    return length(pa - ba * clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0));
+}
+`+polyFn('polyWin','u_win','u_cnt.x','8')+polyFn('polyStrip','u_strip','u_cnt.y','6')+`
+void main() {
+    vec2 p = v_uv * u_size;
+    vec3 c = vec3(0.0);
+    float alpha = 1.0;
+    bool onStrip = inBox(p, u_bs);
+    float ds = onStrip ? polyStrip(p) : 1e3;
+    float ty = clamp((p.y - u_sy.x) / max(u_sy.y - u_sy.x, 1.0), 0.0, 1.0);
+    vec3 left = mix(u_cl.rgb, u_cl1, ty), right = mix(u_cr0, u_cr1, ty);
+    c = mix(c, p.x < u_sy.z ? left : right, cov(ds));
+    if (onStrip) {
+        for (int i = 0; i < 8; i++) {
+            if (u_div[i].z != u_div[i].x) c = mix(c, p.x < u_sy.z ? u_dvl : u_dvr, cov(segD(p, u_div[i].xy, u_div[i].zw) - 1.0) * cov(ds + 1.0));
+        }
+    }
+    if (p.x >= u_bl.x && p.x <= u_bl.y) c = mix(c, p.x < u_sy.z ? u_blc : u_brc, cov(abs(p.y - u_bl.z) - u_bl.w));
+    if (u_hole.z > 0.0 && inBox(p, u_bw)) alpha = clamp(0.5 + polyWin(p), 0.0, 1.0);
+    gl_FragColor = vec4(c, alpha);
+}`;
+const LGAUGE = `// One of the Live Cockpit theme's two gauges in a cluster-render "effect" layer (GLSL ES 1.00): the left half (blue, the
+// speed, the fuel bar) and the right (red, the revs, the oil bar), each with its own measured shapes. Straight alpha out: it
+// sits over LSTRIP. v_uv (0,0) is the top-left.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec2 u_op[20];     // the bright outer line
+uniform vec2 u_ip[12];     // the thin inner line
+uniform vec2 u_bp[40];     // the band's outline
+uniform vec4 u_cn;         // counts: outer, inner, band, ticks
+uniform vec4 u_tk[10];     // the ticks (x0, y0, x1, y1)
+uniform vec4 u_mk[10];     // the marks at the top (x0, y0, x1, y1) and
+uniform vec4 u_mc[10];     // their colour (rgb) and half width
+uniform vec4 u_cm;         // the number of marks, the band's cut y (lit below it), the band's bottom y, the white cut line's half thickness
+uniform vec3 u_oc;         // the outer line's colour
+uniform vec3 u_ic;         // the inner line's colour
+uniform vec3 u_bu;         // the band, unlit
+uniform vec3 u_l0;         // lit, at the cut
+uniform vec3 u_l1;         // lit, at the bottom
+uniform vec4 u_w;          // line half widths: outer, inner, glow reach, glow strength
+uniform vec4 u_b0;         // the bar: top centre x, y, bottom centre x, y
+uniform vec4 u_b1;         // its radius, lit fraction from the bottom, the cold part's fraction, the thin line's offset
+uniform vec3 u_gt;         // the bar's track colour
+uniform vec3 u_cold;       // its cold tip colour
+uniform vec3 u_thin;       // its thin line's colour
+// Boxes (x0, y0, x1, y1, layer px) the app works out once (hud.js), so a pixel only does what shows at it: round the outer
+// line and its glow, the inner line, the band, the ticks, the marks.
+uniform vec4 u_bO;
+uniform vec4 u_bI;
+uniform vec4 u_bB;
+uniform vec4 u_bT;
+uniform vec4 u_bK;
+bool inBox(vec2 q, vec4 b) { return q.x > b.x && q.x < b.z && q.y > b.y && q.y < b.w; }
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+vec4 g_acc;
+void lay(vec3 col, float a) {
+    a = clamp(a, 0.0, 1.0);
+    g_acc.rgb = col * a + g_acc.rgb * (1.0 - a);
+    g_acc.a = a + g_acc.a * (1.0 - a);
+}
+float segD(vec2 p, vec2 a, vec2 b) {
+    vec2 pa = p - a, ba = b - a;
+    return length(pa - ba * clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0));
+}
+`+polyFn('polyBand','u_bp','u_cn.z','40')+`
+void main() {
+    vec2 q = v_uv * u_size;
+    g_acc = vec4(0.0);
+    // the bright outer line's distance and the thin inner line's
+    float dO = 1e6, dI = 1e6;
+    if (inBox(q, u_bO)) {
+        for (int i = 0; i < 19; i++) {
+            if (float(i) + 1.0 >= u_cn.x) break;
+            dO = min(dO, segD(q, u_op[i], u_op[i + 1]));
+        }
+    }
+    if (inBox(q, u_bI)) {
+        for (int i = 0; i < 11; i++) {
+            if (float(i) + 1.0 >= u_cn.y) break;
+            dI = min(dI, segD(q, u_ip[i], u_ip[i + 1]));
+        }
+    }
+    // the glow along the outer line
+    lay(u_oc, exp(-dO / u_w.z) * u_w.w);
+    // the band: unlit, or lit (a gradient) below the cut with a white line on it
+    float db = inBox(q, u_bB) ? polyBand(q) : 1e3;
+    if (db < 0.8) {
+        vec3 c = u_bu;
+        if (q.y >= u_cm.y) c = mix(u_l0, u_l1, clamp((q.y - u_cm.y) / max(u_cm.z - u_cm.y, 1.0), 0.0, 1.0));
+        lay(c, cov(db));
+        lay(vec3(1.0), cov(abs(q.y - (u_cm.y + u_cm.w)) - u_cm.w) * cov(db + 0.5));
+    }
+    // the ticks and the marks
+    if (inBox(q, u_bT)) {
+        for (int i = 0; i < 10; i++) {
+            if (float(i) >= u_cn.w) break;
+            lay(u_oc, cov(segD(q, u_tk[i].xy, u_tk[i].zw) - 0.9));
+        }
+    }
+    if (inBox(q, u_bK)) {
+        for (int i = 0; i < 10; i++) {
+            if (float(i) >= u_cm.x) break;
+            lay(u_mc[i].rgb, cov(segD(q, u_mk[i].xy, u_mk[i].zw) - u_mc[i].w));
+        }
+    }
+    lay(u_ic, cov(dI - u_w.y));
+    lay(u_oc, cov(dO - u_w.x));
+    // the bar: a rounded track from the top centre to the bottom centre, lit from the bottom up, a cold tip at the bottom
+    vec2 a0 = u_b0.xy, a1 = u_b0.zw;
+    vec2 ax = a1 - a0;
+    float bl = length(ax);
+    float bu = clamp(dot(q - a0, ax) / (bl * bl), 0.0, 1.0);
+    float bd = length(q - (a0 + ax * bu)) - u_b1.x;
+    if (bd < 1.0) {
+        vec3 c = u_gt;
+        if (bu >= 1.0 - u_b1.y) c = vec3(0.957, 0.969, 0.988);
+        if (bu >= 1.0 - u_b1.z) c = u_cold;
+        lay(c, cov(bd));
+    }
+    // the thin line beside it
+    vec2 nrm = normalize(vec2(ax.y, -ax.x));
+    float off = u_b1.w;
+    float dt = segD(q, a0 + nrm * off, a1 + nrm * off);
+    lay(u_thin, cov(dt - 0.7));
+    gl_FragColor = vec4(g_acc.rgb / max(g_acc.a, 0.0001), g_acc.a);
+}`;
+
+// ---- the Eco theme's floor (layouts/eco.json, tools/gen_eco.py): a glowing perspective floor under the middle, as the i8's cluster has.
+const EFLOOR = `// A perspective floor in one cluster-render "effect" layer (GLSL ES 1.00): lines running to a vanishing point over a soft blue
+// glow that fades towards the horizon. Straight alpha out. v_uv (0,0) is the top-left.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_vp;         // the vanishing point x, y, the floor's half width at the bottom, the number of side lines
+uniform vec3 u_col;        // the line colour
+uniform vec3 u_glow;       // the glow colour
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+void main() {
+    vec2 p = v_uv * u_size;
+    float depth = (p.y - u_vp.y) / max(u_size.y - u_vp.y, 1.0);            // 0 at the horizon .. 1 at the bottom
+    if (depth <= 0.0) { gl_FragColor = vec4(0.0); return; }
+    float half_ = u_vp.z * depth;
+    float inside = cov(abs(p.x - u_vp.x) - half_);
+    // glow: brighter near the horizon's edge, fading to nothing at the bottom
+    float g = smoothstep(0.0, 0.18, depth) * (1.0 - smoothstep(0.55, 1.0, depth)) * 0.55 + 0.1 * (1.0 - depth);
+    vec4 c = vec4(u_glow, g * inside * 0.7);
+    // the side lines and the lane lines, running to the vanishing point
+    float lines = 0.0;
+    for (int i = 0; i < 6; i++) {
+        float f = (float(i) - 2.5) / 2.5;                              // -1 .. 1 across the floor
+        float x = u_vp.x + f * half_;
+        lines = max(lines, cov(abs(p.x - x) - (0.7 + 1.4 * depth * (abs(f) > 0.9 ? 1.0 : 0.35))) * (abs(f) > 0.9 ? 1.0 : 0.55));
+    }
+    // a few cross lines, spaced by perspective (1/z)
+    for (int j = 1; j < 6; j++) {
+        float z = float(j) / 6.0;
+        float yy = u_vp.y + (u_size.y - u_vp.y) * (z * z);
+        lines = max(lines, cov(abs(p.y - yy) - 0.8) * 0.35 * inside);
+    }
+    float a = lines * smoothstep(0.02, 0.2, depth) * (1.0 - 0.4 * depth);
+    vec3 rgb = mix(c.rgb, u_col, clamp(a / max(a + c.a, 0.001), 0.0, 1.0));
+    gl_FragColor = vec4(rgb, clamp(c.a + a - c.a * a, 0.0, 1.0));
+}`;
+
+// ---- the Classic theme (layouts/classic.json, tools/gen_classic.py): the round dials of BMW's analog clusters, after apps/7.jpeg.
+const ADIAL = `// One round dial in a cluster-render "effect" layer (GLSL ES 1.00): a dark face, a steel bezel, tick marks round the scale
+// (long ones at the numbers), an optional redline band, a tapered needle with a glow and a hub. Straight alpha out; the disc is
+// opaque. v_uv (0,0) is the top-left.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_c;          // centre x, y, outer radius, hub radius (px)
+uniform vec4 u_a;          // the scale's start angle and sweep (degrees, clockwise from 12 o'clock), the value 0..1, the redline start 0..1 (>= 1: none)
+uniform vec4 u_t;          // major ticks (count of intervals), minor ticks between two majors, major length, minor length (px)
+uniform vec4 u_n;          // the needle's length (fraction of the radius), its tail (px), its width at the hub (px), its glow (px)
+uniform vec3 u_tc;         // tick colour
+uniform vec3 u_nc;         // needle colour
+uniform vec3 u_rc;         // redline colour
+uniform vec3 u_fc;         // face colour (centre)
+uniform vec3 u_fe;         // face colour (edge)
+uniform vec4 u_r;          // the inner ring's radius (fraction), its half width, the bezel's width (px), -
+uniform vec3 u_bc;         // the bezel's colour (its bright rim; the inside is 0.35 of it)
+uniform vec4 u_sh;         // the shadow: its strength (0 = none), the margin kept past each end of the scale when the dial is an arc (degrees), its soft edge (degrees), 1 = an arc (0: a full circle)
+uniform vec4 u_gl;         // finish (0 = the plain dial): glass highlight, glow along the shadow's edge, depth of the face, shine of the bezel
+uniform vec4 u_id;         // an inner disc: its radius (fraction of the outer one; 0 = none) and colour (rgb)
+const float PI = 3.14159265359;
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+void main() {
+    vec2 q = v_uv * u_size - u_c.xy;
+    float r = length(q);
+    float R = u_c.z;
+    float ang0 = degrees(atan(q.x, -q.y));
+    float rel0 = mod(ang0 - u_a.x + 720.0, 360.0);
+    // outside the scale (and its margins) the dial is not drawn: the face and the bezel are an arc, as on the photo
+    float arcMask = 1.0;
+    if (u_sh.w > 0.5) {
+        float past = rel0 - u_a.y;
+        float before = 360.0 - rel0;
+        float d = min(past > 0.0 ? past : 1e3, before > 0.0 ? before : 1e3);
+        arcMask = rel0 <= u_a.y ? 1.0 : 1.0 - smoothstep(u_sh.y - 4.0, u_sh.y + 4.0, min(past, 360.0 - rel0));
+    }
+    vec4 col = vec4(0.0);
+    if (r > R + 2.0) { gl_FragColor = col; return; }
+    // the face
+    float fk = clamp(r / R, 0.0, 1.0);
+    vec3 face = mix(u_fc, u_fe, fk * fk);
+    face *= 1.0 + u_gl.z * (0.30 * smoothstep(0.45, 0.97, fk) - 0.25 * (1.0 - smoothstep(0.0, 0.55, fk)));
+    float disc = cov(r - R) * arcMask;
+    // the shadow: everything between the start of the scale and the needle is dark (the photo's dark wedge under the needle)
+    if (u_sh.x > 0.0) {
+        float nv = u_a.y * clamp(u_a.z, 0.0, 1.0);
+        float inSh = (rel0 <= u_a.y) ? 1.0 - smoothstep(nv - u_sh.z, nv + u_sh.z, rel0) : 0.0;        // only the scale's own sector: nothing at 0, growing with the value
+        face = mix(face, vec3(0.0, 0.0, 0.015), u_sh.x * inSh);
+        float eg = exp(-abs(rel0 - nv) / max(u_sh.z * 1.8, 1.0)) * step(rel0, u_a.y) * (1.0 - inSh) * u_gl.y;
+        face += vec3(0.30, 0.46, 1.0) * eg * 0.42 * smoothstep(0.35, 0.9, fk);
+    }
+    face += vec3(0.55, 0.65, 1.0) * u_gl.x * 0.20 * pow(max(1.0 - length(q / R - vec2(-0.28, -0.55)) * 1.45, 0.0), 2.0);
+    col = vec4(face, disc);
+    if (u_id.x > 0.0) {
+        float rid = u_id.x * R;
+        col.rgb = mix(col.rgb, u_id.gba, cov(r - rid));
+        col.rgb = mix(col.rgb, vec3(0.45, 0.62, 1.0), cov(abs(r - rid) - 1.2) * 0.6);
+    }
+    // the bezel: a steel ring with a bright rim
+    float bw = u_r.z;
+    float bz = smoothstep(R - bw - 1.0, R - bw, r) * cov(r - R) * arcMask;
+    vec3 steel = mix(u_bc * 0.35, u_bc, smoothstep(R - bw, R, r));
+    if (u_r.w > 0.5) steel = u_bc * (0.92 + 0.08 * smoothstep(R - bw, R, r));        // the M5's bezel: one clean bright line
+    steel *= 1.0 + u_gl.w * (0.55 * max(dot(normalize(q + vec2(0.001)), normalize(vec2(-0.6, -0.8))), 0.0) - 0.35 * max(dot(normalize(q + vec2(0.001)), normalize(vec2(0.6, 0.8))), 0.0));
+    col.rgb = mix(col.rgb, steel, bz);
+    col.rgb += vec3(0.5) * cov(abs(r - (R - 1.0)) - 0.7) * 0.5;
+    if (u_r.w > 0.5) {                                                                // a soft light just outside the line, along the scale
+        float halo = exp(-max(r - R, 0.0) / 2.4) * 0.30 * step(R, r) * step(rel0, u_a.y);
+        col.rgb = mix(col.rgb, u_bc, halo);
+        col.a = max(col.a, halo);
+    }
+    // the inner ring
+    float ir = u_r.x * R;
+    float ringOn = u_sh.w > 0.5 ? step(rel0, u_a.y) : 1.0;           // an arc dial's inner ring only runs along the scale
+    vec3 ringCol = u_tc * 0.55;
+    float ringA = 0.6;
+    if (u_r.w > 0.5) {                                                // the M5's inner ring: a glossy grey band, cut by thin gaps at every number
+        float segSpan = u_a.y / u_r.w;
+        float fr = fract(rel0 / segSpan);
+        float gapPx = min(fr, 1.0 - fr) * segSpan * 0.0174533 * r;
+        ringOn *= smoothstep(1.4, 2.4, gapPx);
+        float lit = clamp(0.5 - q.y / (2.0 * ir), 0.0, 1.0);
+        ringCol = vec3(0.58, 0.62, 0.66) * mix(0.22, 0.9, lit * lit);
+        ringA = 0.95;
+    }
+    col.rgb = mix(col.rgb, ringCol, cov(abs(r - ir) - u_r.y) * ringA * ringOn);
+    // the scale: angle relative to the start
+    float ang = degrees(atan(q.x, -q.y));
+    float rel = mod(ang - u_a.x + 720.0, 360.0);
+    float sweep = u_a.y;
+    if (rel <= sweep + 1.5 && r > R - bw - 4.0 - u_t.z && r < R - bw) {
+        float steps = u_t.x * (u_t.y + 1.0);
+        float f = clamp(rel / sweep, 0.0, 1.0) * steps;
+        float nearest = floor(f + 0.5);
+        float dAngle = abs(f - nearest) * sweep / steps;                     // degrees from the nearest tick
+        float dPx = radians(dAngle) * r;
+        bool major = mod(nearest, u_t.y + 1.0) < 0.5;
+        float len = major ? u_t.z : u_t.w;
+        float inner = R - bw - 2.0 - len;
+        bool red = nearest / steps >= u_a.w - 0.001;
+        float on = cov(dPx - (major ? 1.7 : 1.0)) * cov(inner - r) * cov(r - (R - bw - 2.0)) ;
+        // the tick lies between inner and R - bw - 2
+        float within = step(inner, r) * step(r, R - bw - 2.0);
+        vec3 tc = red ? u_rc : u_tc;
+        col.rgb = mix(col.rgb, tc, cov(dPx - (major ? 1.7 : 1.0)) * within);
+        col.a = max(col.a, cov(dPx - 2.0) * within);
+    }
+    // the redline band along the scale's base
+    if (u_a.w < 1.0) {
+        float lo = u_a.x + sweep * u_a.w;
+        float rr = mod(ang - lo + 720.0, 360.0);
+        float inBand = step(rr, sweep * (1.0 - u_a.w)) * step(abs(r - (R - bw - 3.0)), 2.0);
+        col.rgb = mix(col.rgb, u_rc, inBand * 0.95);
+    }
+    // the needle: a tapered line from a tail behind the hub to the tip, with a glow
+    float th = radians(u_a.x + u_a.y * clamp(u_a.z, 0.0, 1.0));
+    vec2 dir = vec2(sin(th), -cos(th));
+    float along = dot(q, dir);
+    float across = abs(dot(q, vec2(-dir.y, dir.x)));
+    float tip = u_n.x * R;
+    float hr = u_c.w;
+    if (u_r.w < 0.5) {
+        float k = clamp((along + u_n.y) / (tip + u_n.y), 0.0, 1.0);
+        float halfW = mix(u_n.z * 0.5, 0.6, k);
+        float inN = step(-u_n.y, along) * step(along, tip);
+        float nd = (across - halfW);
+        float glow = exp(-max(across - halfW, 0.0) / max(u_n.w, 0.5)) * inN * 0.45;
+        col.rgb = mix(col.rgb, u_nc, clamp(glow, 0.0, 1.0));
+        col.a = max(col.a, glow * 0.9);
+        col.rgb = mix(col.rgb, vec3(1.0, 0.92, 0.88), cov(nd) * inN);
+        col.rgb = mix(col.rgb, u_nc, cov(nd) * inN * (1.0 - 0.55 * smoothstep(0.0, 0.5, k)));
+        col.a = max(col.a, cov(nd) * inN);
+        // the hub
+        col.rgb = mix(col.rgb, vec3(0.05, 0.06, 0.08), cov(r - hr));
+        col.rgb = mix(col.rgb, u_nc, cov(abs(r - hr) - 1.4) * 0.9);
+        col.a = max(col.a, cov(r - hr));
+    } else {
+        // the M5's hub (under the needle): a black disc in a chrome ring, light on the left and the bottom, and a red glow inside on the tail's side
+        float rr = hr * 1.25;                    // the ring's middle
+        float rw = hr * 0.13;                    // its half width
+        col.rgb = mix(col.rgb, vec3(0.0), cov(r - rr));
+        col.a = max(col.a, cov(r - rr - rw));
+        vec2 gc = -dir * rr * 0.62;
+        float glowR = exp(-dot(q - gc, q - gc) / (rr * rr * 0.16)) * (1.0 - smoothstep(rr - rw - 2.0, rr - rw, r));
+        col.rgb = mix(col.rgb, vec3(0.95, 0.06, 0.10), clamp(glowR * 0.95, 0.0, 1.0));
+        vec2 nq = q / max(r, 0.001);
+        float lightK = clamp(0.5 + 0.5 * dot(nq, normalize(vec2(-0.75, 0.66))), 0.0, 1.0);
+        vec3 chrome = mix(vec3(0.16, 0.17, 0.19), vec3(0.92, 0.93, 0.96), pow(lightK, 1.4));
+        float band = 1.0 - abs(r - rr) / rw;                          // across the ring: a bright middle line, darker edges
+        chrome *= 0.65 + 0.35 * clamp(band, 0.0, 1.0);
+        float redSide = clamp(dot(nq, -dir), 0.0, 1.0);
+        chrome = mix(chrome, vec3(0.85, 0.12, 0.14), redSide * redSide * 0.55);
+        float ring = cov(abs(r - rr) - rw);
+        col.rgb = mix(col.rgb, chrome, ring);
+        // the needle over it: a slim blade of constant width with bright silver edges and a dark glass middle, pointed behind the hub (the tail), solid red
+        // over the outer half towards the tip
+        float tail = u_n.y;
+        float w = u_n.z * 0.5;
+        float hwF = along >= 0.0 ? mix(w, w * 0.7, clamp(along / tip, 0.0, 1.0)) : w * clamp(1.0 - (-along - tail * 0.45) / (tail * 0.55), 0.0, 1.0);
+        float inL = step(-tail, along) * (1.0 - smoothstep(tip - 1.0, tip, along));
+        float body = cov(across - hwF) * inL;
+        float edge = cov(abs(across - (hwF - 0.9)) - 0.9) * inL;
+        float redK = smoothstep(tip * 0.42, tip * 0.55, along);
+        vec3 glass = vec3(0.05, 0.06, 0.08) + vec3(0.10) * cov(abs(across) - 0.6) * step(0.0, -along + tip * 0.42);
+        vec3 bodyC = mix(glass, vec3(0.95, 0.10, 0.12), redK);
+        vec3 edgeC = mix(vec3(0.88, 0.90, 0.94), vec3(1.0, 0.30, 0.30), redK);
+        float nglow = exp(-max(across - hwF, 0.0) / 4.0) * inL * redK * 0.45;
+        col.rgb = mix(col.rgb, vec3(1.0, 0.1, 0.12), nglow);
+        col.a = max(col.a, nglow);
+        col.rgb = mix(col.rgb, bodyC, body);
+        col.rgb = mix(col.rgb, edgeC, edge * 0.95);
+        col.a = max(col.a, max(body, edge));
+    }
+    gl_FragColor = col;
+}`;
+const APANEL = `// The Classic theme's display in the middle in one cluster-render "effect" layer (GLSL ES 1.00): a rounded panel with a vertical
+// red gradient and soft horizontal ribs, as the analog cluster's lit window. Straight alpha out. v_uv (0,0) is the top-left.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_rect;       // x, y, w, h of the panel (px), its corner radius in u_col.w
+uniform vec4 u_col;        // colour at the top (rgb), corner radius
+uniform vec3 u_col1;       // colour at the bottom
+uniform vec4 u_rib;        // rib count, rib strength, first rib y (fraction of the height), the panel's dark top (fraction)
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+void main() {
+    vec2 p = v_uv * u_size;
+    vec2 hs = u_rect.zw * 0.5;
+    vec2 q = abs(p - (u_rect.xy + hs)) - (hs - vec2(u_col.w));
+    float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - u_col.w;
+    float ty = clamp((p.y - u_rect.y) / u_rect.w, 0.0, 1.0);
+    vec3 c = mix(u_col.rgb, u_col1, smoothstep(u_rib.w, 1.0, ty));
+    c *= 0.35 + 0.65 * smoothstep(0.0, u_rib.w, ty);
+    float ribs = 0.0;
+    for (int i = 0; i < 6; i++) {
+        if (float(i) >= u_rib.x) break;
+        float yy = u_rib.z + float(i) * (1.0 - u_rib.z) / max(u_rib.x, 1.0);
+        ribs = max(ribs, cov(abs(ty - yy) * u_rect.w - 1.2));
+    }
+    c = mix(c, c * 1.5 + vec3(0.1, 0.02, 0.0), ribs * u_rib.y);
+    gl_FragColor = vec4(c, cov(d));
+}`;
+
+// ---- the M Digital theme (layouts/mdigital.json, tools/gen_mdigital.py): two tall curved rev bands round a centre column, after apps/9.
+const MBAND = `// The M Digital theme's two curved rev bands, brackets and divider in one cluster-render "effect" layer (GLSL ES 1.00).
+// The LEFT band's centre line (u_cl, bottom to top) is mirrored about u_ax for the right band. Each band is two orange edge lines
+// with short ticks across it, filled grey from the bottom up to the value, its top end turning yellow then red from the redline;
+// a thin grey inner arc (u_ia) runs beside it and white dashes mark 0, 2, 4, 6, 8. u_ln is a list of plain line segments (the
+// brackets and the divider) with their own colour and half width. Straight alpha out. v_uv (0,0) is the top-left.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec2 u_cl[10];     // the band's centre line, bottom to top
+uniform vec4 u_p;          // the number of points, the mirror axis x, the band's half width, the value 0..1
+uniform vec4 u_q;          // the redline start 0..1, the tick spacing (px along the line), the edge half width, the inner arc's point count
+uniform vec3 u_oc;         // the orange of the edges
+uniform vec3 u_fc;         // the lit fill
+uniform vec2 u_ia[8];      // the thin inner arc
+uniform vec4 u_ln[24];     // plain segments x0, y0, x1, y1
+uniform vec4 u_lc[24];     // their colour (rgb) and half width
+uniform float u_nl;        // how many
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+vec4 g_acc;
+void lay(vec3 col, float a) {
+    a = clamp(a, 0.0, 1.0);
+    g_acc.rgb = col * a + g_acc.rgb * (1.0 - a);
+    g_acc.a = a + g_acc.a * (1.0 - a);
+}
+float segD(vec2 p, vec2 a, vec2 b) {
+    vec2 pa = p - a, ba = b - a;
+    return length(pa - ba * clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0));
+}
+void main() {
+    vec2 p = v_uv * u_size;
+    g_acc = vec4(0.0);
+    bool right = p.x > u_p.y;
+    vec2 q = right ? vec2(2.0 * u_p.y - p.x, p.y) : p;
+    // the band: the nearest point of the centre line, its arc length and the distance across
+    float total = 0.0;
+    for (int i = 0; i < 9; i++) {
+        if (float(i) + 1.0 >= u_p.x) break;
+        total += length(u_cl[i + 1] - u_cl[i]);
+    }
+    float best = 1e6, s = 0.0, acc = 0.0, sd = 0.0;
+    for (int i = 0; i < 9; i++) {
+        if (float(i) + 1.0 >= u_p.x) break;
+        vec2 a = u_cl[i], b = u_cl[i + 1], ba = b - a;
+        float L = max(length(ba), 0.001);
+        float h = clamp(dot(q - a, ba) / (L * L), 0.0, 1.0);
+        vec2 d = q - (a + ba * h);
+        float dist = length(d);
+        if (dist < best) { best = dist; s = acc + h * L; sd = (ba.x * d.y - ba.y * d.x) / L; }
+        acc += L;
+    }
+    float f = s / max(total, 1.0);                 // 0 at the bottom .. 1 at the top
+    float hw = u_p.z;
+    float side = step(abs(best - abs(sd)), 1.6);        // 0 where the nearest point is a line's end, not beside it
+    float inBand = step(abs(sd), hw) * step(0.0, f) * step(f, 1.0);
+    // the fill: dark, lit grey from the bottom up to the value
+    if (best < hw + 6.0 && f > -0.01 && f < 1.01 && side > 0.5) {
+        float within = cov(abs(sd) - hw);
+        vec3 c = vec3(0.04, 0.03, 0.03);
+        if (f <= u_p.w) c = u_fc;
+        lay(c, within * (f <= u_p.w ? 0.85 : 0.55));
+        // little ticks across the band, every u_q.y px
+        float tick = cov(abs(mod(s + u_q.y * 0.5, u_q.y) - u_q.y * 0.5) - 0.9) * within * 0.55;
+        lay(u_oc, tick);
+        // the edges: orange, turning yellow then red along the redline
+        vec3 ec = u_oc;
+        if (f >= u_q.x) ec = mix(vec3(1.0, 0.82, 0.12), vec3(1.0, 0.1, 0.08), smoothstep(u_q.x, 1.0, f));
+        float edge = cov(abs(abs(sd) - hw) - u_q.z);
+        lay(ec, edge);
+        lay(ec, exp(-max(abs(abs(sd) - hw) - u_q.z, 0.0) / 5.0) * 0.18 * step(abs(sd), hw + 12.0));
+    }
+    // the white dashes at 0, 2, 4, 6, 8 (a quarter of the line each), across the outer half of the band
+    for (int k = 1; k < 4; k++) {
+        float fk = float(k) * 0.25;
+        float d = abs(s - fk * total);
+        lay(vec3(0.96, 0.96, 0.97), cov(d - 1.5) * cov(abs(sd - hw * 0.55) - hw * 0.55) * step(-0.01, f) * step(f, 1.01) * side);
+    }
+    // the thin inner arc
+    float di = 1e6;
+    for (int i = 0; i < 7; i++) {
+        if (float(i) + 1.0 >= u_q.w) break;
+        di = min(di, segD(q, u_ia[i], u_ia[i + 1]));
+    }
+    lay(vec3(0.62, 0.62, 0.64), cov(di - 1.2) * 0.9);
+    // the plain lines (not mirrored)
+    for (int i = 0; i < 24; i++) {
+        if (float(i) >= u_nl) break;
+        lay(u_lc[i].rgb, cov(segD(p, u_ln[i].xy, u_ln[i].zw) - u_lc[i].w));
+    }
+    gl_FragColor = vec4(g_acc.rgb / max(g_acc.a, 0.0001), g_acc.a);
+}`;
+
+// ---- an analog clock (the ePower theme, after apps/9.jpg): twelve white bar ticks, a dim ring of fine ticks, two thin orange hands
+const ACLOCK = `// An analog clock in one cluster-render "effect" layer (GLSL ES 1.00): u_t is the hour hand's and the minute hand's angle
+// (degrees clockwise from 12 o'clock). Straight alpha out; the face is transparent. v_uv (0,0) is the top-left.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_c;          // the radius (px) of the ticks' outer end, the long tick's length, its half width, the fine ticks' length
+uniform vec2 u_t;          // the hour and the minute hand's angle
+uniform vec3 u_hc;         // the hands' colour
+uniform vec3 u_tc;         // the bar ticks' colour
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+float segD(vec2 p, vec2 a, vec2 b) {
+    vec2 pa = p - a, ba = b - a;
+    return length(pa - ba * clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0));
+}
+void main() {
+    vec2 q = v_uv * u_size - u_size * 0.5;
+    float r = length(q);
+    float Ro = u_c.x;
+    float ang = degrees(atan(q.x, -q.y));
+    vec4 col = vec4(0.0);
+    // the faint chrome arc in the upper left, outside the ticks
+    float arcA = cov(abs(r - (Ro + 7.0)) - 0.9) * smoothstep(210.0, 270.0, mod(ang + 360.0, 360.0)) * (1.0 - smoothstep(330.0, 360.0, mod(ang + 360.0, 360.0)));
+    col = vec4(vec3(0.7, 0.72, 0.78), arcA * 0.5);
+    // the fine ticks: sixty, dim, just inside the bar ticks
+    float f = mod(ang + 360.0, 360.0) / 6.0;
+    float dA = abs(f - floor(f + 0.5)) * 6.0;
+    float dPx = radians(dA) * r;
+    float fine = cov(dPx - 0.7) * step(Ro - u_c.w - 3.0, r) * step(r, Ro - 3.0);
+    col.rgb = mix(col.rgb, vec3(0.5, 0.52, 0.58), fine * 0.35);
+    col.a = max(col.a, fine * 0.35);
+    // the twelve bar ticks
+    float g = mod(ang + 360.0, 360.0) / 30.0;
+    float dB = abs(g - floor(g + 0.5)) * 30.0;
+    float bar = cov(radians(dB) * r - u_c.z) * step(Ro - u_c.y, r) * step(r, Ro);
+    col.rgb = mix(col.rgb, u_tc, bar);
+    col.a = max(col.a, bar);
+    // the hands
+    for (int i = 0; i < 2; i++) {
+        float a = radians(i == 0 ? u_t.x : u_t.y);
+        float len = i == 0 ? Ro * 0.62 : Ro * 0.9;
+        vec2 d = vec2(sin(a), -cos(a));
+        float dd = segD(q, d * (-0.08 * Ro), d * len);
+        float w = i == 0 ? 1.5 : 1.3;
+        float on = cov(dd - w);
+        vec3 hc = mix(u_hc, vec3(1.0, 0.86, 0.7), 0.35 * smoothstep(0.0, 0.5, 1.0 - length(q) / len));
+        col.rgb = mix(col.rgb, hc, on);
+        col.a = max(col.a, on);
+    }
+    // the pivot
+    float pv = cov(r - 3.2);
+    col.rgb = mix(col.rgb, vec3(1.0, 0.95, 0.85), pv);
+    col.a = max(col.a, pv);
+    gl_FragColor = col;
+}`;
+
+// ---- the Digital Rain theme (layouts/rain.json, tools/gen_rain.py): falling green glyph columns behind the gauges.
+const MRAIN = `// Falling glyph columns in one cluster-render "effect" layer (GLSL ES 1.00): every column of cells has its own speed, offset
+// and tail length; a bright head runs down it and the cells behind fade; each cell shows a pseudo-glyph (a 5x5 pattern from a hash)
+// that changes now and then. u_clear is a list of rectangles (the text and the map window) where the rain is dimmed so the readouts
+// stay readable. Straight alpha out. v_uv (0,0) is the top-left.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_g;          // cell width, cell height (px), the time (cells), the brightness 0..1
+uniform vec3 u_col;        // the rain's colour
+uniform vec4 u_clear[6];   // x, y, w, h of the dimmed rectangles (px)
+uniform vec4 u_hole;       // the map window x, y, w, h (w 0 = none): the rain is cut out of it, rounded by u_hr
+uniform float u_hr;
+uniform vec4 u_cc;         // how many rectangles, how much they are dimmed (0..1), the feather (px), the tail length scale
+float h1(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
+float h2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void main() {
+    vec2 p = v_uv * u_size;
+    float col = floor(p.x / u_g.x);
+    float row = floor(p.y / u_g.y);
+    float rows = u_size.y / u_g.y;
+    // this column's character
+    float spd = 0.55 + 1.2 * h1(col + 3.1);
+    float len = (6.0 + 18.0 * h1(col + 7.7)) * u_cc.w;
+    float period = rows + len + 4.0;
+    float head = mod(u_g.z * spd + h1(col + 1.3) * period, period);
+    float d = head - row;
+    float a = 0.0;
+    if (d >= 0.0 && d < len) a = pow(1.0 - d / len, 1.6);
+    float headCell = step(abs(d), 0.5);
+    // the glyph inside the cell: a 5x5 pattern from a hash that changes every so often
+    vec2 inCell = fract(p / u_g.xy);
+    vec2 g5 = floor(inCell * vec2(5.0, 7.0));
+    float tick = floor(u_g.z * (0.8 + 2.0 * h1(col + row * 0.37)) + h1(col * 1.7 + row) * 9.0);
+    float bit = step(0.46, h2(vec2(col * 7.0 + g5.x, row * 13.0 + g5.y + tick * 3.1)));
+    float edge = step(0.12, inCell.x) * step(inCell.x, 0.9) * step(0.08, inCell.y) * step(inCell.y, 0.92);
+    float glyph = bit * edge;
+    vec3 c = u_col * (0.35 + 0.65 * a);
+    c = mix(c, vec3(0.82, 1.0, 0.86), headCell * 0.9);
+    float alpha = glyph * (a * 0.85 + headCell) * u_g.w;
+    // dim the rain where the readouts are
+    float dim = 0.0;
+    for (int i = 0; i < 6; i++) {
+        if (float(i) >= u_cc.x) break;
+        vec4 r = u_clear[i];
+        vec2 q = abs(p - (r.xy + r.zw * 0.5)) - r.zw * 0.5;
+        float dist = max(q.x, q.y);
+        dim = max(dim, 1.0 - smoothstep(-u_cc.z, u_cc.z, dist));
+    }
+    alpha *= 1.0 - dim * u_cc.y;
+    if (u_hole.z > 0.0) {
+        vec2 hs = u_hole.zw * 0.5;
+        vec2 hq = abs(p - (u_hole.xy + hs)) - (hs - vec2(u_hr));
+        float hd = length(max(hq, 0.0)) + min(max(hq.x, hq.y), 0.0) - u_hr;
+        alpha *= clamp(hd + 0.5, 0.0, 1.0);
+    }
+    gl_FragColor = vec4(c, clamp(alpha, 0.0, 1.0));
+}`;
+
+// ---- the Neon City theme (layouts/neon.json, tools/gen_neon.py): a lit skyline and neon frames, the Cyberpunk look.
+const CSKY = `// A night-city skyline in one cluster-render "effect" layer (GLSL ES 1.00): two rows of buildings (a taller dim blue one behind a
+// black one in front) with windows that twinkle in neon yellow, cyan and magenta, a pink glow low down and a bright neon line at the
+// base. The rectangles in u_clear dim it behind the readouts; u_hole cuts the map window out. Straight alpha out. v_uv (0,0) is
+// the top-left.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_g;          // the time (seconds), the brightness, the base line's y (fraction of the height), the building width (px)
+uniform vec4 u_clear[4];
+uniform vec4 u_cc;         // number of rectangles, how much they dim (0..1), the feather (px), -
+uniform vec4 u_hole;
+uniform float u_hr;
+float h1(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
+float h2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+vec3 neon(float k) {
+    if (k < 0.34) return vec3(1.0, 0.92, 0.1);
+    if (k < 0.67) return vec3(0.1, 0.95, 1.0);
+    return vec3(1.0, 0.18, 0.68);
+}
+void main() {
+    vec2 p = v_uv * u_size;
+    float base = u_g.z * u_size.y;
+    float up = base - p.y;                         // px above the base line
+    vec4 col = vec4(0.0);
+    // the glow low down
+    float glow = exp(-max(up, 0.0) / 46.0) * step(0.0, up);
+    col = vec4(vec3(1.0, 0.1, 0.55), glow * 0.28);
+    // far buildings: taller, dim blue
+    float bw = u_g.w;
+    float idF = floor((p.x + 23.0) / (bw * 1.3));
+    float hF = u_size.y * (0.22 + 0.50 * h1(idF * 1.7 + 4.0));
+    if (up > 0.0 && up < hF) {
+        vec3 c = vec3(0.07, 0.05, 0.2);
+        vec2 w = floor(vec2(p.x, up) / vec2(9.0, 13.0));
+        float lit = step(0.84, h2(w + idF * 3.1)) * (0.5 + 0.5 * sin(u_g.x * (0.4 + h2(w)) + h2(w) * 9.0));
+        c = mix(c, neon(h2(w + 5.0)) * 0.6, lit * 0.5);
+        col = vec4(mix(col.rgb, c, 0.9), max(col.a, 0.85));
+    }
+    // near buildings: black silhouettes with bright windows
+    float idN = floor(p.x / bw);
+    float hN = u_size.y * (0.08 + 0.34 * h1(idN * 2.3 + 1.0));
+    if (up > 0.0 && up < hN) {
+        vec3 c = vec3(0.01, 0.0, 0.03);
+        vec2 w = floor(vec2(p.x - idN * bw, up) / vec2(7.0, 11.0));
+        vec2 f = fract(vec2(p.x - idN * bw, up) / vec2(7.0, 11.0));
+        float inWin = step(0.22, f.x) * step(f.x, 0.78) * step(0.25, f.y) * step(f.y, 0.75);
+        float on = step(0.56, h2(w + idN * 7.0));
+        float tw = 0.65 + 0.35 * sin(u_g.x * (0.3 + 2.0 * h2(w + 2.0)) + h2(w) * 20.0);
+        c = mix(c, neon(h2(w + idN)), inWin * on * tw);
+        col = vec4(c, 1.0);
+    }
+    // an antenna on some of the near buildings
+    float ax = abs(p.x - (idN + 0.5) * bw);
+    float antenna = step(0.7, h1(idN * 5.9)) * step(ax, 1.1) * step(hN, up) * step(up, hN + 24.0);
+    col.rgb = mix(col.rgb, vec3(0.9, 0.1, 0.5), antenna);
+    col.a = max(col.a, antenna);
+    // the neon line at the base
+    float line = clamp(0.5 - abs(up) + 1.0, 0.0, 1.0) * step(abs(up), 2.2);
+    col.rgb = mix(col.rgb, vec3(1.0, 0.92, 0.1), line);
+    col.a = max(col.a, line);
+    col.a *= u_g.y;
+    // dim behind the readouts, cut the map window out
+    float dim = 0.0;
+    for (int i = 0; i < 4; i++) {
+        if (float(i) >= u_cc.x) break;
+        vec4 r = u_clear[i];
+        vec2 q = abs(p - (r.xy + r.zw * 0.5)) - r.zw * 0.5;
+        dim = max(dim, 1.0 - smoothstep(-u_cc.z, u_cc.z, max(q.x, q.y)));
+    }
+    col.a *= 1.0 - dim * u_cc.y;
+    if (u_hole.z > 0.0) {
+        vec2 hs = u_hole.zw * 0.5;
+        vec2 hq = abs(p - (u_hole.xy + hs)) - (hs - vec2(u_hr));
+        float hd = length(max(hq, 0.0)) + min(max(hq.x, hq.y), 0.0) - u_hr;
+        col.a *= clamp(hd + 0.5, 0.0, 1.0);
+    }
+    gl_FragColor = col;
+}`;
+const NEON = `// Neon lines and the chamfered rev strip in one cluster-render "effect" layer (GLSL ES 1.00): u_ln / u_lc are line segments with a
+// colour and half width (drawn with a soft glow); the strip (u_s) is a row of slanted cells lit from the left up to the value, yellow,
+// then orange, then magenta near the redline, with a white peak mark. Straight alpha out. v_uv (0,0) is the top-left.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_ln[32];
+uniform vec4 u_lc[32];     // colour (rgb) and half width
+uniform float u_nl;
+uniform vec4 u_s;          // the strip: x, y, w, h
+uniform vec4 u_s2;         // cells, the slant (px), the gap (px), the value 0..1
+uniform vec4 u_s3;         // the orange from, the magenta from (fractions), the peak 0..1, the glow strength
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+float segD(vec2 p, vec2 a, vec2 b) {
+    vec2 pa = p - a, ba = b - a;
+    return length(pa - ba * clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0));
+}
+void main() {
+    vec2 p = v_uv * u_size;
+    vec4 col = vec4(0.0);
+    for (int i = 0; i < 32; i++) {
+        if (float(i) >= u_nl) break;
+        float d = segD(p, u_ln[i].xy, u_ln[i].zw);
+        float w = u_lc[i].w;
+        float g = exp(-max(d - w, 0.0) / 6.0) * 0.28;
+        float on = cov(d - w);
+        vec3 c = u_lc[i].rgb;
+        col.rgb = mix(col.rgb, c, max(on, g * 0.0));
+        col.a = max(col.a, max(on, g));
+        col.rgb = mix(col.rgb, c, g * (1.0 - on));
+    }
+    // the strip
+    vec2 sp = p - u_s.xy;
+    if (sp.x > -u_s2.y - 2.0 && sp.x < u_s.z + u_s2.y + 2.0 && sp.y > -2.0 && sp.y < u_s.w + 2.0) {
+        float shear = (1.0 - sp.y / u_s.w) * u_s2.y;          // slanted: the top is shifted right
+        float x = sp.x - shear;
+        float cw = u_s.z / u_s2.x;
+        float ci = floor(x / cw);
+        float lx = x - ci * cw;
+        float cell = step(0.0, x) * step(x, u_s.z) * step(u_s2.z * 0.5, lx) * step(lx, cw - u_s2.z * 0.5) * step(0.0, sp.y) * step(sp.y, u_s.w);
+        float f = (ci + 0.5) / u_s2.x;
+        bool lit = f <= u_s2.w;
+        vec3 c = f < u_s3.x ? vec3(1.0, 0.92, 0.1) : (f < u_s3.y ? vec3(1.0, 0.5, 0.05) : vec3(1.0, 0.1, 0.55));
+        vec3 dark = vec3(0.14, 0.04, 0.2);
+        vec3 cc = lit ? c : dark;
+        float a = cell * (lit ? 1.0 : 0.85);
+        if (abs(f - u_s3.z) < 0.5 / u_s2.x && u_s3.z > 0.02) { cc = vec3(1.0); a = cell; }
+        // a glow round the lit cells
+        float gl = lit ? 0.0 : 0.0;
+        col.rgb = mix(col.rgb, cc, a);
+        col.a = max(col.a, a);
+    }
+    gl_FragColor = vec4(col.rgb / max(col.a, 0.0001), col.a);
+}`;
+
+// ---- the Glass theme (layouts/glass.json, tools/gen_glass.py): two glass-ring dials with blue needles, a lit road in the middle.
+const GDIAL = `// One glass-ring dial in a cluster-render "effect" layer (GLSL ES 1.00): a dark navy face, a thin white outer ring, a steel-blue glass ring
+// with white ticks (long at the numbers, short dim ones between), a blue comet glow on the ring behind the needle, an optional red
+// dashed band, a thin blue needle with a white edge, and a rounded bright arc low on the face (the fuel / temperature level).
+// Straight alpha out. v_uv (0,0) is the top-left; the dial's centre is the layer's middle.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_c;          // the outer white ring's radius, the glass ring's inner radius, its outer radius, the ticks' outer radius (px)
+uniform vec4 u_a;          // the scale's start angle and sweep (degrees, clockwise from 12 o'clock), the value 0..1, the comet's length (degrees)
+uniform vec4 u_t;          // major steps (intervals), minor ticks between two majors, the major length, the minor length (px)
+uniform vec4 u_ga;         // the level arc: its radius, its width, its start angle, its sweep (negative: anticlockwise)
+uniform vec4 u_gv;         // the level arc's value 0..1, the red band's start and end (fractions of the sweep; end <= start: none), the needle's length (px)
+uniform vec4 u_nd;         // the needle's tail (px), its width at the pivot (px), the red dashes' spacing (degrees), -
+uniform vec3 u_gl;         // the glow / needle colour
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+vec4 g_acc;
+void lay(vec3 col, float a) {
+    a = clamp(a, 0.0, 1.0);
+    g_acc.rgb = col * a + g_acc.rgb * (1.0 - a);
+    g_acc.a = a + g_acc.a * (1.0 - a);
+}
+float segD(vec2 p, vec2 a, vec2 b) {
+    vec2 pa = p - a, ba = b - a;
+    return length(pa - ba * clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0));
+}
+void main() {
+    vec2 q = v_uv * u_size - u_size * 0.5;
+    float r = length(q);
+    float ang = degrees(atan(q.x, -q.y));
+    float rel = mod(ang - u_a.x + 720.0, 360.0);
+    float sweep = u_a.y;
+    g_acc = vec4(0.0);
+    float R0 = u_c.x, Ri = u_c.y, Ro = u_c.z;
+    float light = 0.5 + 0.5 * cos(radians(ang - 315.0));            // brighter at the upper left
+    // the face: dark navy with a soft blue light low in the middle
+    float inside = cov(r - Ri);
+    vec2 fq = q - vec2(0.0, Ri * 0.18);
+    vec3 face = vec3(0.016, 0.03, 0.095) + vec3(0.02, 0.05, 0.22) * exp(-dot(fq, fq) / (Ri * Ri * 0.5));
+    lay(face, inside);
+    // the glass ring: dark inside, lighter towards the rim, brighter at the upper left
+    if (r >= Ri - 1.0 && r <= Ro + 1.0) {
+        float tt = clamp((r - Ri) / (Ro - Ri), 0.0, 1.0);
+        vec3 gc = mix(vec3(0.03, 0.09, 0.2), vec3(0.34, 0.5, 0.62), pow(tt, 1.7)) * (0.62 + 0.55 * light);
+        lay(gc, cov(r - Ro) * cov(Ri - r) * 0.97);
+        lay(vec3(0.7, 0.84, 0.95), cov(abs(r - Ro) - 1.0) * (0.35 + 0.45 * light));
+    }
+    // the thin white outer ring
+    lay(vec3(0.95, 0.97, 1.0), cov(abs(r - R0) - 1.2) * (0.25 + 0.75 * pow(light, 1.4)));
+    // the comet: a blue glow on the ring behind the needle
+    float nv = sweep * clamp(u_a.z, 0.0, 1.0);
+    float tail = u_a.w;
+    float k = (rel - (nv - tail)) / tail;
+    if (rel <= sweep + 2.0 && k > 0.0 && k <= 1.02) {
+        float band = smoothstep(Ri - 10.0, Ri + 2.0, r) * cov(r - Ro);
+        lay(u_gl * vec3(0.8, 1.0, 1.0), pow(clamp(k, 0.0, 1.0), 1.7) * band * 0.85);
+    }
+    // the red band, dashed, on the ring
+    if (u_gv.z > u_gv.y) {
+        float f = rel / sweep;
+        float inR = step(u_gv.y, f) * step(f, u_gv.z) * step(rel, sweep);
+        float bandIn = Ri + (Ro - Ri) * 0.38;
+        float rr = smoothstep(bandIn - 1.0, bandIn + 1.0, r) * cov(r - (Ro - 2.5));
+        lay(vec3(0.45, 0.05, 0.06), inR * rr * 0.5);
+        float dd = abs(mod(rel, u_nd.z) - u_nd.z * 0.5);
+        float dash = step(u_nd.z * 0.18, dd) * rr;
+        lay(vec3(1.0, 0.42, 0.22), inR * dash * 0.85 * smoothstep(0.0, 1.5, min(rel - u_gv.y * sweep, u_gv.z * sweep - rel)));
+        lay(vec3(1.0, 0.45, 0.25), inR * (cov(abs(r - bandIn) - 0.7) + cov(abs(r - (Ro - 3.0)) - 0.7)) * 0.5);
+    }
+    // the ticks
+    if (rel <= sweep + 0.5) {
+        float step_ = sweep / (u_t.x * (u_t.y + 1.0));
+        float f = rel / step_;
+        float nearest = floor(f + 0.5);
+        float dPx = abs(f - nearest) * step_ * 0.0174533 * r;
+        bool major = mod(nearest, u_t.y + 1.0) < 0.5;
+        float len = major ? u_t.z : u_t.w;
+        float Rt = u_c.w;
+        float within = step(Rt - len, r) * step(r, Rt);
+        vec3 tc = major ? vec3(0.97, 0.98, 1.0) : vec3(0.55, 0.65, 0.78);
+        lay(tc, cov(dPx - (major ? 1.1 : 0.8)) * within * (major ? 0.98 : 0.6));
+    }
+    // the level arc low on the face: a rounded bright cyan-blue bar (round ends: the distance to the arc's own segment)
+    {
+        float sw = u_ga.w;
+        float d = mod((sw < 0.0 ? u_ga.z - ang : ang - u_ga.z) + 720.0, 360.0);
+        d = d > 180.0 ? d - 360.0 : d;                                   // degrees along the arc, negative before its start
+        float asw = abs(sw);
+        float rad = u_ga.y * 0.5;
+        float Lv = asw * clamp(u_gv.x, 0.0, 1.0);
+        float along = (d - clamp(d, 0.0, Lv)) * 0.0174533 * u_ga.x;      // px past either end
+        float dist = length(vec2(r - u_ga.x, along));
+        float band = cov(dist - rad) * step(0.5, u_gv.x + 0.5);
+        vec3 lc = mix(vec3(0.3, 0.85, 1.0), vec3(0.15, 0.4, 1.0), clamp(d / max(asw, 1.0), 0.0, 1.0));
+        lay(lc, band);
+        lay(vec3(0.6, 0.95, 1.0), cov(length(vec2(r - u_ga.x, along)) - rad * 0.35) * 0.6);
+        lay(vec3(0.2, 0.55, 1.0), exp(-max(dist - rad, 0.0) / 7.0) * 0.3);
+    }
+    // the needle: thin, blue, with a white edge on its upper side, a short tail past the pivot
+    float th = radians(u_a.x + nv);
+    vec2 dir = vec2(sin(th), -cos(th));
+    float along = dot(q, dir);
+    float across = dot(q, vec2(-dir.y, dir.x));
+    float kk = clamp((along + u_nd.x) / (u_gv.w + u_nd.x), 0.0, 1.0);
+    float halfW = mix(u_nd.y * 0.5, 0.45, kk);
+    float inN = step(-u_nd.x, along) * step(along, u_gv.w);
+    lay(u_gl, exp(-max(abs(across) - halfW, 0.0) / 3.5) * inN * 0.45);
+    lay(vec3(0.18, 0.42, 1.0), cov(abs(across) - halfW) * inN);
+    lay(vec3(0.95, 0.98, 1.0), cov(abs(across + halfW * 0.45) - 0.55) * inN * step(0.0, along) * 0.9);
+    gl_FragColor = vec4(g_acc.rgb / max(g_acc.a, 0.0001), g_acc.a);
+}`;
+const GPOLY = `// Soft polygons with a vertical gradient, plus glowing lines, in one cluster-render "effect" layer (GLSL ES 1.00): the Glass theme's
+// road and brackets. Polygons are drawn in order (u_pv holds 8 vertices each, u_pn the counts); each fades horizontally towards its
+// own ends by u_pe px. u_hole cuts the map window out. Straight alpha out. v_uv (0,0) is the top-left.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec2 u_pv[56];     // 7 polygons x 8 vertices
+uniform vec4 u_pn[7];      // vertex count, gradient top y, gradient bottom y, the horizontal fade (px)
+uniform vec4 u_pt[7];      // colour at the top (rgba)
+uniform vec4 u_pb[7];      // colour at the bottom (rgba)
+uniform vec4 u_ln[16];
+uniform vec4 u_lc[16];     // colour (rgb), half width
+uniform vec4 u_cnt;        // polygons, lines
+uniform vec4 u_hole;
+uniform float u_hr;
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+vec4 g_acc;
+void lay(vec3 col, float a) {
+    a = clamp(a, 0.0, 1.0);
+    g_acc.rgb = col * a + g_acc.rgb * (1.0 - a);
+    g_acc.a = a + g_acc.a * (1.0 - a);
+}
+float segD(vec2 p, vec2 a, vec2 b) {
+    vec2 pa = p - a, ba = b - a;
+    return length(pa - ba * clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0));
+}
+void main() {
+    vec2 p = v_uv * u_size;
+    g_acc = vec4(0.0);
+    for (int k = 0; k < 7; k++) {
+        if (float(k) >= u_cnt.x) break;
+        float n = u_pn[k].x;
+        float d = 1e6; bool in_ = false;
+        float minx = 1e6, maxx = -1e6;
+        for (int i = 0; i < 8; i++) {
+            if (float(i) >= n) break;
+            vec2 a = u_pv[k * 8 + i];
+            vec2 b = (float(i) + 1.0 >= n) ? u_pv[k * 8] : u_pv[k * 8 + i + 1];
+            d = min(d, segD(p, a, b));
+            if (((a.y > p.y) != (b.y > p.y)) && (p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x)) in_ = !in_;
+            minx = min(minx, a.x); maxx = max(maxx, a.x);
+        }
+        float sd = in_ ? -d : d;
+        float t = clamp((p.y - u_pn[k].y) / max(u_pn[k].z - u_pn[k].y, 1.0), 0.0, 1.0);
+        vec4 c = mix(u_pt[k], u_pb[k], t);
+        float fade = u_pn[k].w > 0.0 ? smoothstep(minx, minx + u_pn[k].w, p.x) * (1.0 - smoothstep(maxx - u_pn[k].w, maxx, p.x)) : 1.0;
+        lay(c.rgb, cov(sd) * c.a * fade);
+    }
+    for (int i = 0; i < 16; i++) {
+        if (float(i) >= u_cnt.y) break;
+        float d = segD(p, u_ln[i].xy, u_ln[i].zw);
+        float w = u_lc[i].w;
+        lay(u_lc[i].rgb, exp(-max(d - w, 0.0) / 4.0) * 0.22);
+        lay(u_lc[i].rgb, cov(d - w));
+    }
+    if (u_hole.z > 0.0) {
+        vec2 hs = u_hole.zw * 0.5;
+        vec2 hq = abs(p - (u_hole.xy + hs)) - (hs - vec2(u_hr));
+        float hd = length(max(hq, 0.0)) + min(max(hq.x, hq.y), 0.0) - u_hr;
+        g_acc.a *= clamp(hd + 0.5, 0.0, 1.0);
+    }
+    gl_FragColor = vec4(g_acc.rgb / max(g_acc.a, 0.0001), g_acc.a);
+}`;
+
+// ---- the E46 theme (layouts/e46.json, tools/gen_e46.py): the white-faced analog cluster of the E46 M3, after apps/11.jpg.
+const WDIAL = `// One white-faced analog dial in a cluster-render "effect" layer (GLSL ES 1.00): a chrome bezel, a warm white face with soft shading,
+// a thin red scale line that dips into a V notch at every number (with short red ticks between), coloured zone bands along it, an
+// optional inner dark arc with black ticks, a black hub with a square cap and a tapered red needle with a dark lower edge. The numbers
+// are text widgets. Straight alpha out. v_uv (0,0) is the top-left; the dial's centre is the layer's middle.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_c;          // the bezel's outer radius, the face's radius, the scale line's radius, the hub's radius (px)
+uniform vec4 u_a;          // the scale's start angle and sweep (degrees, clockwise from 12 o'clock), the value 0..1, the needle's length (px)
+uniform vec4 u_n;          // major intervals, minor ticks between two majors, the notch depth (px), the notch half width (degrees)
+uniform vec4 u_i;          // the inner arc's radius, its start angle, its sweep, the number of its tick intervals (0: no ticks)
+uniform vec4 u_i2;         // the inner arc's minor ticks per interval, major tick length, minor tick length, 1 = draw the arc
+uniform vec4 u_z;          // zone 1: from, to (fractions of the sweep), 0, 0
+uniform vec4 u_z2;         // zone 2: from, to
+uniform vec3 u_zc;         // zone 1 colour
+uniform vec3 u_zc2;        // zone 2 colour
+uniform vec4 u_h;          // the hub's cap angle (degrees), the zone band's width (px), the dash gap (degrees), 1 = draw the zone gaps at every half interval
+uniform vec3 u_nc;         // the needle's colour
+uniform vec2 u_lt;         // the scale line is drawn between these angles (degrees past the start)
+uniform vec2 u_cut;        // the flat bottom: the face and bezel stop this many px below the centre (large: none), and the chamfer's half width at the bottom (px)
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+vec4 g_acc;
+void lay(vec3 col, float a) {
+    a = clamp(a, 0.0, 1.0);
+    g_acc.rgb = col * a + g_acc.rgb * (1.0 - a);
+    g_acc.a = a + g_acc.a * (1.0 - a);
+}
+float segD(vec2 p, vec2 a, vec2 b) {
+    vec2 pa = p - a, ba = b - a;
+    return length(pa - ba * clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0));
+}
+void main() {
+    vec2 q = v_uv * u_size - u_size * 0.5;
+    float r = length(q);
+    float ang = degrees(atan(q.x, -q.y));
+    float rel = mod(ang - u_a.x + 720.0, 360.0);
+    float sweep = u_a.y;
+    g_acc = vec4(0.0);
+    float Rb = u_c.x, Rf = u_c.y, Rs = u_c.z;
+    float below = cov(q.y - u_cut.x) * cov((abs(q.x) + (q.y - u_cut.x) - u_cut.y) * 0.7071);      // 1 above the flat bottom, inside the chamfers
+    float light = 0.5 + 0.5 * cos(radians(ang - 320.0));
+    // the chrome bezel
+    if (r <= Rb + 1.0 && r >= Rf - 1.0) {
+        float tt = clamp((r - Rf) / (Rb - Rf), 0.0, 1.0);
+        vec3 ch = vec3(0.86, 0.87, 0.89);
+        ch = mix(ch, vec3(0.98, 0.99, 1.0), smoothstep(0.35, 0.5, tt) * (1.0 - smoothstep(0.55, 0.65, tt)));
+        ch = mix(ch, vec3(0.42, 0.43, 0.46), smoothstep(0.62, 0.72, tt));
+        ch = mix(ch, vec3(0.1, 0.1, 0.12), smoothstep(0.86, 0.96, tt));
+        ch *= 0.6 + 0.55 * light;
+        lay(ch, cov(r - Rb) * cov(Rf - r) * 0.98 * below);
+    }
+    // the face: warm white, a little darker towards the edge and at the lower right
+    float fk = clamp(r / Rf, 0.0, 1.0);
+    vec3 face = mix(vec3(0.89, 0.9, 0.88), vec3(0.8, 0.81, 0.79), fk * fk * 0.8) * (0.93 + 0.07 * light);
+    lay(face, cov(r - Rf) * below);
+    // the flat bottom's chrome edge
+    lay(vec3(0.8, 0.81, 0.83), cov(abs(q.y - u_cut.x + 3.0) - 3.0) * cov(r - Rb) * step(abs(q.x), u_cut.y + 1.0) * 0.9);
+    // the coloured zone bands, just outside the scale line, dashed at every half interval
+    float f = rel / sweep;
+    float stepD = sweep / u_n.x;
+    for (int zi = 0; zi < 2; zi++) {
+        vec4 z = zi == 0 ? u_z : u_z2;
+        vec3 zc = zi == 0 ? u_zc : u_zc2;
+        if (z.y > z.x) {
+            float inZ = step(z.x, f) * step(f, z.y) * step(rel, sweep);
+            float rin = Rs - 3.0 - u_h.y, rout = Rs - 3.0;
+            float band = step(rin, r) * step(r, rout);
+            float dd = abs(mod(rel, stepD * 0.5) - stepD * 0.25);
+            float gap = step(u_h.z * 0.5, stepD * 0.25 - dd);       // a gap at every half interval
+            lay(zc, inZ * band * (u_h.w > 0.5 ? gap : 1.0) * 0.96);
+        }
+    }
+    // the scale line with its V notches, and the short ticks between
+    if (rel >= u_lt.x && rel <= u_lt.y) {
+        float dm = abs(mod(rel + stepD * 0.5, stepD) - stepD * 0.5);          // degrees from the nearest major
+        float notch = u_n.z * max(0.0, 1.0 - dm / u_n.w);
+        float rl = Rs - notch;
+        float slope = u_n.z / max(u_n.w * 0.0174533 * r, 1.0);                   // how steep the V's sides are, so the line keeps its width there
+        float dl = abs(r - rl) / sqrt(1.0 + slope * slope * step(0.001, notch) * step(dm, u_n.w));
+        lay(vec3(0.78, 0.17, 0.1), cov(dl - 0.85) * 0.95);
+        float sm = stepD / (u_n.y + 1.0);
+        float dmin = abs(mod(rel + sm * 0.5, sm) - sm * 0.5);
+        float isMajor = step(dm, sm * 0.5);
+        float tick = cov(dmin * 0.0174533 * r - 1.25) * step(Rs - 12.0, r) * step(r, Rs) * (1.0 - isMajor);
+        lay(vec3(0.78, 0.17, 0.1), tick * 0.9);
+    }
+    // the inner arc, with black ticks (the mph scale)
+    if (u_i2.w > 0.5) {
+        float ri = u_i.x;
+        float rI = mod(ang - u_i.y + 720.0, 360.0);
+        if (rI <= u_i.z + 0.3) {
+            lay(vec3(0.18, 0.12, 0.12), cov(abs(r - ri) - 1.0) * 0.9);
+            if (u_i.w > 0.5) {
+                float sI = u_i.z / u_i.w;
+                float sm2 = sI / (u_i2.x + 1.0);
+                float dmaj = abs(mod(rI + sI * 0.5, sI) - sI * 0.5);
+                float dmn = abs(mod(rI + sm2 * 0.5, sm2) - sm2 * 0.5);
+                bool major = dmaj < sm2 * 0.5;
+                float len = major ? u_i2.y : u_i2.z;
+                float on = cov(dmn * 0.0174533 * r - (major ? 2.5 : 0.9)) * step(ri - len, r) * step(r, ri - 1.0);
+                lay(vec3(0.1, 0.09, 0.09), on * 0.95);
+            }
+        }
+    }
+    // the hub: a black disc with a lighter rim and a square cap at an angle
+    float hr = u_c.w;
+    float th = radians(u_h.x);
+    vec2 cd = vec2(sin(th), -cos(th));
+    vec2 cp = q - cd * hr * 0.95;
+    vec2 cr = vec2(dot(cp, cd), dot(cp, vec2(-cd.y, cd.x)));
+    float capBox = max(abs(cr.x) - hr * 0.34, abs(cr.y) - hr * 0.34);
+    lay(vec3(0.27, 0.27, 0.28), cov(capBox));
+    lay(vec3(0.2, 0.2, 0.21) * (0.9 + 0.3 * (1.0 - fk)), cov(r - hr));
+    lay(vec3(0.3, 0.3, 0.32), cov(abs(r - hr) - 1.3) * 0.7);
+    // the needle: tapered red with a darker lower edge, a short tail past the pivot
+    float nth = radians(u_a.x + sweep * clamp(u_a.z, 0.0, 1.0));
+    vec2 dir = vec2(sin(nth), -cos(nth));
+    float along = dot(q, dir);
+    float across = dot(q, vec2(-dir.y, dir.x));
+    float kk = clamp((along - hr * 0.6) / max(u_a.w - hr * 0.6, 1.0), 0.0, 1.0);
+    float halfW = mix(5.2, 0.8, kk);
+    float inN = step(hr * 0.2, along) * step(along, u_a.w);
+    lay(vec3(0.05, 0.03, 0.03), cov(abs(across - 3.0) - halfW) * inN * 0.18 * step(0.0, hr));
+    lay(u_nc * mix(0.62, 1.0, smoothstep(-halfW, halfW, -across)), cov(abs(across) - halfW) * inN);
+    gl_FragColor = vec4(g_acc.rgb / max(g_acc.a, 0.0001), g_acc.a);
+}`;
+const WGAUGE = `// One small white-faced gauge in a cluster-render "effect" layer (GLSL ES 1.00): a D-shaped (or flat) white face with a chrome rim, a thin
+// scale arc with red-brown ticks and up to two coloured blocks (the low / cold and the high / hot zones), a tapered red needle on a
+// black pivot disc. With u_f.w = 0 only the arc, ticks, blocks, needle and pivot are drawn (the little gauge inside the tach). Straight
+// alpha out. v_uv (0,0) is the top-left.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_pv;         // the pivot x, y (px), the scale arc's radius, its half width
+uniform vec4 u_ac;         // the scale arc's centre x, y (px), the V hook's size (px), 1 = draw the hooks
+uniform vec4 u_ar;         // the arc's start angle and sweep (degrees, clockwise from 12 o'clock), the needle's angle, its length
+uniform vec4 u_tk;         // the number of ticks, the tick length, the tick width, the pivot disc's radius
+uniform vec4 u_ta[2];      // the tick angles (8 numbers in two vec4)
+uniform vec4 u_b0;         // block 1: start angle, end angle, inner radius, outer radius
+uniform vec4 u_b1;         // block 2
+uniform vec3 u_c0;         // block 1 colour
+uniform vec3 u_c1;         // block 2 colour
+uniform vec4 u_f;          // the face: its centre x, y (px), its radius, 1 = draw the face and rim
+uniform vec4 u_fc;         // the face's clip: the bottom y (px), the rim's width (px), the bezel side shade -1..1, 1 = a round face (no clip)
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+vec4 g_acc;
+void lay(vec3 col, float a) {
+    a = clamp(a, 0.0, 1.0);
+    g_acc.rgb = col * a + g_acc.rgb * (1.0 - a);
+    g_acc.a = a + g_acc.a * (1.0 - a);
+}
+float segD(vec2 p, vec2 a, vec2 b) {
+    vec2 pa = p - a, ba = b - a;
+    return length(pa - ba * clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0));
+}
+void main() {
+    vec2 p = v_uv * u_size;
+    vec2 q = p - u_pv.xy;
+    float r = length(q);
+    float ang = degrees(atan(q.x, -q.y));
+    g_acc = vec4(0.0);
+    if (u_f.w > 0.5) {
+        vec2 fq = p - u_f.xy;
+        float fr = length(fq);
+        // the D-shape: a circle clipped by a flat bottom (a rounded corner of 14 px)
+        vec2 dq = vec2(abs(fq.x), p.y - (u_fc.x - 40.0)) ;
+        float dc = fr - u_f.z;
+        float dflat = p.y - u_fc.x;
+        float d = max(dc, dflat);
+        float rim = u_fc.y;
+        float light = 0.5 + 0.5 * cos(radians(degrees(atan(fq.x, -fq.y)) - 320.0));
+        vec3 ch = mix(vec3(0.85, 0.86, 0.88), vec3(0.22, 0.22, 0.24), smoothstep(0.0, rim, d + rim)) * (0.55 + 0.6 * light);
+        lay(ch, cov(d - 0.0));
+        float inner = max(dc + rim, dflat + rim * 0.6);
+        vec3 face = mix(vec3(0.9, 0.91, 0.89), vec3(0.78, 0.79, 0.77), clamp(fr / u_f.z, 0.0, 1.0) * 0.6);
+        lay(face, cov(inner));
+    }
+    // the thin scale arc (its own centre) and the V hooks at its ends
+    vec2 aq = p - u_ac.xy;
+    float ar_ = length(aq);
+    float aang = degrees(atan(aq.x, -aq.y));
+    float rel = mod(aang - u_ar.x + 720.0, 360.0);
+    float onArc = step(rel, u_ar.y);
+    lay(vec3(0.5, 0.1, 0.1), cov(abs(ar_ - u_pv.z) - u_pv.w) * onArc * 0.9);
+    if (u_ac.w > 0.5) {
+        for (int e = 0; e < 2; e++) {
+            float ea = radians(u_ar.x + (e == 0 ? 0.0 : u_ar.y));
+            vec2 ep = u_ac.xy + u_pv.z * vec2(sin(ea), -cos(ea));
+            vec2 out_ = vec2(sin(ea), -cos(ea)), tan_ = vec2(cos(ea), sin(ea)) * (e == 0 ? -1.0 : 1.0);
+            float s = u_ac.z;
+            float d1 = segD(p, ep, ep + out_ * s * 0.55 + tan_ * s * 0.7);
+            float d2 = segD(p, ep + out_ * s * 0.55 + tan_ * s * 0.7, ep + out_ * s * 0.1 + tan_ * s * 1.5);
+            lay(vec3(0.62, 0.14, 0.1), cov(min(d1, d2) - 1.2) * 0.95);
+        }
+    }
+    // the blocks
+    for (int bi = 0; bi < 2; bi++) {
+        vec4 b = bi == 0 ? u_b0 : u_b1;
+        vec3 bc = bi == 0 ? u_c0 : u_c1;
+        float rb = mod(aang - b.x + 720.0, 360.0);
+        float inB = step(rb, mod(b.y - b.x + 720.0, 360.0));
+        float rr_ = u_ac.w > 0.5 ? ar_ : r;
+        lay(bc, inB * step(b.z, rr_) * step(rr_, b.w) * step(0.5, b.w - b.z));
+    }
+    // the ticks: radial dashes outside the arc
+    for (int i = 0; i < 8; i++) {
+        if (float(i) >= u_tk.x) break;
+        float a = i < 4 ? u_ta[0][i] : u_ta[1][i - 4];
+        float da = abs(mod(aang - a + 540.0, 360.0) - 180.0);
+        float on = cov(da * 0.0174533 * ar_ - u_tk.z) * step(u_pv.z + 3.0, ar_) * step(ar_, u_pv.z + 3.0 + u_tk.y);
+        lay(vec3(0.45, 0.1, 0.12), on * 0.95);
+    }
+    // the needle
+    float nth = radians(u_ar.z);
+    vec2 dir = vec2(sin(nth), -cos(nth));
+    float along = dot(q, dir);
+    float across = dot(q, vec2(-dir.y, dir.x));
+    float kk = clamp(along / max(u_ar.w, 1.0), 0.0, 1.0);
+    float halfW = mix(4.6, 1.3, kk);
+    float inN = step(0.0, along) * step(along, u_ar.w);
+    lay(vec3(0.93, 0.1, 0.07) * mix(0.7, 1.0, smoothstep(-halfW, halfW, -across)), cov(abs(across) - halfW) * inN);
+    // the pivot disc
+    lay(vec3(0.1, 0.1, 0.11), cov(r - u_tk.w));
+    lay(vec3(0.3, 0.3, 0.32), cov(abs(r - u_tk.w) - 1.0) * 0.6);
+    gl_FragColor = vec4(g_acc.rgb / max(g_acc.a, 0.0001), g_acc.a);
+}`;
+
+// ---- the ePower side gauges (layouts/epower.json, tools/gen_epower.py): a thin open scale arc with inward ticks and a radial needle.
+const ESIDE = `// One side gauge in a cluster-render "effect" layer (GLSL ES 1.00), after the plug-in hybrid cluster's fuel and battery gauges: a thin white
+// scale arc (about 120 degrees) with white ticks pointing inwards (long at the main values, short between), an optional red block near
+// the empty end, an optional blue glow filling the arc up to the value, and a radial needle (a glowing white-orange bar from an inner
+// radius out to the ticks) that floats without a hub. Straight alpha out. v_uv (0,0) is the top-left; the arc's centre is u_c.xy.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_c;          // the arc's centre x, y (px), its radius, its half width
+uniform vec4 u_a;          // the start angle, the sweep (degrees, clockwise from 12 o'clock; negative: anticlockwise), the value 0..1, the needle's outer radius
+uniform vec4 u_t;          // tick intervals, a long tick every this many intervals, the long length, the short length (px)
+uniform vec4 u_n;          // the needle's inner radius, its half width, the glow reach, 1 = draw the blue fill
+uniform vec4 u_r;          // the red block: from, to (degrees), inner radius, outer radius (to <= from: none)
+uniform vec4 u_f;          // the blue fill's inner radius (px), -, -, -
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+vec4 g_acc;
+void lay(vec3 col, float a) {
+    a = clamp(a, 0.0, 1.0);
+    g_acc.rgb = col * a + g_acc.rgb * (1.0 - a);
+    g_acc.a = a + g_acc.a * (1.0 - a);
+}
+void main() {
+    vec2 q = v_uv * u_size - u_c.xy;
+    float r = length(q);
+    float ang = degrees(atan(q.x, -q.y));
+    float sw = u_a.y;
+    float rel = u_a.y < 0.0 ? mod(u_a.x - ang + 720.0, 360.0) : mod(ang - u_a.x + 720.0, 360.0);
+    float asw = abs(sw);
+    g_acc = vec4(0.0);
+    float inSector = step(rel, asw + 0.3);
+    float f = rel / asw;
+    // the blue fill between the fill radius and the arc, up to the value (brighter and bluer towards the arc)
+    if (u_n.w > 0.5 && f <= u_a.z) {
+        float k = clamp((r - u_f.x) / max(u_c.z - u_f.x, 1.0), 0.0, 1.0);
+        lay(mix(vec3(0.05, 0.14, 0.36), vec3(0.2, 0.5, 0.95), pow(k, 1.6)), inSector * step(u_f.x, r) * step(r, u_c.z - 2.0) * (0.15 + 0.7 * pow(k, 1.4)));
+    }
+    // the red block
+    if (u_r.y > u_r.x) {
+        float rb = mod(ang - u_r.x + 720.0, 360.0);
+        lay(vec3(0.85, 0.08, 0.08), step(rb, u_r.y - u_r.x) * step(u_r.z, r) * step(r, u_r.w));
+    }
+    // the scale arc
+    lay(vec3(0.95, 0.96, 0.98), cov(abs(r - u_c.z) - u_c.w) * inSector);
+    // the ticks
+    {
+        float st = asw / u_t.x;
+        float fi = rel / st;
+        float nearest = floor(fi + 0.5);
+        float d = abs(fi - nearest) * st * 0.0174533 * r;
+        bool major = mod(nearest, u_t.y) < 0.5;
+        float len = major ? u_t.z : u_t.w;
+        float on = cov(d - (major ? 1.4 : 0.9)) * step(u_c.z - len, r) * step(r, u_c.z - 1.0) * step(rel, asw + 0.3) * step(0.0, nearest);
+        lay(major ? vec3(0.97, 0.97, 1.0) : vec3(0.7, 0.72, 0.78), on * (major ? 1.0 : 0.75));
+    }
+    // the radial needle
+    {
+        float th = radians(u_a.x + sw * clamp(u_a.z, 0.0, 1.0));
+        vec2 dir = vec2(sin(th), -cos(th));
+        float along = dot(q, dir);
+        float across = abs(dot(q, vec2(-dir.y, dir.x)));
+        float inN = step(u_n.x, along) * step(along, u_a.w);
+        float k = clamp((along - u_n.x) / max(u_a.w - u_n.x, 1.0), 0.0, 1.0);
+        float hw = mix(u_n.y * 0.55, u_n.y, k);
+        lay(mix(vec3(1.0, 0.45, 0.22), vec3(1.0, 0.92, 0.84), smoothstep(0.0, 0.45, k)), cov(across - hw) * inN);
+        lay(vec3(1.0, 0.97, 0.94), cov(across - hw * 0.3) * inN * 0.8);
+    }
+    gl_FragColor = vec4(g_acc.rgb / max(g_acc.a, 0.0001), g_acc.a);
+}`;
+
+// ---- the Arc Digital theme's rev arc (layouts/arcd.json, tools/gen_arcd.py), after a digital sports-car cluster: a bar of thin
+// radial slats along a big circle, one slat for every 100 rpm, lit up to the revs (unlit ones stay as a dark ghost), green to 6000,
+// yellow to orange, a red block at the end, and white tick marks inside it at every thousand and half thousand. The scale is not
+// even: u_ang gives the angle (radians from straight up, clockwise) at 0, 1000 ... 11000 rpm and the bar follows it, so the
+// slats widen towards the red. One cheap pass per pixel (a loop of 11), no tables of points.
+const SEGARC = `// A segmented rev arc in one cluster-render "effect" layer (GLSL ES 1.00). v_uv (0,0) is the top-left.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec2 u_c;          // the circle's centre (layer px)
+uniform vec4 u_r;          // slat inner radius, slat outer radius, tick inner radius, tick outer radius
+uniform vec4 u_t;          // half tick length, tick width, red block's extra inner reach (px), -
+uniform vec4 u_z;          // thousands where yellow, orange and the red block start, and where the bar ends
+uniform float u_ang[12];   // the angle at 0, 1000 ... 11000 rpm (radians, clockwise from straight up)
+uniform float u_v;         // the revs in thousands
+const vec3 GREEN = vec3(0.36, 0.88, 0.17);
+const vec3 YEL0 = vec3(0.93, 0.89, 0.15);
+const vec3 YEL1 = vec3(0.90, 0.70, 0.12);
+const vec3 ORA0 = vec3(0.93, 0.62, 0.14);
+const vec3 ORA1 = vec3(0.86, 0.44, 0.10);
+const vec3 RED0 = vec3(0.80, 0.14, 0.10);
+const vec3 RED1 = vec3(1.0, 0.30, 0.22);
+vec4 g_acc;
+void lay(vec3 col, float a) {
+    a = clamp(a, 0.0, 1.0);
+    g_acc.rgb = col * a + g_acc.rgb * (1.0 - a);
+    g_acc.a = a + g_acc.a * (1.0 - a);
+}
+void main() {
+    vec2 p = v_uv * u_size - u_c;
+    float r = length(p);
+    float ang = atan(p.x, -p.y);
+    g_acc = vec4(0.0);
+    // the revs (thousands) at this pixel's angle, and how many pixels a thousand is here
+    float t = -1.0, pxk = 1.0;
+    for (int i = 0; i < 11; i++) {
+        float a0 = u_ang[i], a1 = u_ang[i + 1];
+        if (ang >= a0 && ang < a1) { t = float(i) + (ang - a0) / (a1 - a0); pxk = r * (a1 - a0); }
+    }
+    if (t >= 0.0 && t < u_z.w) {
+        // the slats: one every 100 rpm
+        float h = t * 10.0, s = floor(h), f = h - s;
+        float pitch = pxk * 0.1;
+        float across = clamp((0.29 - abs(f - 0.5)) * pitch + 0.5, 0.0, 1.0);
+        float tc = (s + 0.5) * 0.1;
+        bool red = tc >= u_z.z;
+        float reach = red ? u_t.z * (1.0 - (tc - u_z.z) / max(u_z.w - u_z.z, 0.01)) : 0.0;
+        float radial = clamp(min(r - (u_r.x - reach), u_r.y - r) + 0.5, 0.0, 1.0);
+        vec3 col = GREEN;
+        if (tc >= u_z.x) col = mix(YEL0, YEL1, clamp((tc - u_z.x) / max(u_z.y - u_z.x, 0.01), 0.0, 1.0));
+        if (tc >= u_z.y) col = mix(ORA0, ORA1, clamp((tc - u_z.y) / max(u_z.z - u_z.y, 0.01), 0.0, 1.0));
+        if (red) col = (tc < u_z.z + 0.12) ? RED1 : RED0;
+        // lit up to the revs; the rest a dark ghost of its colour
+        vec3 shown = tc <= u_v ? col : col * 0.17 + vec3(0.016);
+        lay(shown, across * radial);
+    }
+    // the tick marks inside the bar: long at every thousand (to 8), short at every half thousand (to 8.5)
+    if (t >= 0.0 && t < 8.6 && r > u_r.z - 1.0 && r < u_r.w + 1.0) {
+        float hh = t * 2.0, n = floor(hh + 0.5);
+        float dpx = abs(hh - n) * 0.5 * pxk;
+        float even = abs(n * 0.5 - floor(n * 0.5 + 0.5));      // 0 at a whole thousand
+        bool major = even < 0.01 && n < 16.5;
+        float inner = major ? u_r.z : u_r.w - u_t.x;
+        float radial = clamp(min(r - inner, u_r.w - r) + 0.5, 0.0, 1.0);
+        float w = major ? u_t.y : u_t.y * 0.8;
+        lay(vec3(0.93, 0.94, 0.95), clamp(w * 0.5 - dpx + 0.5, 0.0, 1.0) * radial);
+    }
+    gl_FragColor = vec4(g_acc.rgb / max(g_acc.a, 0.0001), g_acc.a);
+}`;
+
+
+// ---- a baked line-art picture (no theme uses it now): a one-channel picture (an R8 asset
+// of the layer's own size, baked from the photo's white lines) drawn in one colour. One texture read, nothing else.
+const GAUGEMASK = `// A gauge of any shape, baked as two one-channel pictures: u_cov (where the gauge is) and u_par (how far along it each pixel is,
+// 0..1): the pixels up to u_v are lit. One cluster-render "effect" layer (GLSL ES 1.00). Straight alpha out.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform sampler2D u_cov;
+uniform sampler2D u_par;
+uniform vec4 u_lit;        // lit colour (rgb), and the value 0..1 in a
+uniform vec4 u_trk;        // unlit colour (rgba)
+void main() {
+    float c = texture2D(u_cov, v_uv).r;
+    float t = texture2D(u_par, v_uv).r;
+    vec4 col = t <= u_lit.a ? vec4(u_lit.rgb, 1.0) : u_trk;
+    gl_FragColor = vec4(col.rgb, col.a * c);
+}`;
+
+const ARTMASK = `// A baked one-channel picture drawn in one colour, in one cluster-render "effect" layer (GLSL ES 1.00).
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform sampler2D u_tex;
+uniform vec4 u_col;        // colour (rgb) and strength
+void main() {
+    float a = texture2D(u_tex, v_uv).r;
+    gl_FragColor = vec4(u_col.rgb, a * u_col.a);
+}`;
+
+// ---- a needle that sits at a point of a scale and points inwards: a short tapered line with a soft glow (a
+// speed and rev needles). The app works out the point and the direction; the shader only draws them: no loop, no table.
+const PNEEDLE = `// A short needle at a point, in one cluster-render "effect" layer (GLSL ES 1.00). v_uv (0,0) is the top-left.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_a;          // the needle's root (layer px) and its direction (a unit vector, inwards)
+uniform vec4 u_b;          // length, half width at the root, glow reach, -
+uniform vec3 u_col;
+void main() {
+    vec2 q = v_uv * u_size - u_a.xy;
+    float along = dot(q, u_a.zw);
+    float across = abs(dot(q, vec2(-u_a.w, u_a.z)));
+    float k = clamp(along / u_b.x, 0.0, 1.0);
+    float hw = mix(u_b.y, u_b.y * 0.35, k);
+    float inside = step(-0.5, along) * step(along, u_b.x);
+    float core = clamp(hw - across + 0.5, 0.0, 1.0) * inside;
+    float glow = exp(-across / u_b.z) * 0.42 * smoothstep(-8.0, 6.0, along) * (1.0 - smoothstep(u_b.x * 0.7, u_b.x + 14.0, along));
+    float a = max(core, glow);
+    vec3 c = mix(u_col, vec3(1.0, 0.86, 0.84), core * 0.35);
+    gl_FragColor = vec4(c, clamp(a, 0.0, 1.0));
+}`;
+
+
+// ---- the Starlight theme (layouts/starlight.json): a night sky, a glowing ring round the speed and two light curtains that follow the revs
+const FX_COMMON = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+float h21(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+`;
+const STARS = `// A night sky (GLSL ES 1.00): stars of three sizes and a few colours on a jittered grid, thinning out downwards, soft out-of-focus discs, a faint
+// blue haze and a bright edge with its bloom along the top. u_k: y where the sky starts to thin, y where it is gone, y of the bright edge at the top.
+// u_t: seconds, so every star twinkles on its own slow rhythm, the discs breathe and the haze drifts.
+` + FX_COMMON + `uniform vec4 u_k;
+uniform float u_t;
+vec4 star(vec2 p, float cell, float seed, float thr, float rmin, float rmax, float gl) {
+    vec2 g = floor(p / cell);
+    vec2 f = p / cell - g;
+    if (h21(g + seed) < thr) return vec4(0.0);
+    vec2 c = vec2(h21(g + seed + 3.1), h21(g + seed + 7.7)) * (0.7 - 0.4 * gl) + 0.15 + 0.13 * gl;
+    float d = length((f - c) * cell);
+    float b = h21(g + seed + 11.3);
+    float rad = rmin + b * (rmax - rmin);
+    float core = 1.0 - smoothstep(0.0, rad, d);
+    vec2 q = (f - c) * cell;
+    float big = smoothstep(1.0, 2.6, rad);
+    float halo = (exp(-d * d / (rad * rad * 9.0)) * 0.55 + exp(-d / (rad * 2.6)) * 0.16) * gl;
+    float spike = (exp(-abs(q.x) / 0.7) * exp(-abs(q.y) / (rad * 6.0)) + exp(-abs(q.y) / 0.7) * exp(-abs(q.x) / (rad * 6.0))) * 0.5 * smoothstep(1.7, 3.0, rad) * gl;
+    float tw = 0.62 + 0.38 * sin(u_t * (0.9 + 2.6 * h21(g + seed + 23.0)) + 6.2831 * h21(g + seed + 29.0));
+    float tw2 = 0.5 + 0.5 * sin(u_t * (0.5 + 1.3 * h21(g + seed + 31.0)) + 6.2831 * h21(g + seed + 37.0));
+    float I = (core * core * (3.0 - 2.0 * core) * 1.15 * tw + halo * (0.35 + 0.65 * big) * (0.4 + 0.9 * tw2) + spike * tw2 * tw2) * (0.35 + 0.65 * b);
+    vec3 cc = mix(vec3(0.74, 0.85, 1.0), vec3(1.0, 0.93, 0.82), h21(g + seed + 19.0));
+    return vec4(cc * I, I);
+}
+float bokeh(vec2 p, float cell, float seed, float thr, float rmin, float rmax) {
+    vec2 g = floor(p / cell);
+    vec2 f = p / cell - g;
+    if (h21(g + seed) < thr) return 0.0;
+    vec2 c = vec2(h21(g + seed + 3.1), h21(g + seed + 7.7)) * 0.5 + 0.25;
+    float d = length((f - c) * cell);
+    float rad = rmin + h21(g + seed + 5.0) * (rmax - rmin);
+    float disc = 1.0 - smoothstep(rad - 1.5, rad, d);
+    float rim = exp(-pow((d - rad) / 1.2, 2.0)) * 0.6;
+    return (disc * 0.5 + rim) * (0.05 + 0.07 * h21(g + seed + 9.0)) * (0.6 + 0.4 * sin(u_t * (0.25 + 0.5 * h21(g + seed + 41.0)) + 6.2831 * h21(g + seed + 43.0)));
+}
+void main() {
+    vec2 p = v_uv * u_size;
+    float fall = 1.0 - smoothstep(u_k.x, u_k.y, p.y);
+    vec4 s = star(p, 15.0, 1.0, 0.80, 0.9, 1.6, 0.0) + star(p, 48.0, 5.0, 0.74, 1.2, 2.4, 1.0) + star(p, 120.0, 9.0, 0.82, 2.2, 3.6, 1.0);
+    float sa = clamp(s.a, 0.0, 1.0) * fall;
+    vec3 sc = s.rgb / max(s.a, 0.001);
+    float bk = (bokeh(p, 130.0, 21.0, 0.80, 6.0, 13.0) + bokeh(p, 210.0, 33.0, 0.85, 10.0, 20.0)) * fall;
+    float dx = p.x - u_size.x * 0.5;
+    float hz = (0.035 * (0.55 + 0.45 * sin(p.x * 0.0037 + 1.3 + u_t * 0.05) * sin(p.y * 0.0061 + 0.7 - u_t * 0.04)) + 0.09 * exp(-pow(dx / 620.0, 2.0)) * exp(-p.y / 150.0)) * (1.0 - 0.6 * smoothstep(u_k.x, u_k.y, p.y));
+    float e = exp(-pow((p.y - u_k.z) / 2.2, 2.0)) * (0.30 + 0.70 * exp(-pow(dx / 340.0, 2.0)));
+    float bl = exp(-pow((p.y - u_k.z) / 16.0, 2.0)) * (0.20 + 0.06 * sin(u_t * 0.7)) * exp(-pow(dx / 520.0, 2.0));
+    vec3 pm = sc * sa + vec3(0.66, 0.78, 1.0) * bk + vec3(0.30, 0.44, 0.95) * hz + vec3(0.86, 0.91, 1.0) * (e + bl);
+    float al = clamp(sa + bk + hz + e + bl, 0.0, 1.0);
+    gl_FragColor = vec4(pm / max(sa + bk + hz + e + bl, 0.001), al);
+}`;
+const RINGFX = `// The ring round the speed (GLSL ES 1.00): a dark disc with a faint blue rim glow, a thin bright ring that flares at the top and bottom, ripples
+// inside and out, a long streak across the bottom and a soft halo. u_r: centre x, centre y, radius, strength of the dark disc. Straight alpha out.
+` + FX_COMMON + `uniform vec4 u_r;
+void main() {
+    vec2 p = v_uv * u_size - u_r.xy;
+    float R = u_r.z;
+    float d = length(p);
+    float bt = pow(abs(p.y) / max(d, 1.0), 3.0);
+    float disc = (1.0 - smoothstep(R - 2.0, R, d)) * u_r.w;
+    float t = exp(-pow((d - R) / 1.4, 2.0)) * (0.42 + 0.58 * bt);
+    t += exp(-max(d - R, 0.0) / 9.0) * 0.16 * (0.4 + bt) * step(R, d);
+    t += exp(-max(R - d, 0.0) / 16.0) * 0.14 * step(d, R) * (0.5 + bt);
+    t += exp(-pow((p.y - R * 0.97) / 2.2, 2.0)) * exp(-pow(p.x / (R * 0.55), 2.0));
+    t += exp(-pow((p.y - R * 0.97) / 14.0, 2.0)) * exp(-pow(p.x / (R * 0.7), 2.0)) * 0.30;
+    t += exp(-pow((p.y - R * 0.99) / 1.2, 2.0)) * exp(-pow(p.x / (R * 1.45), 2.0)) * 0.40;
+    t += exp(-pow((p.y + R * 0.97) / 2.0, 2.0)) * exp(-pow(p.x / (R * 0.45), 2.0)) * 0.55;
+    t += exp(-pow((p.y + R * 0.99) / 1.0, 2.0)) * exp(-pow(p.x / (R * 0.9), 2.0)) * 0.20;
+    float dr = length(p - vec2(0.0, 5.0));
+    t += exp(-pow((dr - R * 0.86) / 3.0, 2.0)) * 0.10 + exp(-pow((dr - R * 0.74) / 3.0, 2.0)) * 0.07 + exp(-pow((dr - R * 0.62) / 3.0, 2.0)) * 0.04;
+    float dd = length(p - vec2(0.0, -4.0));
+    t += exp(-pow((dd - R * 1.09) / 1.6, 2.0)) * 0.12 + exp(-pow((dd - R * 1.24) / 2.2, 2.0)) * 0.06;
+    t += exp(-max(d - R * 1.3, 0.0) / 34.0) * 0.05 * step(R, d);
+    vec2 q = v_uv * u_size;
+    float bf = smoothstep(0.0, 40.0, min(min(q.x, u_size.x - q.x), min(q.y, u_size.y - q.y)));
+    float lum = clamp(t * bf, 0.0, 1.0);
+    float a = max(disc, lum);
+    vec3 bright = mix(vec3(0.62, 0.78, 1.0), vec3(0.88, 0.94, 1.0), clamp(lum * 1.4, 0.0, 1.0));
+    gl_FragColor = vec4(mix(vec3(0.004, 0.008, 0.022), bright, clamp(lum / max(a, 0.001), 0.0, 1.0)), a);
+}`;
+const RAILS = `// The two thin rails that run into the ring, for both sides at once (GLSL ES 1.00): four segments in the left side's coordinates (u_s0..3 = x0, y0,
+// x1, y1), drawn anti-aliased; the outer rail turns red towards the edge (u_r: red reach in px, the rail's width). Straight alpha out.
+` + FX_COMMON + `uniform vec4 u_s0;
+uniform vec4 u_s1;
+uniform vec4 u_s2;
+uniform vec4 u_s3;
+uniform vec4 u_r;
+float segd(vec2 p, vec4 s) {
+    vec2 a = s.xy, b = s.zw;
+    vec2 pa = p - a, ba = b - a;
+    return length(pa - ba * clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0));
+}
+void main() {
+    vec2 p = v_uv * u_size;
+    p.x = min(p.x, u_size.x - p.x);
+    float w = u_r.y;
+    float c0 = clamp(w * 0.5 + 0.5 - segd(p, u_s0), 0.0, 1.0);
+    float c1 = clamp(w * 0.5 + 0.5 - segd(p, u_s1), 0.0, 1.0);
+    float c2 = clamp(w * 0.5 + 0.5 - segd(p, u_s2), 0.0, 1.0);
+    float c3 = clamp(w * 0.5 + 0.5 - segd(p, u_s3), 0.0, 1.0);
+    float outer = max(c0, c1) * 0.62;
+    float flo = max(c2, c3) * 0.80;
+    float red = 1.0 - smoothstep(0.0, u_r.x, p.x);
+    vec3 grey = vec3(0.69, 0.75, 0.88);
+    vec3 col = flo >= outer ? grey : mix(grey, vec3(0.93, 0.24, 0.24), red);
+    float a = max(outer, flo);
+    gl_FragColor = vec4(col, a);
+}`;
+const BEAM = `// A curtain of light that follows the revs (GLSL ES 1.00): a vertical streak at its edge, a luminous cloud of drifting dust between a soft ceiling
+// and a bright floor that runs down to the ring, and a faint haze above. Drawn for the left side; u_c.y = 1 mirrors it for the right one.
+// u_a: edge x, rail y, edge top y, edge bottom y. u_b: floor from (x0, y0) to (x1, y1). u_c: x where the red tint starts (the 7), mirror, tip x,
+// x where it is fully red (the 8): the curtain turns violet and then red over that stretch, as it reaches towards the 8.
+` + FX_COMMON + `uniform vec4 u_a;
+uniform vec4 u_b;
+uniform vec4 u_c;
+float dust(vec2 p, float cell, float seed, float thr, float rad) {
+    vec2 g = floor(p / cell);
+    vec2 f = p / cell - g;
+    if (h21(g + seed) < thr) return 0.0;
+    vec2 c = vec2(h21(g + seed + 3.1), h21(g + seed + 7.7)) * 0.7 + 0.15;
+    float d = length((f - c) * cell);
+    return (1.0 - smoothstep(0.0, rad, d)) * (0.4 + 0.6 * h21(g + seed + 1.3));
+}
+float vn(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float fbm(vec2 p) {
+    return vn(p) * 0.55 + vn(p * 2.03 + 7.1) * 0.30 + vn(p * 4.1 + 3.7) * 0.15;
+}
+void main() {
+    vec2 p = v_uv * u_size;
+    if (u_c.y > 0.5) p.x = u_size.x - p.x;
+    float ex = u_a.x;
+    float yf = min(mix(u_b.y, u_b.w, (p.x - u_b.x) / (u_b.z - u_b.x)), u_a.w);
+    float yfe = min(mix(u_b.y, u_b.w, (ex - u_b.x) / (u_b.z - u_b.x)), u_a.w);
+    float inx = step(ex, p.x) * (1.0 - smoothstep(u_c.z - 40.0, u_c.z, p.x));
+    float t = clamp((p.x - ex) / max(u_c.z - ex, 1.0), 0.0, 1.0);
+    float cloud = smoothstep(0.30, 0.78, fbm(p * vec2(0.020, 0.034) + 3.0));
+    float cloud2 = fbm(p * 0.07 + 11.0);
+    float top = smoothstep(u_a.y - 44.0, u_a.y + 30.0, p.y);
+    float low = 1.0 - smoothstep(yf, yf + 2.5, p.y);
+    float wedge = inx * top * low;
+    float g1 = exp(-max(yf - p.y, 0.0) / (28.0 + 20.0 * cloud));
+    float g2 = exp(-(p.x - ex) / 26.0);
+    float a = wedge * (0.04 + 0.62 * g1 * (0.5 + cloud) + 0.20 * g2 * (0.6 + 0.6 * cloud2)) * (1.0 - 0.45 * t);
+    a += inx * step(u_a.y, p.y) * step(yf, p.y) * exp(-(p.y - yf) / 9.0) * 0.30 * (1.0 - 0.6 * t);
+    float du = dust(p, 4.0, 31.0, 0.45, 1.1) * 0.9 + dust(p, 8.0, 57.0, 0.62, 1.7) + dust(p, 22.0, 83.0, 0.80, 4.5) * 0.35;
+    a += wedge * du * (0.22 + 1.2 * g1 + 0.5 * g2) * (0.6 + 0.8 * cloud);
+    a += inx * (exp(-pow((p.y - yf) / 1.3, 2.0)) * 0.95 + exp(-pow((p.y - yf) / 5.0, 2.0)) * 0.35) * step(u_a.y, p.y) * (1.0 - 0.55 * t);
+    float ey = ex + 0.03 * (p.y - u_a.z);
+    float ev = smoothstep(u_a.z - 40.0, u_a.z + 120.0, p.y) * (1.0 - smoothstep(yfe - 12.0, yfe + 2.0, p.y));
+    a += ev * (exp(-pow((p.x - ey) / 1.4, 2.0)) * 0.9 + exp(-pow((p.x - ey) / 8.0, 2.0)) * 0.22 + exp(-pow((p.x - ey) / 26.0, 2.0)) * 0.05);
+    float hz = step(ex, p.x) * (1.0 - smoothstep(0.0, 190.0, p.x - ex)) * smoothstep(u_a.z - 40.0, u_a.y, p.y) * (1.0 - smoothstep(u_a.y - 4.0, u_a.y + 16.0, p.y));
+    a += hz * 0.16 * (0.5 + cloud2);
+    float k = 1.0 - smoothstep(u_c.w + (u_c.x - u_c.w) * 0.35, u_c.x, p.x);
+    float kE = 1.0 - smoothstep(u_c.w + (u_c.x - u_c.w) * 0.35, u_c.x, ex);
+    a += wedge * k * (0.10 + 0.50 * g1) * (0.6 + 0.8 * cloud);
+    float lh = step(p.x, ex) * exp(-(ex - p.x) / 44.0) * smoothstep(u_a.z + 40.0, u_a.z + 230.0, p.y) * (1.0 - smoothstep(yfe - 6.0, yfe + 10.0, p.y));
+    a += kE * lh * 0.50 * (0.7 + 0.6 * cloud2);
+    a = clamp(a * (1.0 + 1.6 * k), 0.0, 1.0);
+    vec3 base = mix(vec3(0.60, 0.78, 1.0), vec3(0.90, 0.95, 1.0), clamp(g1 + g2 * 0.5, 0.0, 1.0));
+    base = mix(base, vec3(0.74, 0.70, 1.0), cloud2 * 0.25 * (1.0 - g1));
+    vec3 col = mix(base, mix(vec3(0.66, 0.46, 1.0), vec3(1.0, 0.16, 0.22), smoothstep(0.25, 0.9, k)), smoothstep(0.0, 0.45, k));
+    col = mix(col, vec3(1.0), (1.0 - k) * clamp(a - 0.5, 0.0, 0.5));
+    gl_FragColor = vec4(col, a);
+}`;
+
+// ---- the Dewdrop theme (layouts/dewdrop.json): rings of water drops round the speed, and a slanted glass panel
+const DEWDROPS = `// Rings of water drops (GLSL ES 1.00): every drop a little lens with a bright rim, a specular point and a caustic on the far side, in rings round the
+// middle. u_c: centre x, centre y (layer px), the revs 0..1, seconds (wrapping at 2520). Seconds wrap at 2520. u_ring[0]: outer radius, inner radius, drops per ring, biggest drop radius. u_ring[1]: rings, seconds for a drop to travel, wobble, 1 = travelling outwards (born at the speed, 0 = inwards). Rings of drops are born at the
+// outside, small, travel inwards away from the viewer growing then shrinking, and fade out at the speed; the outer ones light up clockwise with the revs.
+` + FX_COMMON + `uniform vec4 u_c;
+uniform vec4 u_ring[4];
+vec4 drop(vec2 p, vec2 c, float r, float lit, float seed) {
+    vec2 q = (p - c) / r;
+    float d = length(q);
+    if (d > 1.12) return vec4(0.0);
+    float inside = 1.0 - smoothstep(0.93, 1.0, d);
+    vec2 n = q / max(d, 0.001);
+    float rimW = smoothstep(0.80, 0.97, d) * (1.0 - smoothstep(0.985, 1.04, d));
+    float lightA = pow(max(dot(n, normalize(vec2(-0.6, -0.75))), 0.0), 2.0);
+    float lightB = pow(max(dot(n, normalize(vec2(0.55, 0.8))), 0.0), 3.0);
+    float rim = rimW * (0.22 + 1.0 * lightA + 0.8 * lightB);
+    float spec = exp(-dot(q - vec2(-0.38, -0.44), q - vec2(-0.38, -0.44)) / 0.010) * 1.0 + exp(-dot(q - vec2(-0.2, -0.56), q - vec2(-0.2, -0.56)) / 0.006) * 0.5;
+    float caus = (exp(-dot(q - vec2(0.30, 0.40), q - vec2(0.30, 0.40)) / 0.045) * 0.65 + smoothstep(0.55, 0.85, d) * lightB * 0.25) * inside;
+    float body = inside * (0.16 + 0.10 * d * d);
+    vec3 base = vec3(0.12, 0.22, 0.36);
+    vec3 col = base * body + vec3(0.78, 0.88, 1.0) * (rim + caus * 0.7) + vec3(1.0) * spec;
+    col += lit * vec3(0.35, 0.55, 0.95) * (0.25 + rimW * 0.9) * inside;
+    float a = clamp(body + rim + caus + spec + lit * 0.4 * inside, 0.0, 1.0);
+    return vec4(col, a);
+}
+void main() {
+    vec2 p = v_uv * u_size;
+    vec2 rel = p - u_c.xy;
+    float rad = length(rel);
+    float ang = atan(rel.x, -rel.y);
+    float tw = u_c.w;
+    float Rout = u_ring[0].x;
+    float Rin = u_ring[0].y;
+    float n = u_ring[0].z;
+    float rhoMax = u_ring[0].w;
+    float L = u_ring[1].x;
+    float T = u_ring[1].y;
+    float wob = u_ring[1].z;
+    float dirOut = u_ring[1].w;
+    float step_ = 6.2831853 / n;
+    vec4 acc = vec4(0.0);
+    for (int j = 0; j < 6; j++) {
+        if (float(j) >= L) break;
+        float cyc = tw / T + float(j) / L;
+        float e0 = fract(cyc);
+        float gen = floor(cyc);
+        float stag = mod(float(j), 2.0) * 0.5;
+        float a0 = floor((ang + 3.14159265) / step_ - stag);
+        if (abs(rad - mix(Rout, Rin, mix(e0, 1.0 - e0, dirOut))) > rhoMax * 1.6 + wob) continue;
+        for (int m = -1; m <= 1; m++) {
+            float id = a0 + float(m);
+            float idw = mod(id, n);
+            float sd = float(j) * 13.7 + idw * 1.37 + gen * 3.713;
+            float e = e0 + (h21(vec2(sd, 3.0)) - 0.5) * 0.025;
+            if (e < 0.0 || e > 1.0) continue;
+            float prof = mix(pow(sin(3.14159265 * e), 0.7), pow(e, 0.6), dirOut);
+            float life = smoothstep(0.0, 0.1, e) * (1.0 - smoothstep(0.80, 1.0, e)) * step(0.08, h21(vec2(sd, 9.0)));
+            float eo = mix(e, 1.0 - e, dirOut);
+            float R = mix(Rout, Rin, eo) + (h21(vec2(sd, 6.0)) - 0.5) * wob;
+            float rr = min(rhoMax * (0.62 + 0.46 * h21(vec2(sd, 4.0))) * (0.16 + 0.84 * prof), 0.36 * step_ * R);
+            float aa = (id + 0.5 + stag + (h21(vec2(sd, 5.0)) - 0.5) * 0.16) * step_ - 3.14159265;
+            vec2 c = u_c.xy + R * vec2(sin(aa), -cos(aa));
+            float f = fract((aa + 2.356194) / 6.2831853);
+            float lit = (1.0 - smoothstep(u_c.z * 0.75 - 0.01, u_c.z * 0.75 + 0.01, f)) * step(f, 0.75) * (1.0 - smoothstep(0.12, 0.34, eo)) * life;
+            float sh = 0.82 + 0.18 * sin(tw * (0.6 + 1.4 * h21(vec2(sd, 7.0))) + 6.2831 * h21(vec2(sd, 8.0)));
+            vec4 dd = drop(p, c, rr, lit, sd);
+            dd.rgb *= sh;
+            dd.a *= life;
+            if (dd.a > acc.a) acc = dd;
+        }
+    }
+    if (acc.a <= 0.0) { gl_FragColor = vec4(0.0); return; }
+    gl_FragColor = vec4(acc.rgb / max(acc.a, 0.001), acc.a);
+}`;
+const SLANT = `// A slanted glass panel (GLSL ES 1.00): everything to the right of the line (u_l: x0, y0, x1, y1 in layer px) is a dark grey glass that fades darker
+// downwards, with a thin bright edge along the line. u_f: fill colour (rgb) and strength, u_e: edge strength, soft width. Straight alpha out.
+` + FX_COMMON + `uniform vec4 u_l;
+uniform vec4 u_f;
+uniform vec4 u_e;
+void main() {
+    vec2 p = v_uv * u_size;
+    vec2 d = u_l.zw - u_l.xy;
+    vec2 n = normalize(vec2(d.y, -d.x));
+    float s = dot(p - u_l.xy, n);
+    float side = smoothstep(-0.5, 1.2, s);
+    float shade = 1.0 - 0.45 * (p.y / u_size.y);
+    float edge = exp(-pow(s / u_e.y, 2.0)) * u_e.x * (0.35 + 0.65 * (1.0 - p.y / u_size.y));
+    float a = side * u_f.a * shade;
+    float tot = clamp(a + edge, 0.0, 1.0);
+    vec3 col = (u_f.rgb * a + vec3(0.72, 0.80, 0.95) * edge) / max(a + edge, 0.001);
+    gl_FragColor = vec4(col, tot);
+}`;
+
+// ---- the Cream theme (layouts/cream.json): cream-faced dials like an old instrument cluster
+const CREAMDIAL = `// A cream instrument dial (GLSL ES 1.00): an aged cream face with a dark bezel, a ticked band along an arc, a black fill that follows the value and a red
+// zone. u_c: centre x, y (layer px), face radius, how aged the face is (0..1). u_s: start (degrees clockwise from up), sweep, value 0..1, where the red zone
+// starts (0..1, 2 = none). u_b: band in, band out, fill out (fractions of the radius), minor tick intervals. u_m: minors per major tick, 0.. u_n.x: night
+// (0 day, 1 night: the face dims and turns amber, like a backlit dial), u_n.y: glass shine (0..1). Straight alpha out.
+` + FX_COMMON + `uniform vec4 u_c;
+uniform vec4 u_s;
+uniform vec4 u_b;
+uniform vec4 u_m;
+uniform vec4 u_n;
+float ln(float d, float w) { return clamp(w * 0.5 + 0.5 - abs(d), 0.0, 1.0); }
+void main() {
+    vec2 p = v_uv * u_size - u_c.xy;
+    float st = u_s.x;
+    float sw = u_s.y;
+    if (sw < 0.0) { p.x = -p.x; st = -st; sw = -sw; }
+    float R = u_c.z;
+    float r = length(p);
+    float u = r / R;
+    float bz = 0.075;
+    if (u > 1.0 + bz + 0.01) { gl_FragColor = vec4(0.0); return; }
+    float pxu = 1.0 / R;
+    float aa = 1.0 / R;
+    float ang = degrees(atan(p.x, -p.y));
+    float rel = mod(ang - st + 720.0, 360.0);
+    float f = rel / sw;
+    float inSc = step(f, 1.0) * step(0.0, f);
+    vec3 cream = mix(vec3(0.86, 0.87, 0.68), vec3(0.64, 0.63, 0.42), smoothstep(0.30, 1.0, u));
+    cream -= vec3(0.05, 0.05, 0.07) * u_c.w * (0.35 + 0.65 * h21(floor(p * 0.5)));
+    cream += vec3(0.07) * exp(-dot(p / R - vec2(-0.30, -0.45), p / R - vec2(-0.30, -0.45)) / 0.22);
+    // the glass: a broad curved highlight over the top of the face and a small glint low on the right
+    vec2 q = p / R;
+    float gcurve = -0.22 + 0.34 * q.x * q.x;
+    float shine = smoothstep(gcurve + 0.02, gcurve - 0.30, q.y) * smoothstep(0.97, 0.84, u) * (1.0 - smoothstep(-0.95, -0.05, q.y) * 0.0);
+    shine *= smoothstep(-0.98, -0.55, q.y) * 0.9 + 0.1;
+    float glint = exp(-dot(q - vec2(0.55, 0.62), (q - vec2(0.55, 0.62)) * vec2(1.0, 3.0)) / 0.05) * 0.5;
+    cream = mix(cream, vec3(1.0, 1.0, 0.92), clamp(shine * 0.34 + glint * 0.14, 0.0, 1.0) * u_n.y);
+    float faceA = 1.0 - smoothstep(1.0 - aa, 1.0, u);
+    vec3 col = cream;
+    float a = faceA;
+    float rim = ln((u - 0.955) / aa * 0.5, 1.5) * 0.22;
+    col = mix(col, vec3(0.28, 0.27, 0.18), rim * faceA);
+    float bez = smoothstep(1.0 - aa, 1.0, u) * (1.0 - smoothstep(1.0 + bz - aa, 1.0 + bz, u));
+    float lit = 0.5 + 0.5 * dot(normalize(p + vec2(0.001)), normalize(vec2(-0.6, -0.8)));
+    vec3 bc = mix(vec3(0.045, 0.047, 0.04), vec3(0.34, 0.33, 0.22), pow(lit, 3.0) * smoothstep(1.0, 1.0 + bz * 0.6, u) * (1.0 - smoothstep(1.0 + bz * 0.6, 1.0 + bz, u)));
+    col = mix(col, bc, bez);
+    a = max(faceA, bez);
+    col *= mix(vec3(1.0), vec3(0.30, 0.19, 0.08), u_n.x * faceA);
+    // the band
+    float bi = u_b.x, bo = u_b.y;
+    float inBand = step(bi, u) * step(u, bo) * inSc;
+    float red = step(u_s.w, f) * step(u_s.w, 1.5);
+    vec3 ink = mix(vec3(0.15, 0.14, 0.12), vec3(1.0, 0.70, 0.34), u_n.x);
+    float redA = red * inBand * 0.92;
+    col = mix(col, vec3(0.79, 0.12, 0.14), redA);
+    float fillA = step(bi, u) * step(u, u_b.z) * step(f, u_s.z) * inSc;
+    fillA *= smoothstep(0.0, aa * 2.0, u - bi + aa) * smoothstep(0.0, aa * 2.0, u_b.z - u + aa);
+    col = mix(col, mix(vec3(0.1), vec3(1.0, 0.72, 0.34), u_n.x), fillA * 0.95);
+    float step_deg = sw / u_b.w;
+    float dmin = abs(fract(rel / step_deg + 0.5) - 0.5) * step_deg * 0.0174533 * r;
+    float k = floor(rel / step_deg + 0.5);
+    float isMajor = step(abs(mod(k, u_m.x)), 0.001);
+    float tIn = bi - 0.012, tOut = bo + 0.012 + 0.04 * isMajor;
+    float tick = ln(dmin, mix(1.0, 1.6, isMajor)) * step(tIn, u) * step(u, tOut) * step(-0.0001, f) * step(f, 1.0001);
+    float ringL = max(max(ln((u - bi) * R, 1.3), ln((u - bo) * R, 1.3)), ln((u - (bi + bo) * 0.5) * R, 0.7) * 0.7);
+    ringL *= inSc * step(-0.001, f);
+    float lines = max(tick, ringL);
+    vec3 lc = mix(ink, mix(vec3(0.30, 0.04, 0.05), vec3(1.0, 0.45, 0.35), u_n.x), red * inBand);
+    col = mix(col, lc, clamp(lines, 0.0, 1.0) * mix(0.92, 0.75, u_n.x) * (1.0 - fillA * 0.9));
+    gl_FragColor = vec4(col, a);
+}`;
+
+// ---- the Radar theme (layouts/radar.json): a green radar-sweep rev gauge, a neon arc, neon headlamps
+const RADAR = `// A radar-sweep rev gauge (GLSL ES 1.00): a white ring from 0 to 7 (x1000 rpm, 29 degrees a thousand, the 0 at the lower left), a grey band inside it, a dark
+// disc with a green sweep that runs clockwise from the needle back round to the 0, a halftone of dots just behind the needle, the thin white needle, and
+// beyond the 7 a short arc with a green fill (the load). u_c: centre x, y, ring radius. u_s: the revs 0..1 (of 10 000), the load 0..1. Straight alpha out.
+` + FX_COMMON + `uniform float u_tint;
+vec3 redTint(vec3 c, float k) { return mix(c, vec3(min(c.g * 1.05, 1.0), c.r * 0.17 + c.b * 0.05, c.b * 0.10 + c.r * 0.04), k); }
+uniform vec4 u_c;
+uniform vec4 u_s;
+vec4 g_acc;
+void lay(vec3 col, float a) {
+    a = clamp(a, 0.0, 1.0);
+    g_acc.rgb = col * a + g_acc.rgb * (1.0 - a);
+    g_acc.a = a + g_acc.a * (1.0 - a);
+}
+void main() {
+    vec2 px = v_uv * u_size;
+    vec2 p = px - u_c.xy;
+    float R = u_c.z;
+    float r = length(p);
+    float u = r / R;
+    float aa = 1.0 / R;
+    float ang = degrees(atan(p.x, -p.y));
+    float rel = mod(ang + 145.0 + 720.0, 360.0);
+    float f = rel / 290.0;
+    float v = u_s.x;
+    float th = -145.0 + 290.0 * v;
+    g_acc = vec4(0.0);
+    lay(vec3(0.02, 0.03, 0.028), (1.0 - smoothstep(0.66 - aa, 0.66, u)) * 0.96);
+    float inF = step(f, 0.735);
+    float band = smoothstep(0.69 - aa, 0.69, u) * (1.0 - smoothstep(0.87 - aa, 0.87, u)) * inF;
+    lay(vec3(0.27, 0.30, 0.29) * (1.0 - 0.55 * f / 0.735), band * (0.95 - 0.35 * f));
+    float lit = band * step(f, v) * 0.22;
+    lay(vec3(0.35, 0.8, 0.45), lit);
+    float d = mod(ang - th + 720.0, 360.0);
+    float span = 360.0 - 290.0 * v;
+    float t = clamp(d / max(span, 1.0), 0.0, 1.0);
+    float inD = (1.0 - smoothstep(0.66 - aa, 0.66, u)) * step(d, span);
+    vec3 gc = mix(vec3(0.46, 0.80, 0.49), vec3(0.06, 0.17, 0.09), pow(t, 0.85)) * (0.74 + 0.26 * smoothstep(0.0, 0.66, u));
+    lay(gc, inD * (0.92 - 0.1 * t));
+    float e = mod(th - ang + 720.0, 360.0);
+    float dotg = length(fract(px / 8.0) - 0.5) * 8.0;
+    float dots = (1.0 - smoothstep(1.0, 1.9, dotg)) * step(e, 120.0) * (1.0 - e / 120.0) * smoothstep(0.18, 0.62, u) * (1.0 - smoothstep(0.62, 0.66, u));
+    lay(vec3(0.62, 0.85, 0.66), dots * 0.55);
+    vec2 nd = vec2(sin(radians(th)), -cos(radians(th)));
+    float along = dot(p, nd);
+    float perp = abs(p.x * nd.y * -1.0 + p.y * nd.x);
+    float nl = (1.0 - smoothstep(0.4, 1.3, perp)) * step(0.04 * R, along) * step(along, 1.05 * R);
+    lay(vec3(0.95, 1.0, 0.96), nl * 0.95);
+    float ring = clamp(2.6 + 0.5 - abs(r - R), 0.0, 1.0) * step(f, 0.735) * smoothstep(0.0, 0.01, f) ;
+    lay(vec3(0.98), ring);
+    float r2 = R * 1.03;
+    float f2 = (f - 0.765) / 0.22;
+    float inT = step(0.0, f2) * step(f2, 1.0);
+    float tw = clamp(5.0 + 0.5 - abs(r - r2), 0.0, 1.0) * inT;
+    lay(vec3(0.20, 0.23, 0.22), tw * 0.9);
+    float fill = step(f2, u_s.y) * inT;
+    vec3 gcol = mix(vec3(0.20, 0.95, 0.42), vec3(0.05, 0.45, 0.2), clamp(f2 / max(u_s.y, 0.05), 0.0, 1.0));
+    lay(gcol, clamp(5.0 + 0.5 - abs(r - r2), 0.0, 1.0) * fill);
+    float glow = exp(-pow((r - r2) / 9.0, 2.0)) * fill * 0.25;
+    lay(vec3(0.2, 0.95, 0.45), glow);
+    gl_FragColor = vec4(redTint(g_acc.rgb / max(g_acc.a, 0.001), u_tint), g_acc.a);
+}`;
+const NEONARC = `// A big thin neon arc across the top (GLSL ES 1.00): the upper half of an ellipse with a glowing core and a halo, brightest in the middle and fading out to
+// both ends. u_e: centre x, y (layer px), semi axes a, b. u_f: half width of the part that shows (px), the core strength. Straight alpha out.
+` + FX_COMMON + `uniform float u_tint;
+vec3 redTint(vec3 c, float k) { return mix(c, vec3(min(c.g * 1.05, 1.0), c.r * 0.17 + c.b * 0.05, c.b * 0.10 + c.r * 0.04), k); }
+uniform vec4 u_e;
+uniform vec4 u_f;
+void main() {
+    vec2 p = v_uv * u_size - u_e.xy;
+    vec2 q = p / u_e.zw;
+    float k0 = length(q);
+    float k1 = length(q / u_e.zw);
+    float d = k0 * (k0 - 1.0) / max(k1, 0.0001);
+    float t = clamp(abs(p.x) / u_f.x, 0.0, 1.0);
+    float body = pow(1.0 - t * t, 1.4) * step(p.y, 0.0);
+    float core = exp(-d * d / 1.1) * u_f.y;
+    float halo = exp(-abs(d) / 7.0) * 0.20 + exp(-abs(d) / 26.0) * 0.07;
+    float top = exp(-pow(p.x / 260.0, 2.0));
+    float a = clamp((core + halo) * body * (0.35 + 0.65 * top), 0.0, 1.0);
+    vec3 col = mix(vec3(0.38, 0.85, 0.36), vec3(0.78, 1.0, 0.66), clamp(core * top, 0.0, 1.0));
+    gl_FragColor = vec4(redTint(col, u_tint), a);
+}`;
+const NEONLAMP = `// A neon line drawing (GLSL ES 1.00): chains of vertices (u_v: x, y, width, brightness; a width at or under 0 starts a new chain; a negative brightness is amber)
+// drawn as lines with a core and a soft glow, up to 4 rings (u_r: centre x, y, radius, width (100 and over: a hexagon), u_rb: their brightness), and a dark glossy
+// filled body (u_f: up to 8 corners, count in u_n.w) with a faint green haze; the glow breathes, dimming and growing again (u_t: seconds): the BMW headlamps of the Radar theme. Straight alpha out.
+` + FX_COMMON + `uniform float u_tint;
+vec3 redTint(vec3 c, float k) { return mix(c, vec3(min(c.g * 1.05, 1.0), c.r * 0.17 + c.b * 0.05, c.b * 0.10 + c.r * 0.04), k); }
+uniform vec4 u_v[28];
+uniform vec4 u_r[4];
+uniform vec4 u_rb[4];
+uniform vec4 u_n;
+uniform vec4 u_f[8];
+uniform float u_t;
+float segd(vec2 p, vec2 a, vec2 b) {
+    vec2 pa = p - a, ba = b - a;
+    return length(pa - ba * clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0));
+}
+float hexd(vec2 q) {
+    q = abs(q);
+    return max(q.x * 0.8660254 + q.y * 0.5, q.y);
+}
+void main() {
+    vec2 p = v_uv * u_size;
+    float core = 0.0;
+    float glow = 0.0;
+    float amber = 0.0;
+    for (int i = 1; i < 28; i++) {
+        if (float(i) >= u_n.x) break;
+        vec4 a = u_v[i - 1];
+        vec4 b = u_v[i];
+        if (b.z <= 0.0) continue;
+        float d = segd(p, a.xy, b.xy);
+        float w = b.z;
+        float br = abs(b.w);
+        float c = clamp(w * 0.5 + 0.5 - d, 0.0, 1.0) * br;
+        if (b.w < 0.0) amber = max(amber, c);
+        core = max(core, c);
+        glow = max(glow, exp(-d / (3.8 + w * 1.2)) * 0.6 * br);
+        glow += exp(-d / (8.0 + w * 1.5)) * 0.07 * br;
+    }
+    for (int j = 0; j < 4; j++) {
+        if (float(j) >= u_n.y) break;
+        float wj = u_r[j].w;
+        float dr = abs(length(p - u_r[j].xy) - u_r[j].z);
+        if (wj >= 100.0) { dr = abs(hexd(p - u_r[j].xy) - u_r[j].z); wj -= 100.0; }
+        float bj = u_rb[j].x;
+        core = max(core, clamp(wj * 0.5 + 0.5 - dr, 0.0, 1.0) * bj);
+        glow = max(glow, exp(-dr / (3.4 + wj * 1.3)) * 0.55 * bj);
+        glow += exp(-dr / (8.0 + wj * 1.5)) * 0.06 * bj;
+    }
+    float inside = 0.0;
+    float edgeD = 1e5;
+    for (int k = 0; k < 8; k++) {
+        if (float(k) >= u_n.w) break;
+        vec2 a = u_f[k].xy;
+        vec2 b = (float(k) + 1.0 >= u_n.w) ? u_f[0].xy : u_f[k + 1].xy;
+        edgeD = min(edgeD, segd(p, a, b));
+        if (((a.y > p.y) != (b.y > p.y)) && (p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x)) inside = 1.0 - inside;
+    }
+    float body = inside * (1.0 - smoothstep(0.0, 1.5, 0.0)) * 1.0;
+    float cy = u_r[0].y;
+    float gloss = exp(-pow((p.y - cy + 8.0) / 9.0, 2.0)) * 0.05 + exp(-pow((p.y - cy - 4.0) / 24.0, 2.0)) * 0.06;
+    float haze = exp(-pow(length((p - u_r[0].xy) / vec2(2.2, 1.0)) / 34.0, 2.0)) * u_n.z;
+    float bodyA = inside * (0.30 + gloss + haze * 0.45) + (1.0 - inside) * haze * 0.2;
+    float br_ = 0.5 + 0.5 * sin(u_t * 1.6 + u_r[0].x * 0.013);
+    float breathe = 0.25 + 0.95 * br_ * br_ * (3.0 - 2.0 * br_);
+    glow *= breathe;
+    core *= 0.82 + 0.18 * br_;
+    vec2 ed = min(p, u_size - p);
+    glow *= smoothstep(0.0, 26.0, min(ed.x, ed.y));
+    float a = clamp(core + glow + bodyA, 0.0, 1.0);
+    vec3 green = mix(vec3(0.26, 0.86, 0.46), vec3(0.88, 1.0, 0.90), clamp(core - 0.25, 0.0, 1.0));
+    vec3 bodyC = vec3(0.02, 0.16, 0.10);
+    vec3 col = mix(green, vec3(1.0, 0.62, 0.12), clamp(amber * 1.6, 0.0, 1.0));
+    float lum = core + glow;
+    col = (col * lum + bodyC * bodyA) / max(lum + bodyA, 0.001);
+    gl_FragColor = vec4(redTint(col, u_tint * (1.0 - clamp(amber * 1.6, 0.0, 1.0))), a);
+}`;
+
+// ---- the Live Hybrid theme (layouts/livehyb.json): BMW's Live Cockpit with chevron scales, drawn entirely by shaders
+const LCSIDE = `// One chevron scale of BMW's Live Cockpit (GLSL ES 1.00): a dark glossy panel inside the outline, the bright white outline with a faint thin line just inside it,
+// small ticks standing out of it every u_k.w px, a tapered leader from every scale mark towards its number, and a red hatched glow at the panel's foot.
+// u_o: the outline (up to 24 points, x, y and the length along it; count in u_f.z), u_pg: the panel polygon (up to 16, count in u_f.w), u_r: up to 12 leaders
+// (root x, y, end x, y; a root off the layer is skipped), u_f.xy: a point inside the scale (which side is in), u_k.x: leader strength, u_k.y: outline width,
+// u_k.z: the red glow's strength, u_k.w: tick spacing, u_g: the glow's box (x0, y0, x1, y1), u_c: panel colour. Straight alpha out.
+` + FX_COMMON + `uniform vec4 u_o[24];
+uniform vec2 u_pg[16];
+uniform vec4 u_r[12];
+uniform vec4 u_f;
+uniform vec4 u_k;
+uniform vec4 u_g;
+uniform vec4 u_c;
+vec4 g_acc;
+void lay(vec3 col, float a) {
+    a = clamp(a, 0.0, 1.0);
+    g_acc.rgb = col * a + g_acc.rgb * (1.0 - a);
+    g_acc.a = a + g_acc.a * (1.0 - a);
+}
+void main() {
+    vec2 p = v_uv * u_size;
+    g_acc = vec4(0.0);
+    // the panel
+    float inside = 0.0;
+    for (int k = 0; k < 16; k++) {
+        if (float(k) >= u_f.w) break;
+        vec2 a = u_pg[k];
+        vec2 b = (float(k) + 1.0 >= u_f.w) ? u_pg[0] : u_pg[k + 1];
+        if (((a.y > p.y) != (b.y > p.y)) && (p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x)) inside = 1.0 - inside;
+    }
+    float v = p.y / u_size.y;
+    vec3 pc = u_c.rgb * (1.05 - 0.75 * v);
+    lay(pc, inside * 0.97);
+    // the red glow at the foot, with the fine hatching
+    vec2 gp = (p - u_g.xy) / max(u_g.zw - u_g.xy, vec2(1.0));
+    float gin = step(0.0, gp.x) * step(gp.x, 1.0) * step(0.0, gp.y) * step(gp.y, 1.0);
+    float gl = pow(gp.y, 1.1) * smoothstep(0.0, 0.22, min(gp.x, 1.0 - gp.x)) * gin * u_k.z;
+    float hatch = 1.0 - 0.38 * step(mod(p.x, 4.0), 1.2) - 0.38 * step(mod(p.y, 4.0), 1.2);
+    lay(vec3(0.93, 0.15, 0.16), gl * hatch);
+    // the outline: the nearest point of it, and how far along the outline that is
+    float d = 1e5;
+    vec2 q = p;
+    float sq = 0.0;
+    for (int i = 1; i < 24; i++) {
+        if (float(i) >= u_f.z) break;
+        vec2 a = u_o[i - 1].xy;
+        vec2 b = u_o[i].xy;
+        vec2 pa = p - a, ba = b - a;
+        float t = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0);
+        vec2 c = a + ba * t;
+        float dd = length(p - c);
+        if (dd < d) { d = dd; q = c; sq = u_o[i - 1].z + t * length(ba); }
+    }
+    float side = step(0.0, dot(p - q, u_f.xy - q));
+    float ow = u_k.y;
+    float line = clamp(ow * 0.5 + 0.5 - d, 0.0, 1.0);
+    float thin = clamp(0.7 + 0.5 - abs(d - (ow * 0.5 + 7.5)), 0.0, 1.0) * side;
+    float phase = abs(mod(sq + u_k.w * 0.5, u_k.w) - u_k.w * 0.5);
+    float tick = clamp(1.0 + 0.5 - phase, 0.0, 1.0) * side * step(ow * 0.5, d) * step(d, ow * 0.5 + 6.5);
+    // the leaders: tapered, soft white
+    float lead = 0.0;
+    for (int k = 0; k < 12; k++) {
+        vec4 rr = u_r[k];
+        vec2 dd = rr.zw - rr.xy;
+        float len = length(dd);
+        if (len < 2.0) continue;
+        vec2 dir = dd / len;
+        float t = dot(p - rr.xy, dir);
+        float perp = abs((p.x - rr.x) * dir.y - (p.y - rr.y) * dir.x);
+        float w = mix(5.6, 1.6, clamp(t / len, 0.0, 1.0)) * 0.5;
+        lead = max(lead, clamp(w + 0.5 - perp, 0.0, 1.0) * clamp(t + 1.0, 0.0, 1.0) * clamp(len + 1.0 - t, 0.0, 1.0) * mix(0.95, 0.45, clamp(t / len, 0.0, 1.0)));
+    }
+    float oh = exp(-d / 3.4) * 0.26 * (0.5 + 0.5 * side);
+    lay(vec3(0.92, 0.94, 0.98), max(max(max(line, thin * 0.5), max(tick * 0.9, lead * u_k.x)), oh));
+    gl_FragColor = vec4(g_acc.rgb / max(g_acc.a, 0.001), g_acc.a);
+}`;
+const LCMID = `// The dark middle display of BMW's Live Cockpit (GLSL ES 1.00): a polygon (up to 16 points, count in u_n.x) of dark blue-grey, lighter in the middle, with a faint
+// vignette, and the map window cut out of it while the Waze map shows (u_hole, u_holeR). u_n.y: the lightness. Straight alpha out.
+` + FX_COMMON + `uniform vec2 u_pg[16];
+uniform vec4 u_n;
+uniform vec4 u_c;
+uniform vec4 u_hole;
+uniform float u_holeR;
+float sdBoxL(vec2 p, vec4 r, float rad) {
+    vec2 hs = r.zw * 0.5;
+    vec2 q = abs(p - (r.xy + hs)) - (hs - vec2(rad));
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - rad;
+}
+float segd(vec2 p, vec2 a, vec2 b) {
+    vec2 pa = p - a, ba = b - a;
+    return length(pa - ba * clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0));
+}
+void main() {
+    vec2 p = v_uv * u_size;
+    float inside = 0.0;
+    float ed = 1e5;
+    for (int k = 0; k < 16; k++) {
+        if (float(k) >= u_n.x) break;
+        vec2 a = u_pg[k];
+        vec2 b = (float(k) + 1.0 >= u_n.x) ? u_pg[0] : u_pg[k + 1];
+        ed = min(ed, segd(p, a, b));
+        if (((a.y > p.y) != (b.y > p.y)) && (p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x)) inside = 1.0 - inside;
+    }
+    float cov = inside * clamp(ed + 0.5, 0.0, 1.0) + (1.0 - inside) * clamp(0.5 - ed, 0.0, 1.0);
+    vec2 c0 = u_size * vec2(0.5, 0.42);
+    float glow = exp(-dot((p - c0) / (u_size * vec2(0.46, 0.50)), (p - c0) / (u_size * vec2(0.46, 0.50))));
+    vec3 col = u_c.rgb * (0.55 + 0.75 * glow * u_n.y);
+    float a = cov;
+    if (u_hole.z > 0.0) a *= clamp(sdBoxL(p, u_hole, u_holeR) + 0.5, 0.0, 1.0);
+    gl_FragColor = vec4(col, a);
+}`;
+const LCBAND = `// A gauge band of BMW's Live Cockpit (GLSL ES 1.00): a polygon (up to 32 points, count in u_n.x) with a track colour, a lit part from the start of the axis
+// (u_a: x0, y0, x1, y1) up to the value (u_n.y, 0..1) with a gradient, red zones along the axis (u_z: from, to, from, to), white outlines along two ranges of the
+// polygon's edges (u_lr: first range from, to, second range from, to; their widths in u_lw.xy; u_lw.z: a second thin line that far outside the first range,
+// 0 = none) and up to 6 straight marks (u_m: x0, y0, x1, y1; u_mw: width, kind: 0 white, 1 dark, 2 red). u_c: lit colour, u_t: track colour (alpha = how
+// solid it is), u_k.x: darkness of the lit part's lower edge. Straight alpha out.
+` + FX_COMMON + `uniform vec2 u_pg[32];
+uniform vec4 u_n;
+uniform vec4 u_a;
+uniform vec4 u_c;
+uniform vec4 u_t;
+uniform vec4 u_z;
+uniform vec4 u_lr;
+uniform vec4 u_lw;
+uniform vec4 u_m[6];
+uniform vec4 u_mw[6];
+uniform vec4 u_k;
+float segd(vec2 p, vec2 a, vec2 b) {
+    vec2 pa = p - a, ba = b - a;
+    return length(pa - ba * clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0));
+}
+void main() {
+    vec2 p = v_uv * u_size;
+    float inside = 0.0;
+    float ed = 1e5;
+    float la = 1e5;
+    float lb = 1e5;
+    for (int k = 0; k < 32; k++) {
+        if (float(k) >= u_n.x) break;
+        vec2 a = u_pg[k];
+        vec2 b = (float(k) + 1.0 >= u_n.x) ? u_pg[0] : u_pg[k + 1];
+        float dk = segd(p, a, b);
+        ed = min(ed, dk);
+        if (float(k) >= u_lr.x && float(k) < u_lr.y) la = min(la, dk);
+        if (float(k) >= u_lr.z && float(k) < u_lr.w) lb = min(lb, dk);
+        if (((a.y > p.y) != (b.y > p.y)) && (p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x)) inside = 1.0 - inside;
+    }
+    float cov = inside * clamp(ed + 0.5, 0.0, 1.0);
+    if (u_lw.w > 0.5) cov *= 1.0 - smoothstep(0.0, u_lw.w, la);
+    vec2 ax = u_a.zw - u_a.xy;
+    float t = dot(p - u_a.xy, ax) / max(dot(ax, ax), 1.0);
+    float lit = (1.0 - smoothstep(u_n.y - 0.004, u_n.y + 0.004, t)) * step(0.0, t + 0.001);
+    vec3 litc = mix(u_c.rgb * vec3(0.55, 0.8, 0.95), u_c.rgb, smoothstep(0.0, 0.5, 0.35 + 0.65 * t)) + vec3(0.12) * (1.0 - t) * u_c.rgb;
+    litc *= 1.0 - u_k.x * smoothstep(0.0, 22.0, ed);
+    vec3 col = mix(u_t.rgb, litc, lit);
+    float zone = step(u_z.x, t) * step(t, u_z.y) + step(u_z.z, t) * step(t, u_z.w);
+    col = mix(col, vec3(0.88, 0.10, 0.12), clamp(zone, 0.0, 1.0) * mix(0.9, 1.0, lit));
+    float wh = 0.0;
+    float dk2 = 0.0;
+    float rd = 0.0;
+    for (int i = 0; i < 6; i++) {
+        float w = u_mw[i].x;
+        if (w < 0.01) continue;
+        float d = segd(p, u_m[i].xy, u_m[i].zw);
+        float c = clamp(w * 0.5 + 0.5 - d, 0.0, 1.0);
+        if (u_mw[i].y < 0.5) wh = max(wh, c); else if (u_mw[i].y < 1.5) dk2 = max(dk2, c); else rd = max(rd, c);
+    }
+    col = mix(col, vec3(0.04, 0.05, 0.06), dk2 * 0.8 * step(0.5, cov));
+    col = mix(col, vec3(0.92, 0.12, 0.14), rd);
+    float lineA = clamp(u_lw.x * 0.5 + 0.5 - la, 0.0, 1.0) * step(0.5, u_lr.y - u_lr.x);
+    float lineB = clamp(u_lw.y * 0.5 + 0.5 - lb, 0.0, 1.0) * step(0.5, u_lr.w - u_lr.z);
+    float line2 = clamp(0.8 + 0.5 - abs(la - u_lw.z), 0.0, 1.0) * step(0.5, u_lw.z) * (1.0 - inside);
+    float white = max(max(lineA, lineB), max(line2 * 0.55, wh));
+    float halo = max(exp(-la / 3.2) * step(0.5, u_lr.y - u_lr.x), exp(-lb / 2.4) * 0.6 * step(0.5, u_lr.w - u_lr.z)) * 0.30;
+    float a = max(max(cov * mix(u_t.a, 1.0, lit), max(white * 0.97, halo * (1.0 - white))), rd);
+    col = mix(col, vec3(0.96, 0.97, 1.0), max(white, halo));
+    gl_FragColor = vec4(col, a);
+}`;
+
+// ---- the Navi theme's speed arc
+const SPEEDARC = `// A speed arc (GLSL ES 1.00): a red wedge that fades inwards (bright at the outer edge, dark red towards the middle) filling clockwise from the start up to
+// the value, a glowing head at the value with a bright spark, a faint track, a thin white outline outside, ticks every u_t.x of the sweep and a soft light that
+// runs along the fill. u_c: centre x, y, outer radius, wedge depth (px). u_a: start (degrees clockwise from up), sweep, value 0..1, seconds. u_t: ticks (count of
+// intervals). Straight alpha out.
+` + FX_COMMON + `uniform vec4 u_c;
+uniform vec4 u_a;
+uniform vec4 u_t;
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+void main() {
+    vec2 q = v_uv * u_size - u_c.xy;
+    float r = length(q);
+    float R = u_c.z;
+    float depth = u_c.w;
+    float ang = degrees(atan(q.x, -q.y));
+    float rel = mod(ang - u_a.x + 720.0, 360.0);
+    float sweep = u_a.y;
+    float f = rel / sweep;
+    float inSweep = step(rel, sweep);
+    float fill = step(f, u_a.z) * inSweep;
+    float depthK = clamp((R - r) / depth, 0.0, 1.0);
+    float inBand = step(r, R) * step(R - depth, r);
+    vec3 col = vec3(0.0);
+    float a = 0.0;
+    // the track: a faint wedge
+    float track = inBand * inSweep * (1.0 - depthK) * 0.20;
+    col = vec3(0.55, 0.08, 0.1);
+    a = track;
+    // the fill: bright at the edge, fading inwards, with a light running along it
+    float run = 0.5 + 0.5 * sin((f * 28.0 - u_a.w * 1.6) * 3.14159);
+    float fa = inBand * fill * pow(1.0 - depthK, 1.5) * (0.80 + 0.20 * run);
+    vec3 fc = mix(vec3(0.45, 0.02, 0.05), vec3(1.0, 0.16, 0.16), pow(1.0 - depthK, 1.2));
+    col = mix(col, fc, clamp(fa * 1.6, 0.0, 1.0));
+    a = max(a, fa);
+    // the outer edge line of the fill
+    float edge = cov(abs(r - R) - 2.2) * fill;
+    col = mix(col, vec3(1.0, 0.35, 0.3), edge);
+    a = max(a, edge);
+    // the head: a glow at the value
+    float hv = u_a.z * sweep;
+    float dh = abs(rel - hv) * 0.0174533 * r;
+    float head = exp(-dh * dh / 90.0) * inBand * step(0.001, u_a.z) * (1.0 - depthK * 0.7) * inSweep;
+    col = mix(col, vec3(1.0, 0.75, 0.7), clamp(head, 0.0, 1.0));
+    a = max(a, head * 0.9);
+    // the ticks outside the outline
+    float steps = u_t.x;
+    float tf = rel / sweep * steps;
+    float dt = abs(tf - floor(tf + 0.5)) * sweep / steps * 0.0174533 * r;
+    float major = step(abs(mod(floor(tf + 0.5), 2.0)), 0.5);
+    float tick = cov(dt - mix(0.8, 1.3, major)) * step(R + 8.0, r) * step(r, R + 14.0 + 7.0 * major) * inSweep * step(-0.0001, rel);
+    col = mix(col, vec3(0.92, 0.93, 0.96), tick * 0.8);
+    a = max(a, tick * 0.8);
+    // the thin white outline further out
+    float ol = cov(abs(r - (R + 22.0)) - 1.1) * inSweep;
+    col = mix(col, vec3(1.0), ol);
+    a = max(a, ol * 0.95);
+    gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
+}`;
+
+// ---- the Navi theme's music card
+const MUSICCARD = `// A glass music card (GLSL ES 1.00): a see-through rounded card (lighter at the top, clear at the bottom) with a thin bright border, a soft glow, a square for
+// the song's picture (a gradient tile with a halo; the head unit gives the app no cover picture) and a progress bar with a glowing knob. The map window is cut out
+// of it (u_hole, u_holeR). u_card: x, y, w, h, radius. u_art: x, y, size, -. u_bar: x0, x1, y, value 0..1. u_t: seconds. Straight alpha out.
+` + FX_COMMON + `uniform vec4 u_card;
+uniform vec4 u_art;
+uniform vec4 u_bar;
+uniform vec4 u_t;
+uniform vec4 u_hole;
+uniform float u_holeR;
+float sdBox(vec2 p, vec4 r, float rad) {
+    vec2 hs = r.zw * 0.5;
+    vec2 q = abs(p - (r.xy + hs)) - (hs - vec2(rad));
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - rad;
+}
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+void main() {
+    vec2 p = v_uv * u_size;
+    float d = sdBox(p, u_card, u_card.w * 0.0 + u_t.y);
+    float inCard = cov(d);
+    float ty = clamp((p.y - u_card.y) / u_card.w, 0.0, 1.0);
+    vec3 col = vec3(0.80, 0.84, 0.92);
+    float a = inCard * mix(0.17, 0.045, smoothstep(0.0, 1.0, ty));
+    // the border: bright at the top left, fading to the bottom right
+    float bt = cov(abs(d + 0.8) - 0.8);
+    float bk = 0.25 + 0.75 * clamp(1.0 - ((p.x - u_card.x) / u_card.z * 0.5 + ty * 0.7), 0.0, 1.0);
+    col = mix(col, vec3(1.0), bt * 0.8);
+    a = max(a, bt * bk * 0.55);
+    // a soft glow inside along the top edge
+    a += inCard * exp(-(p.y - u_card.y) / 14.0) * 0.05;
+    // the picture tile: a diagonal gradient with a halo round it
+    float da = sdBox(p, vec4(u_art.xy, u_art.z, u_art.z), 22.0);
+    float halo = exp(-max(da, 0.0) / 26.0) * 0.30 * inCard;
+    vec2 g = (p - u_art.xy) / u_art.z;
+    vec3 tile = mix(vec3(0.20, 0.30, 0.62), vec3(0.62, 0.16, 0.30), clamp(g.x * 0.7 + g.y * 0.6, 0.0, 1.0));
+    tile += vec3(0.20) * exp(-dot(g - vec2(0.3, 0.25), g - vec2(0.3, 0.25)) / 0.08);
+    float tl = cov(da);
+    col = mix(col, vec3(0.45, 0.45, 0.8), halo);
+    a = max(a, halo);
+    col = mix(col, tile, tl);
+    a = max(a, tl * 0.92);
+    float tb = cov(abs(da + 0.6) - 0.6);
+    col = mix(col, vec3(1.0), tb * 0.4);
+    // the progress bar
+    float bw = u_bar.y - u_bar.x;
+    float onx = step(u_bar.x, p.x) * step(p.x, u_bar.y);
+    float dbar = abs(p.y - u_bar.z);
+    float track = cov(dbar - 1.8) * onx;
+    float fx = u_bar.x + bw * u_bar.w;
+    float fill = cov(dbar - 2.2) * step(u_bar.x, p.x) * step(p.x, fx);
+    col = mix(col, vec3(1.0), track * 0.30);
+    a = max(a, track * 0.28);
+    col = mix(col, vec3(1.0, 0.30, 0.30), fill);
+    a = max(a, fill);
+    float kd = length(p - vec2(fx, u_bar.z));
+    float knob = cov(kd - 5.5);
+    float kglow = exp(-kd / 9.0) * 0.5;
+    col = mix(col, vec3(1.0, 0.4, 0.4), kglow);
+    a = max(a, kglow * step(0.001, u_bar.w));
+    col = mix(col, vec3(1.0), knob);
+    a = max(a, knob);
+    if (u_hole.z > 0.0) a *= clamp(sdBox(p, u_hole, u_holeR) + 0.5, 0.0, 1.0);
+    gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
+}`;
+
+module.exports = { musiccard: MUSICCARD, speedarc: SPEEDARC, lcside: LCSIDE, lcmid: LCMID, lcband: LCBAND, radar: RADAR, neonarc: NEONARC, neonlamp: NEONLAMP, creamdial: CREAMDIAL, dewdrops: DEWDROPS, slant: SLANT, stars: STARS, ringfx: RINGFX, beam: BEAM, rails: RAILS, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, aview: ALPINA, cmap: CMAP, cview: CVIEW, eside: ESIDE, wdial: WDIAL, wgauge: WGAUGE, gdial: GDIAL, segarc: SEGARC, artmask: ARTMASK, gaugemask: GAUGEMASK, pneedle: PNEEDLE, gpoly: GPOLY, csky: CSKY, neon: NEON, mrain: MRAIN, aclock: ACLOCK, mband: MBAND, adial: ADIAL, apanel: APANEL, efloor: EFLOOR, lstrip: LSTRIP, lgauge: LGAUGE, vdash: VDASH };

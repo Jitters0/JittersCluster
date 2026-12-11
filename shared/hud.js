@@ -84,6 +84,58 @@
  *             "panel" [[top x, y], [middle x, y], [bottom x, y], inset]: the dark panel inside the left scale (from
  *             inset px inside the line to that chevron edge; mirrored right) and BMW's red glow by the needle. A layout with "mapLive": true and no widget
  *             toggled on mapUp opens and closes the window by u_hole alone, without a rebuild
+ *   aview     effect layer; the whole Alpina theme (shaders.js ALPINA, layout made by tools/gen_alpina.py): the scales' line,
+ *             numbers' arc lengths, panels and wordmark in target px; the map window as fill ("hole", "holeWhen",
+ *             "holeOval" feather px), opened and closed live with "mapLive"
+ *   cmap      effect layer; the Concept theme's middle (shaders.js CMAP): black with "bars" (grey dashes); the map window as
+ *             fill ("hole", "holeWhen", "holeOval")
+ *   cview     effect layer; one of the Concept theme's gauges (shaders.js CVIEW, layout made by tools/gen_concept.py): "path"
+ *             (the glossy line), "flip", "ticks", "swoosh" and "miniBand" (depth bands by arc length), "panel", "quantity"
+ *             (speed | rpm), "steps" / "arcs" (value -> arc length), "miniArcs" (the little gauge's empty and full)
+ *   eside     effect layer; a side gauge: a thin open arc with inward ticks and a floating radial needle (shaders.js ESIDE, the ePower theme): "center", "radius",
+ *             "half", "start" / "sweep", "needle", "ticks", "block", "fill", "signal" with "min" / "max"
+ *   wdial     effect layer; a white analog dial with a notched red scale line (shaders.js WDIAL, the E46 theme): "rings", "start" / "sweep", "notch", "inner",
+ *             "zones", "band", "gap", "dashes", "cap", "needleLength", "needleColor", "signal" with "min" / "max"
+ *   wgauge    effect layer; a small white gauge with a scale arc, ticks, coloured blocks and a red needle (shaders.js WGAUGE, the E46 theme): "pivot", "arc", "ticks",
+ *             "blocks", "face" (omit: no face), "needle" { length, from, to, signal, min, max }, "pivotRadius"
+ *   segarc    effect layer; the Arc Digital theme's rev arc of slats (shaders.js SEGARC): "center", "radii", "tick", "zones", "angles", lit by the revs
+ *   creamdial effect layer; a cream-faced dial with a ticked band, a black fill and a red zone (shaders.js CREAMDIAL, the Cream theme): "dial" { center, radius, start, sweep, band [in, out, fill out], minors, majorEvery, red, shine (1) }, "signal", "min", "max" ({ metric, us }); the face turns dim amber at night (nightDim Auto, after sunset)
+ *   lcside    effect layer; a chevron scale of the Live Hybrid theme (shaders.js LCSIDE): "outline", "panel", "leaders", "focus", "lead", "width", "tickStep", "glow", "glowBox", "panelColor"
+ *   lcmid     effect layer; the dark middle display (LCMID): "poly", "color", "light"; the map window as fill ("hole", "holeWhen")
+ *   lcband    effect layer; a gauge band (LCBAND): "poly", "lines", "lineW", "double", "axis", "zones", "marks", "signal", "min", "max", "color", "track", "edgeDark"
+ *   musiccard effect layer; the Navi theme's glass music card (MUSICCARD): "card" { rect, radius, art, bar }, the map window as fill ("hole", "holeWhen")
+ *   speedarc  effect layer; the Navi theme's speed arc, a red wedge with a glowing head, ticks and a running light (shaders.js SPEEDARC): "arc" { center, radius, depth, start, sweep, ticks }, "signal", "min" / "max", "glide"
+ *   radar     effect layer; a radar-sweep rev gauge (shaders.js RADAR, the Radar theme): "radar" { center, radius }, "rpmMax" (10000); a load arc (powerPct) beyond the 7
+ *   neonarc   effect layer; a big thin neon ellipse arc (NEONARC): "ellipse" { center, axes, half, core }
+ *   neonlamp  effect layer; neon line drawings (NEONLAMP): "chains" [[[x, y, width, brightness (negative: amber)], ...], ...] (28 vertices in all), "rings" [[x, y, radius, width (100+: hexagon), brightness] x4], "fill" (8 corners), "haze" (0..1), "tint" (1: red instead of green, on radar / neonarc / neonlamp), "fps" (4: how often the breathing glow steps)
+ *   dewdrops  effect layer; rings of water drops round the speed (shaders.js DEWDROPS, the Dewdrop theme): "drops" { center, rings }, "rpmMax" (8000), "fps" (6: how often the drops step through their birth and fade)
+ *   slant     effect layer; a slanted glass panel right of a line (SLANT): "line" [x0, y0, x1, y1], "fill" [r, g, b, strength], "edge" [strength, width]
+ *   stars     effect layer; a night sky (shaders.js STARS, the Starlight theme): "sky" [y where it thins, y where it is gone, y of the bright top edge], "fps" (6: how often the twinkle steps)
+ *   ringfx    effect layer; the glowing ring round the speed (RINGFX): "ring" [centre x, centre y, radius, dark disc strength]
+ *   rails     effect layer; two thin rails into the ring on both sides, drawn by the shader (RAILS): "segs" four [x0, y0, x1, y1] of the left side, "red", "width"
+ *   beam      effect layer; a light curtain whose edge slides along "marks" [[thousand rpm, x], ...] with the revs (BEAM): "rail", "edge", "floor", "tip", "mirror", "red" [x of the 7, x of the 8] (violet, then red, over that stretch)
+ *   gdial     effect layer; a glass-ring dial with a blue needle and comet glow (shaders.js GDIAL, the Glass theme): "rings", "start" / "sweep", "tail", "majors" /
+ *             "minors" / "tickLen", "level" { radius, width, start, sweep, signal, min, max }, "redBand", "needle", "glow", "signal" with "min" / "max" ({ us, metric } or a number)
+ *   gpoly     effect layer; soft gradient polygons and glowing lines (shaders.js GPOLY, the Glass theme's road and brackets): "polys", "lines", the map window as "hole"
+ *   csky      effect layer; a night-city skyline with twinkling neon windows (shaders.js CSKY, the Neon City theme): "baseY", "building", "brightness",
+ *             "clear" (dimmed rectangles), "clearDim", "feather", the map window as "hole" / "holeWhen"
+ *   neon      effect layer; neon line segments and the slanted rev strip (shaders.js NEON): "lines" [{ seg, color, half }], "strip" { rect, cells, slant, gap,
+ *             orange, magenta, max }
+ *   mrain     effect layer; falling glyph columns (shaders.js MRAIN, the Digital Rain theme): "cell" [w, h], "color", "brightness", "clear" (dimmed
+ *             rectangles), "clearDim", "feather", "tail", "speedGain" (the rain runs faster with the speed), "heat" { at: [amber from, red from] (fractions of the redline), mid, hot, rush } (the rain turns amber then red with the revs)
+ *   aclock    effect layer; an analog clock (shaders.js ACLOCK): "radius", "tick" [length, half width, fine tick length], "hands", "ticks" (rgb); it follows the
+ *             clock and the "timeZone" setting
+ *   mband     effect layer; the M Digital theme's two curved rev bands, brackets and divider (shaders.js MBAND): "band" (the left band's
+ *             centre line, bottom to top), "axis" (the mirror x), "halfWidth", "inner", "lines", "redFrom", "tickSpacing", "edge", "orange", "fill"
+ *   adial     effect layer; a round analog dial (shaders.js ADIAL, the Classic theme): "radius", "hub", "start" / "sweep", "majors" / "minors" /
+ *             "tickLen", "redFrom", "needle", "ring", "bezelColor", "innerDisc" [radius fraction, r, g, b], "shadow" [strength, margin deg, soft deg, arc 0 | 1] (the face goes dark between the start of the scale and the needle; arc 1 makes the face an arc), colours; "signal" with "min" / "max" (each a number or { us, metric })
+ *   apanel    effect layer; the Classic theme's lit display in the middle (shaders.js APANEL): "rect", "radius", "top" / "bottom", "ribs"
+ *   efloor    effect layer; the Eco theme's glowing perspective floor (shaders.js EFLOOR): "vp" [x, y] the vanishing point, "half" its
+ *             half width at the layer's bottom, "color" / "glow" (rgb)
+ *   lstrip    effect layer; the Live Cockpit theme's bottom strip (shaders.js LSTRIP): "strip", "dividers", "blue" / "red" (gradients),
+ *             the Waze map's window "win" cut see-through while "holeWhen" (mapUp) is on
+ *   lgauge    effect layer; one of the Live Cockpit theme's gauges (shaders.js LGAUGE, layout made by tools/gen_live.py): "outer",
+ *             "inner", "band" (outlines), "ticks", "marks", "scale" (value -> row of the band's cut), "quantity" (speed | rpm), "bar"
  *   vdash     effect layer; the whole Vector theme (shaders.js vdash, layout made by design/gen_vector.py): "tach" [cx, cy,
  *             inner r, outer r, start deg, sweep deg, segments] (revs 0..VDASH_RPM), "segs" (the bracket lines, at most
  *             20: [x0, y0, x1, y1, width, brightness 0..1]), "rings" (at most 4: {cx, cy, r, signal, min, max, color
@@ -218,7 +270,7 @@
  *             ("own"), all on the first connection with room for them; past 28 layers in all they share one. Drawn on the
  *             CPU once; while the car stands (under 3 km/h) a few bulbs dim for a moment (at most 4 redraws a second, only
  *             those bulbs' rects sent), moving nothing changes. The rebuild log line "holiday lights" gives its boxes.
- * Text "colorBy": "verdict" colours it by the last shift's grade. Text "near": ["speed" | "rpm", i] turns it
+ * Text "colorBy": "verdict" colours it by the last shift's grade. Text "near": ["speed" | "speed9" (the Live Cockpit's nine labels) | "rpm", i] turns it
  * "nearColor" (fg) while scale label i is the one nearest the value (BMW lights up the label by the needle).
  *
  * rpm is smoothed (a 120 ms filter, and the readout moves in 50 rpm steps only when it changes by 40 or
@@ -228,7 +280,7 @@
  *
  * Text tokens: {{speed}} {{u:speed}} {{oil}} {{coolant}} {{boost}} {{u:boost}} {{rpm}}
  * {{gear}} (P / R / N, D3 / S3 / M3 by the shifter programme, or just 3 when the selector position is unknown), {{gearnum}} (3, or P / R / N)
- * {{spd:<i>}} (speed scale label i of SPEED_SCALE: 0..200 mph, 0..320 km/h) {{range}} {{u:distLc}} (mi, km) {{u:dist}} (MI, KM) {{ambient}} (outside, signed: +75) {{u:speedLc}} (mph, km/h) {{speed2}} {{u:speed2Lc}} {{u:speed2}} (the speed in the other unit) {{mediaTitle}} {{mediaArtist}} {{mediaElapsed}} {{mediaLeft}} (now playing, HmiMediaState; empty without) {{ampmLc}} (am, pm) {{torque}} {{u:torque}} (lb-ft, Nm) {{torquePct}} {{powerPct}} (% of config.engine's peak) {{boostHi}} {{boostMid}}
+ * {{spd:<i>}} (speed scale label i of SPEED_SCALE: 0..200 mph, 0..320 km/h) {{range}} {{u:distLc}} (mi, km) {{u:dist}} (MI, KM) {{ambient}} (outside, signed: +75) {{u:speedLc}} (mph, km/h) {{speed2}} {{u:speed2Lc}} {{u:speed2}} (the speed in the other unit) {{gearN}} (P R N or the gear number) {{odo}} (the car's total distance; -- until a reading exists) {{rpmK}} (the revs in whole thousands) {{rpmH}} (in hundreds) {{mediaTitle}} {{mediaArtist}} {{mediaElapsed}} {{mediaLeft}} (now playing, HmiMediaState; empty without) {{ampmLc}} (am, pm) {{torque}} {{u:torque}} (lb-ft, Nm) {{torquePct}} {{powerPct}} (% of config.engine's peak) {{boostHi}} {{boostMid}}
  * (gauge labels for 1.4 / 0.7 bar in the display unit) {{stage}} (P R N, D / S / M by the shifter programme) {{gearInD}} (gear number while in D) {{mode}} (COMFORT, SPORT, SPORT PLUS, SPORT INDIVIDUAL, ECO PRO, ...)
  * {{temp:<deg C>}} (that temperature in the display unit, °F rounded to 10, for gauge labels) {{setup:engine|chassis|steering|gearbox}} (what that part is set to in the drive mode now)
  * {{time}} {{ampm}} {{u:temp}} (°F / °C) {{gLat}} {{gLong}} (g, 2 decimals) {{gSide}} ("0.42 L", "0.42 R")
@@ -275,6 +327,11 @@ const Car = require('./kit/car');
 const Waze = require('./waze');
 const Screen = require('./screen');
 const badges = require('./badges');
+const { Logos } = require('./logos');
+const { SafeStart } = require('./safe_start');
+const data = require('./hud_data');
+const zlibInflate = require('zlib').inflateSync;
+const { fit: pngFit } = require('./png');
 const Runs = require('./runs');
 const tz = require('./tz');
 const holidays = require('./holidays');
@@ -295,7 +352,7 @@ const CLAIM_MS = 1000;
 
 const BOOST_SCALE = { factor: 0.01, offset: 0, invalid: 255 }; // see header comment
 // the widget types drawn as pixels (image layers, packed into sheets unless "own": true); the rest are shaders
-const IMAGE_TYPES = { text: true, scale: true, stripe: true, badge: true, gridlabels: true, icon: true, swatchimg: true, nav: true, garland: true };
+const IMAGE_TYPES = { lamp: true, badgemark: true, text: true, scale: true, stripe: true, badge: true, gridlabels: true, icon: true, swatchimg: true, nav: true, garland: true };
 const STATUS_ASK_MS = 2000;      // after a rebuild: ask cluster-render for its own status text
 // an image layer is "stalled" until its first pixels reach cluster-render, which after a rebuild takes a second or two
 // through the upload budget: normal. Only one still stalled this long is logged as a problem (and its recovery)
@@ -306,19 +363,40 @@ const MAX_CONN = 4;              // connections a layout may ask for ("conn"): 3
 // theme's window): the themes' windows were drawn around it, so a hosted map shows that same part, 1:1 where it fits.
 const MAP_SLOT = [416, 120, 1088, 480];
 const PIXEL_BYTES = 16 * 1024 * 1024;   // cluster-render's pixel memory for every app's images together (CompositorLimits.pixel_bytes)
+const MAP_RECT = [416, 120, 1088, 480];   // where Waze on Cluster draws the map on the panel (waze-on-cluster README, Map size)
+const GEAR_WIN = { x: 1380, y: 660, w: 80, h: 60 };   // BMW's gear letter at the panel's bottom right: no sheet reaches over it
+const PACK_JOIN_PX = 40000;      // free image widgets are joined into one sheet while the extra pixels stay under this (a layer costs the display about as much)
+const PACK_FORCE_PX = 250000;     // ... but not for more extra pixels than this, unless the layers would not fit at all
+const PACK_SOFT_LAYERS = 24;     // and while the layout has more layers than this, whatever the extra pixels
+const DEFAULT_WASTE = 3;         // a layout without "packWaste": a sheet's box stays within this many times its members' area
 const SHEET_AREA_FRAC = 4;       // the first sheet size limit: 1/4 of the target area (see the header)
+const CHARGE_MIN_RATE = 0.15;    // %/min of battery charge gained while parked that counts as charging (about 1 kW on 12 kWh)
+const CHARGE_WINDOW_MS = 180000, CHARGE_SPAN_MS = 60000;   // the charge readings kept, and the least span a rate is worked out over
+const RECUP_NM = 60;             // engine drag torque (Nm) that stands for full recharging (an estimate)
+const RECUP_G = 0.35;            // braking g that stands for full recharging when there is no torque reading
+const AUTO_REBUILD_GAP_MS = 30000;   // rebuilds nobody asked for (night colours, the Waze map coming and going, charging, hybrid state) come at most this often while the car moves: each one draws every layer again
+const BOOST_POLL_MS = 1000;      // the engine unit's boost read (only while the car's own sport display sends none): at most once a second
+const RESET_BACK_MS = 18000;     // restartCluster: how long the cluster unit takes to start again before we draw on it
+const RESTART_MS = 4000;         // restartCluster: how long our layers stay gone (the service lets go of a closed client's content after about 3 s)
+const TICK_RATES = { smooth: 50, balanced: 80, light: 125 };   // updateRate: 20, 12 or 8 a second
 const TICK_MS = 50;              // 20 Hz: shift bar and gauges
+// the themes whose shaders do the most work per pixel redraw no faster than this (ms between updates), whatever "updateRate" says: the cluster's GPU
+// keeps up (Alpina, Concept and Live Cockpit made it flash / go black)
+const HEAVY_TICK = { alpina: 125, concept: 125, live: 125, e46: 100, glass: 100, mdigital: 100, neon: 100, livehyb: 100 };
 const TEXT_MS = 200;             // text re-draws at most 5 times a second (what BMW's own readouts do)
 const TARGET_SIZES = { hud: [800, 480], panel: [1920, 720] };
 const MODE_KEY = { comfort: 'inComfort', sport: 'inSport', eco: 'inEco' };
 // a plug-in hybrid's eDrive mode (issue #31; the idea from FDX100's KurdBimmer Themes): its own theme when the driver
-// picked one ("In Hybrid" / "In Electric", Cluster Themes), else the drive mode's
+// picked one ("In Hybrid" / "In Electric", Cluster Themes), else the drive mode's. JittersCluster keeps this, read from
+// the car's own PHEV mode signal, and leaves out KurdBimmer's guess from the engine speed (both used the same settings).
 const PHEV_KEY = { hybrid: 'inHybrid', electric: 'inElectric' };
+const SAFE_FALLBACK = 'minimal';   // what a theme still locked by safe_start.js shows instead (the lightest theme)
+const BADGE_LOGO_SCALE = 0.55;   // a badge logo fills this much of its spot's height (and, alone, of its width), centred
 const TYRE_CORNERS = ['FL', 'FR', 'RL', 'RR'];
 // the HUD's place (the page's Position tab): settings that move / scale the layers already there, no rebuild
 const PLACE_KEYS = ['hudX', 'hudY', 'hudScale'];
 // settings that only change what a text shows (the next tick paints it), no rebuild
-const LIVE_KEYS = ['warnOil', 'warnCoolant', 'warnBoost', 'badge', 'badgeBMW', 'gFlipLat', 'gFlipLong', 'gRange', 'gTrail'];
+const LIVE_KEYS = ['warnOil', 'warnCoolant', 'warnBoost', 'badge', 'badgeBMW', 'badgeStyle', 'gFlipLat', 'gFlipLong', 'gRange', 'gTrail'];
 // g (after cauliflowermossgrape's G-Force, MIT, idea only): a sample over G_BAD is a bad reading, not a corner;
 // the rest are averaged over G_AVG_MS so kerbs and potholes don't throw the dot about
 const G_BAD = 3;
@@ -347,6 +425,7 @@ const TILE_MAX = 14;       // half a flash: red, then the normal colour
 const MVIEW_RPM = 8000;            // the M view theme's rev scale: 0..8
 const MVIEW_SPEED = { us: 200, metric: 330 };
 const VDASH_RPM = 8000;            // the Vector theme's rev counter: 0..8
+const LIVE_SPEED = { us: [0, 20, 40, 60, 80, 100, 120, 160, 200], metric: [0, 40, 80, 120, 160, 200, 240, 280, 320] };   // the Live Cockpit's speed labels
 const MEDIA_IF = 'de.bmw.infotainment.hmi.hmimediastate.HmiMediaState';   // the head unit's now playing (front)
 const MEDIA_TYPES = { 1: 'ARTIST', 2: 'ALBUM', 3: 'TITLE' };
 /** A song's text for the baked fonts: accents dropped, curly quotes and dashes made plain, the rest left out. */
@@ -525,6 +604,8 @@ class HudApp {
         this.label = this.config.statusName || 'HUD';
         this.layoutTheme = null;         // the active layout's own theme, if it has one
         this.layouts = new Layouts(ctx.dataDir, this.log, this.size);
+        this.safe = new SafeStart(ctx.dataDir, ctx.settings.file, this.log);   // the heavy themes stay locked for the first start (safe_start.js)
+        this.logos = new Logos(ctx.dataDir, this.log);        // the owner's badge logo PNGs (logos.js)
         this.widgets = new Map();        // widget.id -> { w, ref, sheet | null, last, lastPaint }
         this.sheets = [];                // the packed image layers: { ref, klass, z, x, y, w, h, members, buf }
         this.boostFes = null; this.boostFesAt = 0;    // bar, from the sport display signal
@@ -578,7 +659,7 @@ class HudApp {
         this.mapLayout = false;          // the active layout has a map window (a widget with holeWhen "mapUp")
         // the Waze map inside the theme (Cluster Themes, config.waze; waze.js): "mapUp" is on while it shows
         this.waze = this.config.waze ? new Waze(Object.assign({ dataDir: ctx.dataDir }, this.config.waze), this.log, () => this._guard('waze', () => {
-            if (this.mapLayout && this.setting('mapUp') !== this.mapShown) { if (this.mapLive) this._mapLive(); else this._rebuild(); } else this._status();
+            if (this.mapLayout && this.setting('mapUp') !== this.mapShown) { if (this.mapLive) this._mapLive(); else this._autoRebuild('Waze map ' + (this.setting('mapUp') ? 'up' : 'gone')); } else this._status();
         })) : null;
         this.mapShown = false;           // "mapUp" when the layout was built (or last opened / closed, mapLive)
         this.mapLive = false;            // the active layout opens and closes its map window without a rebuild
@@ -728,6 +809,9 @@ class HudApp {
     /** A setting's value, or its default when the saved value isn't one the schema allows. */
     setting(key) {
         // "mapUp": not saved, the Waze map is showing inside the theme now (the setting on, waze.js says so)
+        // "centre": not saved, what the middle of a theme shows now: the Waze map, the charging view or the clock
+        if (key === 'centre') return this.setting('mapUp') ? 'map' : this.charging === true ? 'charging' : 'clock';
+        if (key === 'charging') return this.charging === true;
         if (key === 'mapUp') return !!(this.waze && this.waze.up && this.ctx.settings.get('mapInTheme') === true);
         // "ribScale": not saved, the Ribbon's scale numbers to show: thousands on the bar, "c" while the camera dip is on
         if (key === 'ribScale') return String(this._barMax() / 1000) + (this._cameraOn() ? 'c' : '');
@@ -874,10 +958,13 @@ class HudApp {
         c.on('ready', () => {
             this.log.info('cluster-render ready' + tag + ' (backend=' + c.backend + (c.hostLayers ? ', hosts from layers' : '') + ')');
             if (ci === 0 && this.waze && this.target === 'panel') this.waze.hosting(c.hostLayers === true);
-            if (ci === 0) this._rebuild(); else this._status();
+            // every (re)connect draws the layout again: the map host (_mapHost) is only set up by a rebuild
+            if (ci === 0) this._rebuild(this.everReady ? 'cluster-render came back' : 'start'); else this._status();
+            if (ci === 0) this.everReady = true;
         });
         c.on('disconnected', () => {
-            this.log.warn('cluster-render disconnected' + tag + ', client will retry');
+            this.dropCount = (this.dropCount || 0) + 1;
+            this.log.warn('cluster-render disconnected' + tag + ', client will retry (' + this.dropCount + ' so far)');
             if (ci === this.hostCi && this.waze) this.waze.hostState(null);
             this._status();
         });
@@ -966,11 +1053,16 @@ class HudApp {
         this.log.info('connecting to cluster-render at ' + this.socketPath);
         this.started = true;
         this.clients.forEach((c) => c.connect());
-        this.tickTimer = setInterval(() => this._guard('tick', () => this._tick()), TICK_MS);
+        // the update rate is a setting ("updateRate"): fewer redraws on the cluster's GPU, at the cost of a steppier needle
+        const tickLoop = () => {
+            this._guard('tick', () => this._tick());
+            this.tickTimer = setTimeout(tickLoop, Math.max(TICK_RATES[this.setting('updateRate')] || TICK_MS, HEAVY_TICK[this.activeName] || 0));
+        };
+        this.tickTimer = setTimeout(tickLoop, TICK_MS);
         // Auto theme: check for sunrise / sunset once a minute; the status line too
         this.themeTimer = setInterval(() => this._guard('theme check', () => {
             if (this._themeName() !== this.themeName || this._nightDim() !== this.nightOn || this._hudHoliday() !== (this.hudHoliday || null) ||
-                this._holidayNow() !== (this.holidayAt || null)) this._rebuild();
+                this._holidayNow() !== (this.holidayAt || null)) this._autoRebuild('night colours / holiday');
             this._status();
             if (this.client.ready) this.client.status();      // the scene ids (scenesApart) can change: guard, update
         }), 60000);
@@ -1047,7 +1139,7 @@ class HudApp {
         } catch (e) { this.log.info('engine unit boost off: ' + (e && e.message || e)); return; }
         this.dmeTimer = setInterval(() => this._guard('engine unit boost', () => {
             const now = Date.now();
-            const wantBoost = hasBoost && this.needsBoost && now - this.boostFesAt >= FRESH_MS;
+            const wantBoost = hasBoost && this.needsBoost && now - this.boostFesAt >= FRESH_MS && now - (this.boostAsk || 0) >= BOOST_POLL_MS;
             const wantIntake = hasIntake && this.needsIntake && now - intakeAsk >= 2000;   // a temperature: every 2 s is plenty
             const wantHv = this.needsHv && now - hvAsk >= (hvMiss >= 3 ? HV_RETRY_MS : HV_EVERY_MS);
             const wantFuel = this.needsFuel && now - fuelAsk >= (fuelMiss >= 3 ? FUEL_RETRY_MS : FUEL_EVERY_MS);
@@ -1070,6 +1162,7 @@ class HudApp {
                     if (isNum(v)) {
                         if (hvMiss >= 3 || !isNum(this.hvSoc)) this.log.info('hybrid battery: ' + v.toFixed(1) + ' % from the battery unit (SME 0x07, DDBC)');
                         this.hvSoc = v; this.hvSocAt = Date.now(); hvMiss = 0;
+                        this._chargeUpdate(this.hvSocAt, v);
                     } else if (++hvMiss === 3) {
                         this.log.info('hybrid battery: no answer from the battery unit (' + ((rd.raws[rd.key(HV_SOC)] || {}).why || '?') + '); asked once a minute');
                     }
@@ -1080,6 +1173,7 @@ class HudApp {
                     if (isNum(t)) { this.intakeDme = t; this.intakeDmeAt = Date.now(); }
                 }
                 if (!wantBoost) return;
+                this.boostAsk = now;
                 if (now - baroAt > 60000 && Array.isArray(dme.baro)) {
                     baroAt = now;
                     const b = await rd.value('baro', dme.baro);
@@ -1092,7 +1186,8 @@ class HudApp {
     }
 
     stop() {
-        clearInterval(this.tickTimer);
+        clearTimeout(this.tickTimer);
+        clearTimeout(this.restartT);
         clearInterval(this.themeTimer);
         clearInterval(this.statusTimer);
         clearInterval(this.dmeTimer);
@@ -1141,6 +1236,27 @@ class HudApp {
         return a;
     }
 
+    /**
+     * A baked one-channel picture (hud/art/<name>.json { w, h, z }) as an R8 asset on a connection, kept like the glyph atlases
+     * (the client sends it again after a reconnect; the cache is cleared with them). Null when it is missing or refused.
+     */
+    _art(name, ci) {
+        const key = 'art:' + ci + ':' + name;
+        if (this.atlases.has(key)) return this.atlases.get(key);
+        const d = data.json('art/' + name + '.json');
+        if (!d || !d.z) { this.log.warn('art "' + name + '" is missing from hud/art'); return null; }
+        const px = zlibInflate(Buffer.from(d.z, 'base64'));
+        if (px.length !== d.w * d.h) { this.log.warn('art "' + name + '": size does not match'); return null; }
+        const c = this._clientAt(ci);
+        const ref = c.asset({ target: this.target, format: 'r8', w: d.w, h: d.h, sampling: 'bilinear' });
+        if (!ref) { this.log.warn('art "' + name + '": asset refused (' + d.w + 'x' + d.h + ')'); return null; }
+        c.pixels(ref, null, px);
+        const a = { ref, c, ci, bytes: d.w * d.h * 2 };
+        this.atlases.set(key, a);
+        this.log.info('art "' + name + '": ' + d.w + 'x' + d.h + ' R8 asset, ' + mib(a.bytes) + ' of pixel memory');
+        return a;
+    }
+
     _atlasBytes() {
         let n = 0;
         this.atlases.forEach((a) => { n += a.bytes; });
@@ -1186,6 +1302,38 @@ class HudApp {
     /** fn(text) whenever the status line changes. */
     onStatus(fn) { this.statusListeners.push(fn); if (this.lastStatus) fn(this.lastStatus); }
 
+    /**
+     * A warning lamp of the Arc Digital theme ("lamp" widgets), lit by what the car does:
+     *   brake  braking (the car slows at 0.2 g or more)           abs     hard braking (0.65 g or more)
+     *   oil    the oil over its limit (Alerts tab)                 engine  the coolant over its limit, or the revs at the redline
+     *   battery  the hybrid battery under 15 %                     key     the car is ready (ignition on or moving)
+     *   gP gR gN gD  the gear selector is in P / R / N / D (the Cream theme's gear boxes)
+     *   maint  a tyre under 1.7 bar (when the car reports them)    eps     moving on the electric motor alone (engine off)
+     */
+    _lamp(id) {
+        const d = this.car.data(), num = (v) => (isNum(v) ? v : null);
+        const g = this._raw('gLong'), rpm = this._raw('rpm'), sp = this._raw('speed');
+        switch (id) {
+            case 'brake': return isNum(g) && g <= -0.2;
+            case 'abs': return isNum(g) && g <= -0.65;
+            case 'oil': { const lim = this.setting('warnOil'), v = this._raw('oil'); return lim > 0 && isNum(v) && v >= lim; }
+            case 'engine': {
+                const lim = this.setting('warnCoolant'), v = this._raw('coolant'), red = this.setting('redline');
+                return (lim > 0 && isNum(v) && v >= lim) || (isNum(rpm) && red > 0 && rpm >= red - 100);
+            }
+            case 'battery': { const v = this._raw('hvSoc'); return isNum(v) && v < 15; }
+            case 'key': return (this.vstate && isNum(this.vstate.state) ? this.vstate.state >= 7 : false) || (isNum(rpm) && rpm > 0) || (isNum(sp) && sp > 0) || !!d.demo;
+            case 'maint': return TYRE_CORNERS.some((k) => { const v = this._tyre('p', k); return isNum(v) && v > 0.3 && v < 1.7; });
+            case 'gP': case 'gR': case 'gN': case 'gD': return d.stage === id.charAt(1) || (id === 'gD' && d.stage === 'S');
+            case 'eps': return isNum(rpm) && rpm < 150 && isNum(sp) && sp > 3;
+            default: return false;
+        }
+    }
+
+    /** Whether a theme is locked now (the first start after an installation, safe_start.js). */
+    themeLocked(name) { return !!(this.safe && this.safe.isLocked(name)); }
+    lockText() { return this.safe ? this.safe.text() : ''; }
+
     /** The layout name to show now: per drive mode when that's on and known, else the plain setting. */
     _layoutName() {
         if (this.screen && this.screen.yielded) return 'off';
@@ -1195,6 +1343,10 @@ class HudApp {
     }
     /** The layout the driver picked for now, before anything that makes us step aside. */
     _chosenName() {
+        const n = this._chosenNameRaw();
+        return this.safe && this.safe.isLocked(n) ? SAFE_FALLBACK : n;       // a locked theme is never drawn (safe_start.js)
+    }
+    _chosenNameRaw() {
         if (this.setting('byMode') === true && this.drivePhev) {
             const v = this.setting(PHEV_KEY[this.drivePhev]);
             if (v && v !== 'same') return v;
@@ -1239,6 +1391,7 @@ class HudApp {
     }
     /** The vehicle state changed: drop at switch-off, build again once it is back to normal. */
     _vehicleState() {
+        if (this.safe) this.safe.carOn(this.vstate.state);
         if (this.vstate.drop()) this._rebuild();
         else if (!this.vstate.hold() && (this.vehHeld || this.vehPending)) this._rebuild();
         else this._status();
@@ -1315,6 +1468,7 @@ class HudApp {
     }
 
     statusText() {
+        if (this.restarting) return this.label + ': restarting the cluster' + (this.restartNote ? ' (' + this.restartNote + ')' : '');
         if (!this.client.ready) {
             let there = false;
             try { there = fs.existsSync(this.socketPath); } catch (e) { /* treat as missing */ }
@@ -1323,7 +1477,7 @@ class HudApp {
         if (this.problem) return this.label + ': ' + this.problem;
         const byMode = this.setting('byMode') === true;
         const mode = byMode ? (this.driveRaw ? ' (drive mode not recognised: the car sends ' + this.driveRaw + ')'
-            : this.driveMode ? ' (' + MODE_NAME[this.driveMode] + ')' : ' (drive mode not seen yet)') : '';
+            : this.driveMode ? ' (' + MODE_NAME[this.driveMode] + (this.drivePhev ? ', ' + this.drivePhev : '') + ')' : ' (drive mode not seen yet)') : '';
         const what = this.target === 'panel' ? 'cluster' : 'HUD';
         if (this.activeName === 'off' && this.vehHeld) return this.label + ' paused: the car is off or switching on / off (vehicle state ' + this.vstate.text() + '); it comes back when the car is on';
         if (this.activeName === 'off' && this.claimBy) return this.label + ' off: ' + this.claimBy.charAt(0).toUpperCase() + this.claimBy.slice(1) + ' has the HUD; it comes back when that app lets go';
@@ -1342,9 +1496,19 @@ class HudApp {
         return this.label + ' on' + mode + ': ' + name + ' layout, ' + theme + ' theme' + auto + layers + demo + drawn;
     }
 
+    /** "; 5 redraws in 10 min (last: Waze map up), 3 connection drops": only once it is more than a theme change or two, for a bug report. */
+    _churnText() {
+        const log = (this.rebuildLog || []).filter((r) => Date.now() - r.t < 600000);
+        const parts = [];
+        if (log.length >= 4) parts.push(log.length + ' redraws in 10 min (last: ' + log[log.length - 1].why + ')');
+        if ((this.dropCount || 0) >= 2) parts.push(this.dropCount + ' connection drops');
+        return parts.length ? '; ' + parts.join(', ') : '';
+    }
+
     _status() {
         // the Waze map's state rides along while that setting is on (and redraws the page's Map tab when it changes)
-        const s = this.statusText() + (this.waze && this.setting('mapInTheme') === true ? '; Waze: ' + this.waze.info().text : '');
+        const s = this.statusText() + (this.waze && this.setting('mapInTheme') === true ? '; Waze: ' + this.waze.info().text : '')
+            + this._churnText();
         const d = this.modeDiagLines().join('\n');
         if (s === this.lastStatus && d === this.lastDiag) return;
         this.lastStatus = s; this.lastDiag = d;
@@ -1449,11 +1613,109 @@ class HudApp {
     /** Night colours now: Cluster Themes' "nightDim" on Auto, a theme of the layout's own, and the sun down. */
     _nightDim() {
         if (!this.ctx.settings.item('nightDim') || this.setting('nightDim') !== 'auto' || !this.layoutTheme) return false;
+        if (process.env.KB_NIGHT) return true;        // the bench: KB_NIGHT=1 shows the night colours
         return sun.isNight(Date.now(), ...this._sunPlace());
     }
 
     /** Start the shift-light test: the rpm the lights, bars and readouts see climbs to the shift point and holds there
      *  (about 4 s). Only while the car stands (or on demo data). Returns false when it can't run now. */
+    /**
+     * "Restart cluster", as BimmerCode restarts it: our layers go (so cluster-render lets go of the display and nothing of ours
+     * is mapped when the cluster restarts), then the cluster's control unit is reset over the head unit's diagnostic link
+     * (kit/cluster-reset.js: UDS ECUReset to 0x60), then, once it is back, the connections open again and the theme is drawn from
+     * scratch. Only while the car stands still: the cluster is dark for several seconds. When the cluster can't be reached
+     * (no diagnostic link), only the drawing restarts. Returns false when it is refused (moving, or already running).
+     */
+    restartCluster() {
+        if (this.restarting || !this.started) return false;
+        const d = this.car.data();
+        if (!d.demo && (!isNum(d.speed) || d.speed > 2)) return false;      // moving, or the speed is unknown
+        this.restarting = true;
+        this.restartNote = '';
+        this.log.info('restart cluster: dropping every layer, then resetting the cluster unit');
+        this._guard('restart', () => {
+            this._layerRefs().forEach((r) => r.c.drop(r.ref));
+            this.placed = [];
+            this.widgets.clear();
+            this.sheets = [];
+            this.pixelBytes = 0;
+            this.layerStates.clear();
+            this.stallTimers.forEach((t) => clearTimeout(t)); this.stallTimers.clear();
+            clearTimeout(this.statusAskT); this.statusAskT = null;
+            this.atlases.clear();
+            if (this.gEnvTex) this.gEnvTex.clear();
+            this.clients.forEach((c) => c.close());
+        });
+        const back = (ms, note) => {
+            this.restartNote = note;
+            this.restartT = setTimeout(() => {
+                this.restartT = null;
+                this.restarting = false;
+                this.log.info('restart cluster: connecting again');
+                this._guard('restart connect', () => this.clients.forEach((c) => c.connect()));
+                this._status();
+            }, ms);
+        };
+        this.restartT = setTimeout(() => {
+            // our layers have been gone for RESTART_MS: the display let go of them. Now the unit.
+            let reset;
+            try { reset = require('./kit/cluster-reset').resetCluster(this.ctx.signals, this.log); } catch (e) { reset = Promise.reject(e); }
+            Promise.resolve(reset).then((r) => {
+                this.log.info('restart cluster: reset sent to the cluster unit (' + r.answer + '), back in ' + RESET_BACK_MS / 1000 + ' s');
+                back(RESET_BACK_MS, 'cluster unit: ' + r.answer);
+            }).catch((e) => {
+                this.log.warn('restart cluster: could not reach the cluster unit (' + (e && e.message || e) + '); only the drawing restarts');
+                back(1000, 'cluster unit not reached');
+            });
+        }, RESTART_MS);
+        this._status();
+        return true;
+    }
+
+    isRestarting() { return this.restarting === true; }
+
+    /**
+     * "Clean RAM" (the Settings tab), once after the install: frees what the app itself holds: the loaded font atlases, the decoded
+     * logos, the glyph atlas assets, its readings history and drive log, then draws the theme again (a Node garbage collection
+     * on top where the runtime allows one). An app can't free the head unit's other memory (that takes root). Returns the app's
+     * memory use { before, after } in MB, or null when it was used before.
+     */
+    cleanRam() {
+        if (!this.safe || this.safe.ramCleaned || this.cleaningRam) return null;
+        this.cleaningRam = true;
+        const mb = () => Math.round(process.memoryUsage().heapUsed / 1048576);     // the JS heap: what the app itself holds
+        const before = mb();
+        this.log.info('clean RAM: the app holds ' + before + ' MB of heap, freeing what it can');
+        this._guard('clean ram', () => {
+            textRaster.clearCache();
+            this.logos.cache = {}; this.logos.scanAt = 0;
+            this.atlases.clear();
+            if (this.gEnvTex) this.gEnvTex.clear();
+            this.hvHist = []; this.rebuildLog = []; this.modeDiag = {}; this.modeDiagLogged = {};
+            this._rebuild('clean RAM');
+        });
+        const done = (note) => {
+            const after = mb();
+            this.ramBefore = before; this.ramAfter = after;
+            this.safe.markRamCleaned(Math.max(0, before - after));
+            this.cleaningRam = false;
+            this.log.info('clean RAM: heap ' + before + ' MB -> ' + after + ' MB' + note);
+            this._status();
+        };
+        setTimeout(() => {
+            // a garbage collection by hand: the runtime isn't started with --expose-gc, but V8 can be told to hand out gc() at run time
+            let note = '';
+            try {
+                let gc = global.gc;
+                if (typeof gc !== 'function') { require('v8').setFlagsFromString('--expose_gc'); gc = require('vm').runInNewContext('gc'); }
+                gc(); gc(); note = ' (collected)';
+            } catch (e) { note = ' (no collection: ' + e.message + ')'; }
+            done(note);
+        }, 2500);
+        return { before };
+    }
+    cleaningRamNow() { return this.cleaningRam === true; }
+
     testShift() {
         const d = this.car.data(), sp = d.speed;
         if (isNum(sp) && sp > 3 && !d.demo) return false;
@@ -1710,6 +1972,7 @@ class HudApp {
             return this.car.data().demo ? 31 : null;
         }
         if (name === 'rpm' && isNum(this.rpmF)) return this.rpmF;
+        if (name === 'recup') return isNum(this.recupPct) ? this.recupPct : null;
         if (name === 'hvSoc') return isNum(this.hvSoc) && Date.now() - this.hvSocAt < HV_STALE_MS ? this.hvSoc : this.car.data().demo ? 64 : null;
         if (name === 'fuel' || name === 'range' || name === 'ambient') {
             // the kit's demo drive has none of these: made-up but steady values while it runs
@@ -1753,6 +2016,11 @@ class HudApp {
         const v = this._raw('speed');
         if (!isNum(v)) return null;
         const us = this.setting('units') === 'us';
+        if (kind === 'speed9') {        // the Live Cockpit's nine labels (0 .. 200 mph, the numbers evenly spaced, not the values): the nearest one
+            const tbl = us ? LIVE_SPEED.us : LIVE_SPEED.metric, x = us ? v * 0.621371 : v;
+            for (let i = 0; i < tbl.length - 1; i++) if (x <= tbl[i + 1]) return Math.round(i + Math.max(0, (x - tbl[i]) / (tbl[i + 1] - tbl[i])));
+            return tbl.length - 1;
+        }
         return Math.round(scaleFrac(us ? v * 0.621371 : v, SPEED_SCALE[us ? 'us' : 'metric']) * 8);
     }
 
@@ -1781,6 +2049,16 @@ class HudApp {
         if (tok.indexOf('tyreT:') === 0) { const v = this._tyre('t', tok.slice(6)); return isNum(v) ? String(Math.round(usT ? v * 9 / 5 + 32 : v)) : '--'; }
         switch (tok) {
             case 'u:pressure': return usP ? 'psi' : 'bar';
+            case 'odo': { const v = this.odoKm; return isNum(v) ? fix(us ? v * 0.621371 : v, 0) : '--'; }        // the car's total distance, when something reads it (nothing does yet: --)
+            case 'tripDist': { const v = this.tripKm; return isNum(v) ? fix(us ? v * 0.621371 : v, 1) : '--'; }        // this drive's distance (since the app started)
+            case 'tyreAvg': {        // the four tyres' mean pressure (the Live Cockpit's strip)
+                const vs = ['FL', 'FR', 'RL', 'RR'].map((c) => this._tyre('p', c)).filter(isNum);
+                if (!vs.length) return '--';
+                const m = vs.reduce((a, b) => a + b, 0) / vs.length;
+                return usP ? fix(m * 14.5038, 1) : fix(m, 1);
+            }
+            case 'oilHi': return usT ? '300' : '150';        // the oil bar's ends (the Live Cockpit): 300 / 120 F, 150 / 50 C
+            case 'oilLo': return usT ? '120' : '50';
             case 'intake': { const v = this._raw('intake'); return fix(isNum(v) ? (usT ? v * 9 / 5 + 32 : v) : v, 0); }
             case 'boostPeak': { const v = this.boostPeak; return usP ? fix(isNum(v) ? v * 14.5038 : v, 1) : fix(v, 2); }
             case 'run': { const v = this.runs.shown(Date.now()); return isNum(v) ? v.toFixed(this.runs.state === 'run' ? 1 : 2) : '0.00'; }
@@ -1808,6 +2086,7 @@ class HudApp {
                 return this.theme.hudGreeting && isNum(sp) && sp < 3 ? this.theme.hudGreeting : '';
             }
             case 'u:temp': return usT ? '°F' : '°C';
+            case 'u:speedKph': return us ? 'MPH' : 'KPH';
             case 'u:speedLc': return us ? 'mph' : 'km/h';
             case 'u:distLc': return us ? 'mi' : 'km';
             case 'u:dist': return us ? 'MI' : 'KM';
@@ -1830,6 +2109,17 @@ class HudApp {
             case 'fuelPct': { const v = this._raw('fuel'); return isNum(v) ? String(Math.round(v * 100)) : '--'; }
             case 'ambientN': { const v = this._raw('ambient'); return isNum(v) ? String(Math.round(usT ? v * 9 / 5 + 32 : v)) : '--'; }
             case 'torque': { const v = this._raw('torque'); return fix(isNum(v) ? (us ? v * 0.737562 : v) : v, 0); }
+            case 'evmode': { const d = this.car.data(); return isNum(d.rpm) && d.rpm >= 150 ? 'HYBRID' : 'ELECTRIC'; }
+            case 'ready': return this._lamp('key') ? 'READY' : '';
+            case 'powerKw': { const e = this.config.engine || {}, d = this.car.data(); if (!isNum(d.torque) || !isNum(d.rpm)) return '0'; const kw = Math.max(0, d.torque * d.rpm / 9549); return kw >= 10 ? String(Math.round(kw)) : String(Math.round(kw * 10) / 10); }
+            case 'evRange': {          // the electric range: the battery charge of the range when full ("evRangeKm"), km or miles
+                const v = this._raw('hvSoc'), full = Number(this.setting('evRangeKm')) || 50;
+                return isNum(v) ? fix((v / 100) * full * (us ? 0.621371 : 1), 1) : '--';
+            }
+            case 'chargeKw': return isNum(this.chargeKw) ? this.chargeKw.toFixed(1) : '--';
+            case 'chargeEta': return this.chargeEta ? this.chargeEta : '--';
+            case 'evstate': { const d = this.car.data(); return isNum(d.rpm) && d.rpm >= 150 ? 'HYBRID' : isNum(d.speed) && d.speed > 1 ? 'EV' : 'READY'; }
+            case 'recup': { const v = this._raw('recup'); return isNum(v) ? String(Math.round(v)) : '--'; }
             case 'torquePct': case 'powerPct': { const v = this._raw(tok); return isNum(v) ? String(Math.min(100, Math.round(v))) : '--'; }
             case 'boostHi': return usP ? '20' : '1.4';
             case 'boostMid': return usP ? '10' : '0.7';
@@ -1847,6 +2137,10 @@ class HudApp {
             case 'gBest': return this.gBest.total > 0 ? this.gBest.total.toFixed(2) : '--';
             case 'gMax': return this._gRange(null).toFixed(1);
             case 'rpm': case 'rpm10': return isNum(this.rpmShown) ? String(this.rpmShown) : (tok === 'rpm' ? '--' : '----');
+            case 'gearN': { const d = this.car.data(); if (d.stage === 'P' || d.stage === 'R' || d.stage === 'N') return d.stage; return isNum(d.gear) && d.gear > 0 ? String(d.gear) : (d.stage === 'D' ? 'D' : ''); }      // the gear alone: P R N or the number
+            case 'rpmH': return isNum(this.rpmShown) ? String(Math.min(99, Math.round(this.rpmShown / 100))) : '--';       // the revs in hundreds (the Cream theme's dial)
+            case 'rpmK': return isNum(this.rpmShown) ? String(Math.min(9, Math.round(this.rpmShown / 1000))) : '-';       // the revs in thousands, whole (the Dewdrop theme)
+            case 'revK': return isNum(this.rpmShown) ? (this.rpmShown / 1000).toFixed(1) : '--';       // the revs in thousands, one decimal (the Live Cockpit's 0.0)
             case 'shiftAt': return String(this._shift().rpm);
             case 'lastShift': return this.score.last ? String(this.score.last.rpm) : '--';
             case 'lastGears': { const l = this.score.last; return l && l.from !== '?' ? l.from + ' > ' + l.to : ''; }
@@ -1944,9 +2238,26 @@ class HudApp {
 
     /* ---------------- layers ---------------- */
 
-    _rebuild() {
+    _rebuild(reason) {
+        this.rebuildLog = (this.rebuildLog || []).filter((r) => Date.now() - r.t < 600000);
+        this.rebuildLog.push({ t: Date.now(), why: reason || 'settings / theme change' });
         this._guard('rebuild', () => this._rebuildInner());
         this._status();
+    }
+
+    /**
+     * A rebuild nobody asked for (an automatic change: night colours, the Waze map coming and going, charging, the hybrid state):
+     * while the car moves, at most one every AUTO_REBUILD_GAP_MS, the rest wait (one is kept for when the gap is over). Every
+     * rebuild drops and sends every layer again through cluster-render's upload budget, so a flapping trigger while driving would
+     * keep the cluster busy; a parked car, and anything the driver does on the page, goes at once.
+     */
+    _autoRebuild(reason) {
+        const d = this.car.data(), now = Date.now(), moving = !d.demo && isNum(d.speed) && d.speed > 5;
+        const wait = (this.lastAutoRebuild || 0) + AUTO_REBUILD_GAP_MS - now;
+        if (!moving || wait <= 0) { clearTimeout(this.autoRebuildT); this.autoRebuildT = null; this.lastAutoRebuild = now; this._rebuild(reason); return; }
+        if (this.autoRebuildT) return;
+        this.log.info('redraw (' + reason + ') waits ' + Math.ceil(wait / 1000) + ' s while driving');
+        this.autoRebuildT = setTimeout(() => { this.autoRebuildT = null; this._guard('auto rebuild', () => this._autoRebuild(reason + ', deferred')); }, wait + 100);
     }
 
     _rebuildInner() {
@@ -1985,6 +2296,7 @@ class HudApp {
         this.problem = null;
         this.mapLayout = layout.widgets.some((w) => w.holeWhen === 'mapUp');
         this.mapRect = this.mapLayout ? this._mapHostRect(layout) : null;
+        this.chargeLayout = layout.widgets.some((w) => typeof w.toggle === 'string' && /centre/.test(w.toggle));      // a charging view in the middle
         // "mapLive" holds only while nothing else changes with the map (a widget toggled on mapUp needs the rebuild)
         this.mapLive = layout.mapLive === true && !layout.widgets.some((w) => typeof w.toggle === 'string' && w.toggle.indexOf('mapUp') >= 0);
         this._wazeWant();
@@ -1995,7 +2307,7 @@ class HudApp {
         this.hudHoliday = this._hudHoliday();      // the HUD's holiday colours (hud_holiday.js), null for none
         if (this.hudHoliday) this.theme = hudHoliday.theme(this.theme, this.hudHoliday);
         this.nightOn = this._nightDim();
-        if (this.nightOn) this.theme = dimTheme(this.theme, NIGHT_DIM);
+        if (this.nightOn) { this.theme = dimTheme(this.theme, NIGHT_DIM); if (this.theme.night) Object.assign(this.theme, this.theme.night); }      // a theme's "night": colours that replace its own at night (backlit numerals)
         this.log.info('layout "' + layout.name + '", theme ' + this.theme.name + (this.layoutTheme ? '' : ' (' + this.setting('hudTheme') + ')'));
         // full screen (Nov 14 2026): the layout's strip widgets (design/genlib.py full_screen) cover BMW's strip except a
         // window over its gear letter, and the theme's own strip row ("stripRow" l / r) shows the clock, range and outside
@@ -2004,10 +2316,30 @@ class HudApp {
         // strip widgets out, so the theme ends with its backdrop at y 660 and BMW's own strip shows under it, nothing
         // squeezed (the 0.17.x switch scaled the theme and uncovered BMW's dials; its key stripClear is not reused).
         // Copies, since the strip row's connection is set below.
+        // JittersCluster: a widget's own "keepStrip" { x, y, w, h, dial, ... } replaces those fields while the switch is on, for
+        // the KurdBimmer themes that drew past y 660 (Cream's dials and LCD, the full-height backdrops of Cream and Radar)
         const keepStrip = this.setting('keepStrip') === true;
         const shown = layout.widgets.filter((w) => !(w.toggle && !this._toggleOn(w.toggle)) && !(w.themes && w.themes.indexOf(this.themeName) < 0)
             && !(keepStrip && w.stripRow))
+            .map((w) => (keepStrip && w.keepStrip ? Object.assign({}, w, w.keepStrip) : w))
             .map((w) => (w.stripRow ? Object.assign({}, w) : w));
+        if (this._cameraOn()) {
+            // "Leave room for the driver camera": nothing sits in front of it. Texts, icons and badges there are dropped, and a black cover over the camera's box hides
+            // what a shader layer draws there (on the connection with the fewest layers; skipped when none has room)
+            const C = visible.CAMERA, hit = (w) => w.x < C[2] && w.x + w.w > C[0] && w.y < C[3] && w.y + w.h > C[1];
+            let effects = false;
+            for (let i = shown.length - 1; i >= 0; i--) {
+                const w = shown[i];
+                if (typeof w.x !== 'number' || w.id === 'bg' || !hit(w)) continue;
+                if (IMAGE_TYPES[w.type] && w.type !== 'nav') shown.splice(i, 1); else if (w.w * w.h < 1920 * 600) effects = true; else if (w.type !== 'fill') effects = true;
+            }
+            if (effects) {
+                const per = [0, 0, 0, 0];
+                shown.forEach((w) => { per[Math.min(3, w.conn || 0)]++; });
+                const ci = per.indexOf(Math.min.apply(null, per));
+                if (per[ci] < LAYER_BUDGET - 1) shown.push({ id: 'camera_cover', type: 'fill', class: 'content', z: 9, x: C[0], y: C[1], w: C[2] - C[0], h: C[3] - C[1], color: 'bg', conn: ci });
+            }
+        }
         this.shown = shown;              // for a scale to find its rev bar (driver camera wings)
         this._setNeeds(shown);
         // plan the layers first (a sheet's size is only known once every member is placed), then make them
@@ -2018,7 +2350,7 @@ class HudApp {
         // a layout's "packWaste" (the Nov 7 2026 themes): a widget joins a sheet only while the sheet's box stays within
         // that many times its members' own area, so far-apart readouts don't share one mostly empty sheet (pixel
         // memory); relaxed along with the size limit when the layer budget needs it. Without it: the size limit only.
-        let waste = isNum(layout.packWaste) ? layout.packWaste : Infinity;
+        let waste = isNum(layout.packWaste) ? layout.packWaste : DEFAULT_WASTE;
         // the strip row goes on the connection where it costs the fewest pixels without going over the layer budget
         const row = shown.filter((w) => w.stripRow);
         if (row.length) {
@@ -2058,15 +2390,28 @@ class HudApp {
             const tag = DemoShow.tagWidget(this.target, shown, (l) => { const p = this._plan(l, Math.floor(area / SHEET_AREA_FRAC), waste); return { over: over(p), layers: p.length, px: p.reduce((a, e) => a + (e.kind === 'sheet' ? e.w * e.h : 0), 0) }; });
             if (tag) shown.push(tag);
         }
-        let maxPx = Math.floor(area / SHEET_AREA_FRAC), plan = this._plan(shown, maxPx, waste);
-        while (over(plan) && (maxPx !== Infinity || waste !== Infinity)) {
-            maxPx = maxPx * 2 >= area ? Infinity : maxPx * 2;
-            waste = waste * 2 > 64 ? Infinity : waste * 2;
-            plan = this._plan(shown, maxPx, waste);
+        // sheets start small and tight; only a connection over the layer budget is relaxed (its limits doubled), the others keep theirs
+        const px0 = Math.floor(area / SHEET_AREA_FRAC);
+        const mx = { conns: [], def: px0 }, wx = { conns: [], def: waste };
+        let plan = this._plan(shown, mx, wx);
+        for (let guard = 0; guard < 16; guard++) {
+            const counts = this._connCounts(plan), bad = [];
+            counts.forEach((k, ci) => {
+                const m = isNum(mx.conns[ci]) ? mx.conns[ci] : mx.def, w2 = isNum(wx.conns[ci]) ? wx.conns[ci] : wx.def;
+                if (k > LAYER_BUDGET && (m !== Infinity || w2 !== Infinity)) bad.push([ci, m, w2]);
+            });
+            if (!bad.length) break;
+            bad.forEach(([ci, m, w2]) => {
+                mx.conns[ci] = m * 2 >= area ? Infinity : m * 2;
+                wx.conns[ci] = w2 * 2 > 64 ? Infinity : w2 * 2;
+            });
+            plan = this._plan(shown, mx, wx);
         }
+        const maxPx = mx.conns.some((v) => v === Infinity) ? Infinity : Math.max(px0, ...mx.conns.filter(isNum));
         let effects = 0, own = 0, sheets = 0, bytes = 0, px = 0;
+        const dims = [];
         plan.forEach((e) => {
-            if (e.kind === 'sheet') { sheets++; bytes += e.w * e.h * 4; px += e.w * e.h * 8; this._guard('sheet ' + e.members[0].id, () => this._createSheet(e)); }
+            if (e.kind === 'sheet') { sheets++; dims.push(e.w + 'x' + e.h); bytes += e.w * e.h * 4; px += e.w * e.h * 8; this._guard('sheet ' + e.members[0].id, () => this._createSheet(e)); }
             else {
                 if (IMAGE_TYPES[e.w.type]) { own++; px += e.w.w * e.w.h * 8; } else effects++;
                 this._guard('widget ' + e.w.id, () => this._create(e.w, null));
@@ -2078,7 +2423,7 @@ class HudApp {
         this.pixelBytes = px;
         const n = this._layerRefs().length, counts = this._connCounts(plan);
         this.log.info('layout "' + layout.name + '": ' + shown.length + ' widgets, ' + this._layerCount(n) + ' (' + effects + ' effects, ' +
-            sheets + ' image sheets' + (own ? ', ' + own + ' own image layers' : '') + ')' +
+            sheets + ' image sheets' + (dims.length ? ' [' + dims.join(' ') + ']' : '') + (own ? ', ' + own + ' own image layers' : '') + ')' +
             (counts.length > 1 ? ' on ' + counts.length + ' connections (' + counts.join(' + ') + ')' : '') + ', sheet limit ' +
             (maxPx === Infinity ? 'unlimited' : maxPx + ' px') + ', whole-sheet writes ' + bytes + ' bytes, pixel memory ' + mib(px) + ' of 16 MiB' +
             (atlasBytes ? ' (' + this.atlases.size + ' glyph atlas' + (this.atlases.size > 1 ? 'es' : '') + ' ' + mib(atlasBytes) + ')' : ''));
@@ -2097,8 +2442,125 @@ class HudApp {
      * file order says) and whose union box with it stays within maxPx pixels, else a new sheet is opened
      * at the end.
      */
-    _plan(widgets, maxPx, waste) {
-        if (!isNum(waste)) waste = Infinity;
+    _plan(widgets, maxPx0, waste0) {
+        const free = this._freeImages(widgets);
+        if (!free.size) return this._planSeq(widgets, maxPx0, waste0);
+        const plan = this._planSeq(widgets.filter((w) => !free.has(w)), maxPx0, waste0);
+        const spare = [];
+        for (let ci = 0; ci < MAX_CONN; ci++) spare[ci] = LAYER_BUDGET;
+        plan.forEach((e) => { spare[e.conn]--; });
+        const room = spare.reduce((a, k) => a + Math.max(0, k), 0);
+        if (room < 1) return this._planSeq(widgets, maxPx0, waste0);
+        this._packFree(plan, widgets.filter((w) => free.has(w)), free, spare, room);
+        return plan;
+    }
+
+    /**
+     * The image widgets that can be packed freely (a Map widget -> level), and the rest: not a strip row, "own", nav or
+     * garland, and overlapping no other layer of their (class, z) but image widgets of the same kind. Within a (class, z)
+     * an image widget's level is one above the deepest earlier image widget its rect overlaps (0 when none): two widgets of
+     * one level never overlap, so any of them can share a sheet, and sheets are made level by level, so what overlaps stays
+     * under or over as the file says. Layers on every connection are ordered by z alike, so the connection doesn't matter.
+     */
+    _freeImages(widgets) {
+        const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+        const packable = (w) => IMAGE_TYPES[w.type] && w.own !== true && w.type !== 'nav' && w.type !== 'garland' && !w.stripRow;
+        const groups = new Map();
+        widgets.forEach((w) => {
+            const k = (w.class || 'content') + '|' + (w.z || 0);
+            if (!groups.has(k)) groups.set(k, []);
+            groups.get(k).push(w);
+        });
+        const level = new Map();
+        groups.forEach((list) => {
+            list.forEach((w, i) => {
+                if (!packable(w)) return;
+                // overlapping a layer that is no packable image widget (an effect, a strip row ...): not packed
+                if (list.some((o) => o !== w && !packable(o) && hit(o, w))) return;
+                let lv = 0;
+                for (let j = 0; j < i; j++) {
+                    const o = list[j];
+                    if (packable(o) && level.has(o) && hit(o, w)) lv = Math.max(lv, level.get(o) + 1);
+                }
+                level.set(w, lv);
+            });
+            // a widget overlapping one that isn't packed is not packed either (until nothing changes)
+            for (let again = true; again;) {
+                again = false;
+                list.forEach((w) => {
+                    if (level.has(w) && list.some((o) => o !== w && !level.has(o) && hit(o, w))) { level.delete(w); again = true; }
+                });
+            }
+        });
+        return level;
+    }
+
+    /**
+     * Packs the free image widgets (see _freeImages) into as few pixels as the spare layer slots allow: every widget
+     * starts as a sheet of its own, and the pair whose joint box costs the least extra area is joined, until the
+     * sheets fit the spare slots and no join costs less than PACK_JOIN_PX. A box never reaches over BMW's gear window
+     * (the panel's bottom strip). Each sheet then goes on the connection with the most room left.
+     */
+    _packFree(plan, widgets, level, spare, room) {
+        const gw = this.target === 'panel' ? GEAR_WIN : null;
+        const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+        const groups = new Map();
+        widgets.forEach((w) => {
+            const k = (w.class || 'content') + '|' + (w.z || 0) + '|' + level.get(w);
+            if (!groups.has(k)) groups.set(k, { klass: w.class || 'content', z: w.z || 0, level: level.get(w), list: [] });
+            groups.get(k).list.push(w);
+        });
+        const sheets = [];
+        groups.forEach((g) => {
+            let cl = g.list.map((w) => ({ x: w.x, y: w.y, w: w.w, h: w.h, members: [w] }));
+            for (;;) {
+                let best = null;
+                for (let i = 0; i < cl.length; i++) for (let j = i + 1; j < cl.length; j++) {
+                    const a = cl[i], b = cl[j], x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+                    const u = { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
+                    if (gw && hit(u, gw)) continue;
+                    const extra = u.w * u.h - a.w * a.h - b.w * b.h;
+                    if (!best || extra < best.extra) best = { i, j, u, extra };
+                }
+                if (!best) break;
+                const total = plan.length + sheets.length + cl.length + (groups.size - 1);   // layers if nothing more is joined (a lower bound: later groups count one each)
+                if (best.extra > PACK_JOIN_PX && (total <= PACK_SOFT_LAYERS || best.extra > PACK_FORCE_PX) && total - 1 <= plan.length + room) break;
+                const a = cl[best.i], b = cl[best.j];
+                const m = Object.assign({}, best.u, { members: a.members.concat(b.members).sort((p, q) => widgets.indexOf(p) - widgets.indexOf(q)) });
+                cl = cl.filter((_, k) => k !== best.i && k !== best.j).concat([m]);
+            }
+            cl.forEach((c) => sheets.push(Object.assign(c, { kind: 'sheet', klass: g.klass, z: g.z, level: g.level })));
+        });
+        // Sheets that stack on each other (a member of one overlaps a member of another) go on ONE connection: they are made in level
+        // order, and within a class and z the newer layer is on top only for layers of one connection (the order two connections'
+        // messages arrive in is not ours to rely on). Each such group, biggest first, goes where there is the most room.
+        const hit2 = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+        const parent = sheets.map((_, i) => i);
+        const find = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
+        for (let i = 0; i < sheets.length; i++) for (let j = i + 1; j < sheets.length; j++) {
+            if (sheets[i].klass === sheets[j].klass && sheets[i].z === sheets[j].z && sheets[i].members.some((a) => sheets[j].members.some((b) => hit2(a, b)))) parent[find(i)] = find(j);
+        }
+        const groups2 = new Map();
+        sheets.forEach((sh, i) => { const r = find(i); if (!groups2.has(r)) groups2.set(r, []); groups2.get(r).push(sh); });
+        const conns = new Map();
+        Array.from(groups2.values()).sort((a, b) => b.reduce((n, x) => n + x.w * x.h, 0) - a.reduce((n, x) => n + x.w * x.h, 0)).forEach((grp) => {
+            let ci = 0;
+            for (let k = 1; k < MAX_CONN; k++) if (spare[k] > spare[ci]) ci = k;
+            spare[ci] -= grp.length;
+            grp.forEach((sh) => conns.set(sh, ci));
+        });
+        sheets.forEach((sh, i) => { sh.seq = i; });
+        sheets.sort((a, b) => a.level - b.level || a.seq - b.seq);       // (Node 8's sort isn't stable)
+        sheets.forEach((sh) => {
+            const ci = conns.get(sh);
+            plan.push(Object.assign(sh, { conn: ci, ref: 0, c: null, ci, buf: null }));
+        });
+    }
+
+    _planSeq(widgets, maxPx0, waste0) {
+        // maxPx / waste: one number for every connection, or { conns: [per connection], def } (a connection that is over the
+        // layer budget is relaxed alone, so the others keep their small sheets)
+        const lim = (v, conn) => (v && typeof v === 'object' ? (isNum(v.conns[conn]) ? v.conns[conn] : v.def) : v);
         const plan = [];
         const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
         const union = (s, w) => {
@@ -2108,6 +2570,9 @@ class HudApp {
         widgets.forEach((w) => {
             const klass = w.class || 'content', z = w.z || 0, conn = this._connOf(w);
             if (!IMAGE_TYPES[w.type] || w.own === true || w.type === 'nav') { plan.push({ kind: 'layer', w, klass, z, conn }); return; }
+            const maxPx = lim(maxPx0, conn);
+            let waste = lim(waste0, conn);
+            if (!isNum(waste)) waste = Infinity;
             let after = -1;
             plan.forEach((e, i) => {
                 if (e.klass !== klass || e.z !== z || e.conn !== conn) return;
@@ -2275,6 +2740,543 @@ class HudApp {
             c.uniform(ref, 'u_panel', pn ? [pn[0][0] - w.x, pn[0][1] - w.y, pn[1][0] - w.x, pn[1][1] - w.y] : [0, 0, 0, 1]);
             c.uniform(ref, 'u_panelB', pn ? [pn[2][0] - w.x, pn[2][1] - w.y, pn[3], 0] : [0, 2, 0, 0]);
             c.uniform(ref, 'u_oval', [isNum(w.holeOval) ? w.holeOval : 0]);
+        } else if (w.type === 'aview') {
+            // the Alpina theme (shaders.js ALPINA): the left scale's line, the numbers' arc lengths, the panels (target px)
+            const pts = [], cum = [];
+            let acc = 0;
+            w.path.slice(0, 16).forEach((pt, i) => {
+                if (i) acc += Math.hypot(pt[0] - w.path[i - 1][0], pt[1] - w.path[i - 1][1]);
+                pts.push(pt[0] - w.x, pt[1] - w.y); cum.push(acc);
+            });
+            while (pts.length < 32) pts.push(0);
+            while (cum.length < 16) cum.push(0);
+            const flat = (a, n) => { const o = []; (a || []).slice(0, n).forEach((pt) => o.push(pt[0] - w.x, pt[1] - w.y)); while (o.length < n * 2) o.push(0); return o; };
+            const seg = (a) => [a[0] - w.x, a[1] - w.y, a[2] - w.x, a[3] - w.y];
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_path', pts, { type: 'vec2' });
+            c.uniform(ref, 'u_cum', cum, { type: 'float' });
+            c.uniform(ref, 'u_n', [Math.min(16, w.path.length)]);
+            c.uniform(ref, 'u_geo', [w.band, w.cornerArc, w.thinX - w.x, w.topY - w.y]);
+            c.uniform(ref, 'u_tkL', w.ticksL, { type: 'float' });
+            c.uniform(ref, 'u_tkR', w.ticksR, { type: 'float' });
+            c.uniform(ref, 'u_labL', flat(w.labelsL, 8), { type: 'vec2' });
+            c.uniform(ref, 'u_labR', flat(w.labelsR, 8), { type: 'vec2' });
+            c.uniform(ref, 'u_navy', flat(w.navy, 8), { type: 'vec2' });
+            c.uniform(ref, 'u_pR', flat(w.panel, 8), { type: 'vec2' });
+            c.uniform(ref, 'u_pn', [w.navy.length, w.panel.length, 0, w.panelRadius]);
+            c.uniform(ref, 'u_l1', seg(w.line1));
+            c.uniform(ref, 'u_l2', seg(w.line2));
+            c.uniform(ref, 'u_bl', [w.bottom[0] - w.x, w.bottom[1] - w.y, w.bottom[2] - w.x, 0]);
+            c.uniform(ref, 'u_nd', [w.needle[0], w.needle[1], 0, 0]);
+            c.uniform(ref, 'u_mark', [w.mark[0] - w.x, w.mark[1] - w.y, w.mark[2]]);
+            c.uniform(ref, 'u_hole', this._hole(w));
+            c.uniform(ref, 'u_oval', [isNum(w.holeOval) ? w.holeOval : 0]);
+            c.uniform(ref, 'u_halo', [w.halo[0] - w.x, w.halo[1] - w.y, w.halo[2], w.halo[3]]);
+            // boxes the shader tests a pixel against before the costly parts (see shaders.js ALPINA), layer px, left frame
+            const box = (a, padX, padY) => {
+                const xs = a.map((pt) => pt[0] - w.x), ys = a.map((pt) => pt[1] - w.y);
+                return [Math.min.apply(null, xs) - padX, Math.min.apply(null, ys) - padY, Math.max.apply(null, xs) + padX, Math.max.apply(null, ys) + padY];
+            };
+            c.uniform(ref, 'u_bb', box(w.path.slice(0, 16), w.band + 16, w.band + 16));
+            c.uniform(ref, 'u_bbN', box(w.navy, 2, 2));
+            c.uniform(ref, 'u_bbP', box(w.panel, w.panelRadius + 4, w.panelRadius + 4));
+            c.uniform(ref, 'u_bbL', box((w.labelsL || []).concat(w.labelsR || []), 48, 32));
+        } else if (w.type === 'cmap') {
+            // the Concept theme's middle (shaders.js CMAP): black, a few grey dashes; the map window ("hole") for Waze
+            const v4 = (r, n) => { const o = []; (r || []).slice(0, n).forEach((q) => o.push(q[0] - w.x, q[1] - w.y, q[2] - w.x, q[3] - w.y)); while (o.length < n * 4) o.push(0); return o; };
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_hole', this._hole(w));
+            c.uniform(ref, 'u_oval', [isNum(w.holeOval) ? w.holeOval : 0]);
+            c.uniform(ref, 'u_bar', v4(w.bars, 6), { type: 'vec4' });
+        } else if (w.type === 'cview') {
+            // one of the Concept theme's gauges (shaders.js CVIEW): the line, its arc lengths, the swoosh bands, the panel (target px)
+            const line4 = (path, n) => {
+                const o = []; let acc = 0;
+                path.slice(0, n).forEach((pt, i) => { if (i) acc += Math.hypot(pt[0] - path[i - 1][0], pt[1] - path[i - 1][1]); o.push(pt[0] - w.x, pt[1] - w.y, acc, 0); });
+                while (o.length < n * 4) o.push(0);
+                return o;
+            };
+            const pack = (a, n) => { const o = a.slice(0, n); while (o.length < n) o.push(0); return o; };
+            const prof = (a, n) => { const o = []; a.slice(0, n).forEach((r) => o.push(r[0], r[1], r[2], 0)); while (o.length < n * 4) o.push(0); return o; };
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_flip', [w.flip]);
+            c.uniform(ref, 'u_path', line4(w.path, 24), { type: 'vec4' });
+            c.uniform(ref, 'u_n', [Math.min(24, w.path.length)]);
+            c.uniform(ref, 'u_lwS', w.lineW.map((r) => r[0]));
+            c.uniform(ref, 'u_lwW', w.lineW.map((r) => r[1]));
+            c.uniform(ref, 'u_tk', pack(w.ticks, 28), { type: 'vec4' });
+            c.uniform(ref, 'u_sw', prof(w.swoosh, 12), { type: 'vec4' });
+            c.uniform(ref, 'u_cn', [Math.min(12, w.swoosh.length), Math.min(36, w.panel.length), Math.min(12, w.mini.length), Math.min(14, w.miniBand.length)]);
+            const pp = []; w.panel.slice(0, 36).forEach((pt) => pp.push(pt[0] - w.x, pt[1] - w.y)); while (pp.length < 72) pp.push(0);
+            c.uniform(ref, 'u_pan', pp, { type: 'vec2' });
+            c.uniform(ref, 'u_mp', line4(w.mini, 12), { type: 'vec4' });
+            c.uniform(ref, 'u_msw', prof(w.miniBand, 14), { type: 'vec4' });
+            c.uniform(ref, 'u_ul', [w.underline[0] - w.x, w.underline[1] - w.x, w.underline[2] - w.y, w.underline[3]]);
+            c.uniform(ref, 'u_star', w.star);
+            c.uniform(ref, 'u_sorg', [w.starOrigin[0] - w.x, w.starOrigin[1] - w.y]);
+            // boxes the shader tests a pixel against before the costly parts (shaders.js CVIEW): the line plus its glow's reach
+            // (190 px past the swoosh's depth, where it falls under 1/255), the panel, the little gauge plus its band
+            const box = (a, pad) => {
+                const xs = a.map((pt) => pt[0] - w.x), ys = a.map((pt) => pt[1] - w.y);
+                return [Math.min.apply(null, xs) - pad, Math.min.apply(null, ys) - pad, Math.max.apply(null, xs) + pad, Math.max.apply(null, ys) + pad];
+            };
+            const depth = (r) => r.reduce((m, e) => Math.max(m, Math.abs(e[1]), Math.abs(e[2])), 0);
+            c.uniform(ref, 'u_bb', box(w.path, 190 + depth(w.swoosh)));
+            c.uniform(ref, 'u_bbP', box(w.panel, 2));
+            c.uniform(ref, 'u_bbM', box(w.mini, 40 + depth(w.miniBand)));
+        } else if (w.type === 'lstrip') {
+            // the Live Cockpit theme's bottom strip (shaders.js LSTRIP): the blue / red strip and the Waze map's window ("win", opened by "holeWhen")
+            const v2 = (a, n) => { const o = []; (a || []).slice(0, n).forEach((pt) => o.push(pt[0] - w.x, pt[1] - w.y)); while (o.length < n * 2) o.push(0); return o; };
+            const v4 = (r, n) => { const o = []; (r || []).slice(0, n).forEach((q) => o.push(q[0] - w.x, q[1] - w.y, q[2] - w.x, q[3] - w.y)); while (o.length < n * 4) o.push(0); return o; };
+            const rgb = (a) => a.map((v) => v / 255);
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_hole', this._hole(w));
+            c.uniform(ref, 'u_win', v2(w.win, 8), { type: 'vec2' });
+            c.uniform(ref, 'u_cnt', [Math.min(8, w.win.length), Math.min(6, w.strip.length), 0, 0]);
+            c.uniform(ref, 'u_strip', v2(w.strip, 6), { type: 'vec2' });
+            c.uniform(ref, 'u_sy', [w.stripY[0] - w.y, w.stripY[1] - w.y, w.stripMid - w.x, 0]);
+            c.uniform(ref, 'u_cl', rgb(w.blue[0]).concat([0]));
+            c.uniform(ref, 'u_cl1', rgb(w.blue[1]));
+            c.uniform(ref, 'u_cr0', rgb(w.red[0]));
+            c.uniform(ref, 'u_cr1', rgb(w.red[1]));
+            const bx = (pts, pad) => {
+                if (!pts.length) return [0, 0, 0, 0];
+                const xs = pts.map((pt) => pt[0] - w.x), ys = pts.map((pt) => pt[1] - w.y);
+                return [Math.min.apply(null, xs) - pad, Math.min.apply(null, ys) - pad, Math.max.apply(null, xs) + pad, Math.max.apply(null, ys) + pad];
+            };
+            c.uniform(ref, 'u_bs', bx((w.strip || []).slice(0, 6), 3));
+            c.uniform(ref, 'u_bw', bx((w.win || []).slice(0, 8), 3));
+            c.uniform(ref, 'u_div', v4(w.dividers, 8), { type: 'vec4' });
+            c.uniform(ref, 'u_bl', [w.bottomLine[0] - w.x, w.bottomLine[1] - w.x, w.bottomLine[2] - w.y, w.bottomLine[3]]);
+            c.uniform(ref, 'u_blc', rgb(w.bottomColors[0]));
+            c.uniform(ref, 'u_brc', rgb(w.bottomColors[1]));
+            c.uniform(ref, 'u_dvl', rgb(w.dividerColors[0]));
+            c.uniform(ref, 'u_dvr', rgb(w.dividerColors[1]));
+        } else if (w.type === 'lgauge') {
+            // one of the Live Cockpit theme's gauges (shaders.js LGAUGE): the lines, the band, the ticks, the marks, the bar (target px)
+            const v2 = (a, n) => { const o = []; (a || []).slice(0, n).forEach((pt) => o.push(pt[0] - w.x, pt[1] - w.y)); while (o.length < n * 2) o.push(0); return o; };
+            const v4 = (r, n) => { const o = []; (r || []).slice(0, n).forEach((q) => o.push(q[0] - w.x, q[1] - w.y, q[2] - w.x, q[3] - w.y)); while (o.length < n * 4) o.push(0); return o; };
+            const rgb = (a) => a.map((v) => v / 255);
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_op', v2(w.outer, 20), { type: 'vec2' });
+            c.uniform(ref, 'u_ip', v2(w.inner, 12), { type: 'vec2' });
+            c.uniform(ref, 'u_bp', v2(w.band, 40), { type: 'vec2' });
+            c.uniform(ref, 'u_cn', [Math.min(20, w.outer.length), Math.min(12, w.inner.length), Math.min(40, w.band.length), Math.min(10, w.ticks.length)]);
+            c.uniform(ref, 'u_tk', v4(w.ticks, 10), { type: 'vec4' });
+            const marks = (w.marks || []).slice(0, 10);
+            c.uniform(ref, 'u_mk', v4(marks.map((m) => m.seg), 10), { type: 'vec4' });
+            const mc = []; marks.forEach((m) => mc.push(m.color[0] / 255, m.color[1] / 255, m.color[2] / 255, m.half)); while (mc.length < 40) mc.push(0);
+            c.uniform(ref, 'u_mc', mc, { type: 'vec4' });
+            c.uniform(ref, 'u_oc', rgb(w.outerColor));
+            c.uniform(ref, 'u_ic', rgb(w.innerColor));
+            c.uniform(ref, 'u_bu', rgb(w.unlit));
+            c.uniform(ref, 'u_l0', rgb(w.lit[0]));
+            c.uniform(ref, 'u_l1', rgb(w.lit[1]));
+            c.uniform(ref, 'u_w', w.lineW.concat(w.glow));
+            c.uniform(ref, 'u_b0', [w.bar.top[0] - w.x, w.bar.top[1] - w.y, w.bar.bottom[0] - w.x, w.bar.bottom[1] - w.y]);
+            c.uniform(ref, 'u_gt', rgb(w.bar.track));
+            c.uniform(ref, 'u_cold', rgb(w.bar.cold));
+            c.uniform(ref, 'u_thin', rgb(w.bar.thin));
+            c.uniform(ref, 'u_cm', [marks.length, w.bandY[0] - w.y, w.bandY[1] - w.y, 1.6]);
+            c.uniform(ref, 'u_b1', [w.bar.radius, 0, w.bar.coldFrac, w.bar.thinOffset]);
+            // boxes the shader tests a pixel against before the costly parts (shaders.js LGAUGE); empty box = nothing there
+            const box = (pts, pad) => {
+                if (!pts.length) return [0, 0, 0, 0];
+                const xs = pts.map((pt) => pt[0] - w.x), ys = pts.map((pt) => pt[1] - w.y);
+                return [Math.min.apply(null, xs) - pad, Math.min.apply(null, ys) - pad, Math.max.apply(null, xs) + pad, Math.max.apply(null, ys) + pad];
+            };
+            const segs = (r) => r.reduce((o, q) => o.concat([[q[0], q[1]], [q[2], q[3]]]), []);
+            c.uniform(ref, 'u_bO', box(w.outer, Math.ceil(8 * (w.glow[0] || 1)) + 2));
+            c.uniform(ref, 'u_bI', box(w.inner, Math.ceil(w.lineW[1]) + 2));
+            c.uniform(ref, 'u_bB', box(w.band, 2));
+            c.uniform(ref, 'u_bT', box(segs(w.ticks.slice(0, 10)), 3));
+            c.uniform(ref, 'u_bK', box(segs(marks.map((m) => m.seg)), Math.ceil(Math.max.apply(null, [0].concat(marks.map((m) => m.half)))) + 2));
+        } else if (w.type === 'efloor') {
+            // the Eco theme's perspective floor (shaders.js EFLOOR): "vp" [x, y] (target px), "half" the floor's half width at the bottom
+            const rgb = (a) => a.map((v) => v / 255);
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_vp', [w.vp[0] - w.x, w.vp[1] - w.y, w.half, 0]);
+            c.uniform(ref, 'u_col', rgb(w.color));
+            c.uniform(ref, 'u_glow', rgb(w.glow));
+        } else if (w.type === 'adial') {
+            // the Classic theme's round dial (shaders.js ADIAL): the centre is the layer's middle, "radius", "hub", "start" / "sweep", "majors" / "minors" /
+            // "tickLen", "redFrom", "needle" [length, tail, width, glow], "ring" [radius, half width, bezel, dashes (0: one line)], "finish" [glass, edge glow, depth, bezel shine] (0..1, default none), colours as rgb; the numbers and the unit-dependent
+            // numbers ({ us, metric }) are chosen at build time
+            const us = this.setting('units') === 'us';
+            const pick = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? (us ? v.us : v.metric) : v);
+            const rgb = (a) => a.map((v) => v / 255);
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_c', [w.w / 2, w.h / 2, w.radius, w.hub]);
+            c.uniform(ref, 'u_a', [w.start, pick(w.sweep), 0, w.redFrom === undefined || w.redFrom === null ? 2 : w.redFrom]);
+            c.uniform(ref, 'u_t', [pick(w.majors), w.minors, w.tickLen[0], w.tickLen[1]]);
+            c.uniform(ref, 'u_n', w.needle);
+            c.uniform(ref, 'u_tc', rgb(w.tickColor));
+            c.uniform(ref, 'u_nc', rgb(w.needleColor));
+            c.uniform(ref, 'u_rc', rgb(w.redColor || w.tickColor));
+            c.uniform(ref, 'u_fc', rgb(w.faceColor));
+            c.uniform(ref, 'u_fe', rgb(w.faceEdge));
+            c.uniform(ref, 'u_r', [w.ring[0], w.ring[1], w.ring[2], pick(w.ring[3]) || 0]);
+            c.uniform(ref, 'u_bc', rgb(w.bezelColor || [176, 188, 206]));
+            c.uniform(ref, 'u_sh', w.shadow ? [w.shadow[0], w.shadow[1], w.shadow[2], w.shadow[3] || 0] : [0, 0, 6, 0]);
+            c.uniform(ref, 'u_id', w.innerDisc ? [w.innerDisc[0]].concat(rgb(w.innerDisc.slice(1))) : [0, 0, 0, 0]);
+            c.uniform(ref, 'u_gl', w.finish || [0, 0, 0, 0]);
+        } else if (w.type === 'apanel') {
+            // the Classic theme's lit display (shaders.js APANEL): "rect" [x, y, w, h] and "radius" in target px, "top" / "bottom" colours, "ribs" [count, strength, first, dark top]
+            const rgb = (a) => a.map((v) => v / 255);
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_rect', [w.rect[0] - w.x, w.rect[1] - w.y, w.rect[2], w.rect[3]]);
+            c.uniform(ref, 'u_col', rgb(w.top).concat([w.radius]));
+            c.uniform(ref, 'u_col1', rgb(w.bottom));
+            c.uniform(ref, 'u_rib', w.ribs);
+        } else if (w.type === 'mband') {
+            // the M Digital theme's rev bands (shaders.js MBAND): "band" the left band's centre line (target px, bottom to top), "axis" the mirror x,
+            // "halfWidth", "inner" the thin arc beside it, "lines" [{ seg, color, half }] brackets and the divider, "redFrom" (0..1)
+            const v2 = (a, n) => { const o = []; (a || []).slice(0, n).forEach((pt) => o.push(pt[0] - w.x, pt[1] - w.y)); while (o.length < n * 2) o.push(0); return o; };
+            const rgb = (a) => a.map((v) => v / 255);
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_cl', v2(w.band, 10), { type: 'vec2' });
+            c.uniform(ref, 'u_p', [Math.min(10, w.band.length), w.axis - w.x, w.halfWidth, 0]);
+            c.uniform(ref, 'u_q', [w.redFrom, w.tickSpacing, w.edge, Math.min(8, w.inner.length)]);
+            c.uniform(ref, 'u_oc', rgb(w.orange));
+            c.uniform(ref, 'u_fc', rgb(w.fill));
+            c.uniform(ref, 'u_ia', v2(w.inner, 8), { type: 'vec2' });
+            const lines = (w.lines || []).slice(0, 24);
+            const ln = [], lc = [];
+            lines.forEach((l) => { ln.push(l.seg[0] - w.x, l.seg[1] - w.y, l.seg[2] - w.x, l.seg[3] - w.y); lc.push(l.color[0] / 255, l.color[1] / 255, l.color[2] / 255, l.half); });
+            while (ln.length < 96) ln.push(0);
+            while (lc.length < 96) lc.push(0);
+            c.uniform(ref, 'u_ln', ln, { type: 'vec4' });
+            c.uniform(ref, 'u_lc', lc, { type: 'vec4' });
+            c.uniform(ref, 'u_nl', [lines.length]);
+        } else if (w.type === 'aclock') {
+            // an analog clock (shaders.js ACLOCK): "radius" (px) of the ticks' outer end, "tick" [length, half width, fine length], "hands" / "ticks" colours (rgb)
+            const rgb = (a) => a.map((v) => v / 255);
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_c', [w.radius, w.tick[0], w.tick[1], w.tick[2]]);
+            c.uniform(ref, 'u_hc', rgb(w.hands));
+            c.uniform(ref, 'u_tc', rgb(w.ticks));
+            const tm = this._now(), mi = tm.getMinutes(), hr = tm.getHours() % 12;
+            c.uniform(ref, 'u_t', [(hr + mi / 60) * 30, mi * 6]);
+        } else if (w.type === 'mrain') {
+            // falling glyph columns (shaders.js MRAIN): "cell" [w, h] px, "color", "brightness", "clear" [[x, y, w, h]] dimmed rectangles (target px),
+            // "clearDim", "feather", "tail"; the rain runs faster with the car's speed ("speedGain")
+            const rgb = (a) => a.map((v) => v / 255);
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_g', [w.cell[0], w.cell[1], 0, w.brightness]);
+            c.uniform(ref, 'u_col', rgb(w.color));
+            const cl = []; (w.clear || []).slice(0, 6).forEach((r) => cl.push(r[0] - w.x, r[1] - w.y, r[2], r[3])); while (cl.length < 24) cl.push(0);
+            c.uniform(ref, 'u_clear', cl, { type: 'vec4' });
+            c.uniform(ref, 'u_cc', [Math.min(6, (w.clear || []).length), w.clearDim, w.feather, w.tail]);
+            c.uniform(ref, 'u_hole', this._hole(w));
+            c.uniform(ref, 'u_hr', [this._holeRadius(w)]);
+            x.phase = 0; x.phaseAt = Date.now();
+        } else if (w.type === 'csky') {
+            // a night-city skyline (shaders.js CSKY): "baseY" (fraction of the layer height), "building" px, "brightness", "clear" dimmed rectangles, "hole"
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_g', [0, w.brightness, w.baseY, w.building]);
+            const cl = []; (w.clear || []).slice(0, 4).forEach((r) => cl.push(r[0] - w.x, r[1] - w.y, r[2], r[3])); while (cl.length < 16) cl.push(0);
+            c.uniform(ref, 'u_clear', cl, { type: 'vec4' });
+            c.uniform(ref, 'u_cc', [Math.min(4, (w.clear || []).length), w.clearDim, w.feather, 0]);
+            c.uniform(ref, 'u_hole', this._hole(w));
+            c.uniform(ref, 'u_hr', [this._holeRadius(w)]);
+            x.t0 = Date.now();
+        } else if (w.type === 'neon') {
+            // neon lines and the slanted rev strip (shaders.js NEON): "lines" [{ seg, color, half }], "strip" { rect, cells, slant, gap, orange, magenta }
+            const lines = (w.lines || []).slice(0, 32), ln = [], lc = [];
+            lines.forEach((l) => { ln.push(l.seg[0] - w.x, l.seg[1] - w.y, l.seg[2] - w.x, l.seg[3] - w.y); lc.push(l.color[0] / 255, l.color[1] / 255, l.color[2] / 255, l.half); });
+            while (ln.length < 128) ln.push(0);
+            while (lc.length < 128) lc.push(0);
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_ln', ln, { type: 'vec4' });
+            c.uniform(ref, 'u_lc', lc, { type: 'vec4' });
+            c.uniform(ref, 'u_nl', [lines.length]);
+            const s = w.strip;
+            c.uniform(ref, 'u_s', [s.rect[0] - w.x, s.rect[1] - w.y, s.rect[2], s.rect[3]]);
+            c.uniform(ref, 'u_s2', [s.cells, s.slant, s.gap, 0]);
+            c.uniform(ref, 'u_s3', [s.orange, s.magenta, 0, 0]);
+        } else if (w.type === 'artmask') {
+            // a baked one-channel picture (shaders.js ARTMASK): "art" names hud/art/<art>.json, "color" its colour
+            const a = this._art(w.art, x.ci);
+            c.uniform(ref, 'u_col', rgba(color(t, w.color || 'fg')));
+            if (a) c.bind(ref, 'u_tex', a.ref);
+        } else if (w.type === 'gaugemask') {
+            // a gauge of any shape (shaders.js GAUGEMASK): "art" is where it is, "art2" how far along each pixel is (hud/art/*.json),
+            // "signal" with "min" / "max" the value, "color" lit, "trackColor" unlit
+            const a = this._art(w.art, x.ci), b = this._art(w.art2, x.ci);
+            x.lit = rgb(color(t, w.color || 'accent'));
+            c.uniform(ref, 'u_lit', [...x.lit, 0]);
+            c.uniform(ref, 'u_trk', rgba(color(t, w.trackColor || 'track')));
+            if (a) c.bind(ref, 'u_cov', a.ref);
+            if (b) c.bind(ref, 'u_par', b.ref);
+        } else if (w.type === 'pneedle') {
+            // a needle at the scale's point for a signal (shaders.js PNEEDLE): "marks" [[value, x, y], ...] in target px (a value runs
+            // through them as a polyline), "metric" / "us" mark sets when the units differ, "length", "width", "toward" [x, y] (it points there)
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_b', [w.length || 70, w.width || 3, w.glow || 12, 0]);
+            c.uniform(ref, 'u_col', rgb(color(t, w.color || 'hot')));
+            c.uniform(ref, 'u_a', [0, 0, 0, -1]);
+        } else if (w.type === 'stars') {
+            // the Starlight theme's sky (shaders.js STARS): "sky" [y where it thins, y where it is gone, y of the bright edge at the top] (px of the layer)
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_k', [w.sky[0], w.sky[1], w.sky[2], 0]);
+            c.uniform(ref, 'u_t', [0]);
+        } else if (w.type === 'ringfx') {
+            // the ring round the speed (shaders.js RINGFX): "ring" [centre x, centre y (target px), radius, strength of the dark disc]
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_r', [w.ring[0] - w.x, w.ring[1] - w.y, w.ring[2], w.ring[3]]);
+        } else if (w.type === 'creamdial') {
+            // the Cream theme's cream-faced dial (shaders.js CREAMDIAL): "dial" { center [x, y] (target px), radius, start / sweep (degrees, start clockwise from up),
+            // band [in, out, fill out] (fractions of the radius), minors (tick intervals), majorEvery, red [from fraction, 1 = none] }, "signal" with "min" / "max" (or { metric, us })
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            const d = w.dial;
+            c.uniform(ref, 'u_c', [d.center[0] - w.x, d.center[1] - w.y, d.radius, d.age === undefined ? 1 : d.age]);
+            c.uniform(ref, 'u_s', [d.start, d.sweep, 0, d.red === undefined ? 2 : d.red]);
+            c.uniform(ref, 'u_b', [d.band[0], d.band[1], d.band[2], d.minors]);
+            c.uniform(ref, 'u_m', [d.majorEvery || 2, d.hot === undefined ? 0 : d.hot, 0, 0]);
+            c.uniform(ref, 'u_n', [this.nightOn ? 1 : 0, d.shine === undefined ? 1 : d.shine, 0, 0]);       // night (nightDim on Auto, after sunset): a dimmer amber face
+        } else if (w.type === 'lcside') {
+            // a chevron scale of the Live Hybrid theme (shaders.js LCSIDE), all points in target px: "outline" (<= 24), "panel" (the polygon, <= 16), "leaders" (<= 12: [root x, y, end x, y]), "focus" [x, y] (a point inside the scale), "lead" (their strength), "width", "tickStep" (px), "glow" (strength) and
+            // "glowBox" [x0, y0, x1, y1], "panelColor" [r, g, b] 0..255
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            const rel = (q) => [q[0] - w.x, q[1] - w.y];
+            const pad = (arr, n) => { const o = arr.map(rel).slice(0, n); while (o.length < n) o.push([0, 0]); return o.reduce((a, r) => a.concat(r), []); };
+            const ol = w.outline.slice(0, 24).map(rel);
+            let cum = 0;
+            const ov = ol.map((q, i) => { if (i) cum += Math.hypot(q[0] - ol[i - 1][0], q[1] - ol[i - 1][1]); return [q[0], q[1], cum, 0]; });
+            while (ov.length < 24) ov.push([0, 0, 0, 0]);
+            c.uniform(ref, 'u_o', ov.reduce((a, r) => a.concat(r), []), { type: 'vec4' });
+            c.uniform(ref, 'u_pg', pad(w.panel, 16), { type: 'vec2' });
+            const rr = [];
+            for (let i = 0; i < 12; i++) { const g = w.leaders[i]; rr.push(g ? [g[0] - w.x, g[1] - w.y, g[2] - w.x, g[3] - w.y] : [-999, -999, -999, -999]); }
+            c.uniform(ref, 'u_r', rr.reduce((a, r) => a.concat(r), []), { type: 'vec4' });
+            c.uniform(ref, 'u_f', [w.focus[0] - w.x, w.focus[1] - w.y, Math.min(24, w.outline.length), Math.min(16, w.panel.length)]);
+            c.uniform(ref, 'u_k', [w.lead === undefined ? 1 : w.lead, w.width || 3.2, w.glow || 0, w.tickStep || 34]);
+            const gb = w.glowBox || [0, 0, 0, 0];
+            c.uniform(ref, 'u_g', [gb[0] - w.x, gb[1] - w.y, gb[2] - w.x, gb[3] - w.y]);
+            const pcol = w.panelColor || [64, 67, 74];
+            c.uniform(ref, 'u_c', [pcol[0] / 255, pcol[1] / 255, pcol[2] / 255, 1]);
+        } else if (w.type === 'lcmid') {
+            // the dark middle display (shaders.js LCMID): "poly" (<= 16 points, target px), "color" [r, g, b] 0..255, "light" (0..1), the map window as fill ("hole", "holeWhen")
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            const pg = w.poly.slice(0, 16).map((q) => [q[0] - w.x, q[1] - w.y]);
+            const n = pg.length;
+            while (pg.length < 16) pg.push([0, 0]);
+            c.uniform(ref, 'u_pg', pg.reduce((a, r) => a.concat(r), []), { type: 'vec2' });
+            c.uniform(ref, 'u_n', [n, w.light === undefined ? 1 : w.light, 0, 0]);
+            const mc = w.color || [74, 82, 94];
+            c.uniform(ref, 'u_c', [mc[0] / 255, mc[1] / 255, mc[2] / 255, 1]);
+            c.uniform(ref, 'u_hole', this._hole(w));
+            c.uniform(ref, 'u_holeR', [this._holeRadius(w)]);
+        } else if (w.type === 'lcband') {
+            // a gauge band (shaders.js LCBAND): "poly" (<= 32 points, target px), "lines" [[from, to], [from, to]] (edge ranges that get a white outline), "lineW" [w1, w2],
+            // "double" (px: a second thin line that far outside the first range), "fade" (px: the fill fades out that far from the first range of edges), "axis" [x0, y0, x1, y1] (the value runs along it), "zones" [from, to, from, to] (red, 0..1
+            // along the axis), "marks" [[x0, y0, x1, y1, width, kind (0 white, 1 dark, 2 red)], ... <= 6], "signal" with "min" / "max", "color" / "track" (rgb 0..255, alpha 0..1
+            // as a 4th), "edgeDark" (the lit part's darker lower edge)
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            const pg = w.poly.slice(0, 32).map((q) => [q[0] - w.x, q[1] - w.y]);
+            const n = pg.length;
+            while (pg.length < 32) pg.push([0, 0]);
+            c.uniform(ref, 'u_pg', pg.reduce((a, r) => a.concat(r), []), { type: 'vec2' });
+            c.uniform(ref, 'u_n', [n, 0, 0, 0]);
+            c.uniform(ref, 'u_a', [w.axis[0] - w.x, w.axis[1] - w.y, w.axis[2] - w.x, w.axis[3] - w.y]);
+            const lc = rgb(color(t, w.color || 'accent')), tk = w.track || [60, 64, 70, 1];
+            c.uniform(ref, 'u_c', [lc[0], lc[1], lc[2], 1]);
+            c.uniform(ref, 'u_t', [tk[0] / 255, tk[1] / 255, tk[2] / 255, tk[3] === undefined ? 1 : tk[3]]);
+            const zn = w.zones || [0, 0, 0, 0];
+            c.uniform(ref, 'u_z', [zn[0], zn[1], zn[2] === undefined ? 0 : zn[2], zn[3] === undefined ? 0 : zn[3]]);
+            const ln = w.lines || [], l1 = ln[0] || [0, 0], l2 = ln[1] || [0, 0], lw = w.lineW || [3, 1.4];
+            c.uniform(ref, 'u_lr', [l1[0], l1[1], l2[0], l2[1]]);
+            c.uniform(ref, 'u_lw', [lw[0], lw[1], w.double || 0, w.fade || 0]);
+            const mk = [], mw = [];
+            for (let i = 0; i < 6; i++) {
+                const m = (w.marks || [])[i];
+                mk.push(m ? [m[0] - w.x, m[1] - w.y, m[2] - w.x, m[3] - w.y] : [0, 0, 0, 0]);
+                mw.push(m ? [m[4], m[5] || 0, 0, 0] : [0, 0, 0, 0]);
+            }
+            c.uniform(ref, 'u_m', mk.reduce((a, r) => a.concat(r), []), { type: 'vec4' });
+            c.uniform(ref, 'u_mw', mw.reduce((a, r) => a.concat(r), []), { type: 'vec4' });
+            c.uniform(ref, 'u_k', [w.edgeDark || 0, 0, 0, 0]);
+        } else if (w.type === 'musiccard') {
+            // the Navi theme's glass music card (shaders.js MUSICCARD): "card" { rect [x, y, w, h] (target px), radius, art [x, y, size], bar [x0, x1, y] }, the map window as fill ("hole",
+            // "holeWhen"); the bar follows the song's progress (mediaPct)
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            const k = w.card;
+            c.uniform(ref, 'u_card', [k.rect[0] - w.x, k.rect[1] - w.y, k.rect[2], k.rect[3]]);
+            c.uniform(ref, 'u_art', [k.art[0] - w.x, k.art[1] - w.y, k.art[2], 0]);
+            c.uniform(ref, 'u_bar', [k.bar[0] - w.x, k.bar[1] - w.x, k.bar[2] - w.y, 0]);
+            c.uniform(ref, 'u_t', [0, k.radius, 0, 0]);
+            c.uniform(ref, 'u_hole', this._hole(w));
+            c.uniform(ref, 'u_holeR', [this._holeRadius(w)]);
+        } else if (w.type === 'speedarc') {
+            // the Navi theme's speed arc (shaders.js SPEEDARC): "arc" { center [x, y] (target px), radius, depth (the wedge, px), start, sweep (degrees), ticks }, "signal" with "min" / "max"
+            // ({ metric, us }), "glide" (0..1, how fast the fill follows the value)
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            const a = w.arc;
+            c.uniform(ref, 'u_c', [a.center[0] - w.x, a.center[1] - w.y, a.radius, a.depth]);
+            c.uniform(ref, 'u_a', [a.start, a.sweep, 0, 0]);
+            c.uniform(ref, 'u_t', [a.ticks || 12, 0, 0, 0]);
+        } else if (w.type === 'radar') {
+            // the Radar theme's rev gauge (shaders.js RADAR): "radar" { center [x, y] (target px), radius }, the revs of "rpmMax" (10000) and the load (powerPct) are the live values
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_c', [w.radar.center[0] - w.x, w.radar.center[1] - w.y, w.radar.radius, 0]);
+            c.uniform(ref, 'u_s', [0, 0, 0, 0]);
+            c.uniform(ref, 'u_tint', [w.tint || 0]);
+        } else if (w.type === 'neonarc') {
+            // a big neon arc (shaders.js NEONARC): "ellipse" { center [x, y] (target px), axes [a, b], half (px, the part that shows), core }
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_e', [w.ellipse.center[0] - w.x, w.ellipse.center[1] - w.y, w.ellipse.axes[0], w.ellipse.axes[1]]);
+            c.uniform(ref, 'u_f', [w.ellipse.half, w.ellipse.core === undefined ? 1 : w.ellipse.core, 0, 0]);
+            c.uniform(ref, 'u_tint', [w.tint || 0]);
+        } else if (w.type === 'neonlamp') {
+            // neon lines (shaders.js NEONLAMP): "chains" [[[x, y, width, brightness (negative: amber)], ...], ...] in target px (at most 28 vertices in all; a chain's
+            // first vertex only starts it), "rings" [[x, y, radius, width (100 and over: a hexagon), brightness] x4], "fill" [[x, y] x8] (a dark glossy body), "haze" (0..1)
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            const vs = [];
+            (w.chains || []).forEach((ch) => ch.forEach((v, i) => { if (vs.length < 28) vs.push([v[0] - w.x, v[1] - w.y, i === 0 ? 0 : v[2], v[3]]); }));
+            const nv = vs.length;
+            while (vs.length < 28) vs.push([0, 0, 0, 0]);
+            c.uniform(ref, 'u_v', vs.reduce((a, r) => a.concat(r), []), { type: 'vec4' });
+            const rg = [], rb = [];
+            for (let i = 0; i < 4; i++) {
+                const g = (w.rings || [])[i];
+                rg.push(g ? [g[0] - w.x, g[1] - w.y, g[2], g[3]] : [0, 0, 0, 0]);
+                rb.push(g ? g[4] : 0);
+            }
+            c.uniform(ref, 'u_r', rg.reduce((a, r) => a.concat(r), []), { type: 'vec4' });
+            c.uniform(ref, 'u_rb', rb.reduce((a, v) => a.concat([v, 0, 0, 0]), []), { type: 'vec4' });
+            const fl = (w.fill || []).slice(0, 8).map((q) => [q[0] - w.x, q[1] - w.y, 0, 0]);
+            const nf = fl.length;
+            while (fl.length < 8) fl.push([0, 0, 0, 0]);
+            c.uniform(ref, 'u_f', fl.reduce((a, r) => a.concat(r), []), { type: 'vec4' });
+            c.uniform(ref, 'u_n', [nv, Math.min(4, (w.rings || []).length), w.haze || 0, nf]);
+            c.uniform(ref, 'u_t', [0]);
+            c.uniform(ref, 'u_tint', [w.tint || 0]);
+        } else if (w.type === 'dewdrops') {
+            // the Dewdrop theme's rings of water drops (shaders.js DEWDROPS): "drops" { center [x, y] (target px), rings [[outer radius, inner radius, drops per ring, biggest drop radius], [rings (at most 6), seconds a drop takes to travel, wobble, 1: outwards from the speed (0: inwards)], [0..], [0..]] }
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_c', [w.drops.center[0] - w.x, w.drops.center[1] - w.y, 0, 0]);
+            c.uniform(ref, 'u_ring', w.drops.rings.reduce((a, r) => a.concat(r), []), { type: 'vec4' });
+        } else if (w.type === 'slant') {
+            // a slanted glass panel (shaders.js SLANT): "line" [x0, y0, x1, y1] in target px (the panel is to its right), "fill" [r, g, b, strength], "edge" [strength, width]
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_l', [w.line[0] - w.x, w.line[1] - w.y, w.line[2] - w.x, w.line[3] - w.y]);
+            c.uniform(ref, 'u_f', w.fill);
+            c.uniform(ref, 'u_e', [w.edge[0], w.edge[1], 0, 0]);
+        } else if (w.type === 'rails') {
+            // the rails into the ring (shaders.js RAILS), both sides at once: "segs" four [x0, y0, x1, y1] in the left side's target px (the first two
+            // are the outer rail, which turns red over "red" px towards the edge), "width"
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            w.segs.forEach((g, i) => c.uniform(ref, 'u_s' + i, [g[0] - w.x, g[1] - w.y, g[2] - w.x, g[3] - w.y]));
+            c.uniform(ref, 'u_r', [w.red || 150, w.width || 1.6, 0, 0]);
+        } else if (w.type === 'beam') {
+            // a light curtain that follows the revs (shaders.js BEAM), drawn in the LEFT side's coordinates ("mirror": the right side): "rail" y, "edge"
+            // [top y, bottom y], "floor" [x0, y0, x1, y1], "tip" x, "marks" [[thousand rpm, edge x], ...], "red" [x of the 7, x of the 8]: it turns violet, then red, over that stretch
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_a', [0, w.rail - w.y, w.edge[0] - w.y, w.edge[1] - w.y]);
+            c.uniform(ref, 'u_b', [w.floor[0], w.floor[1] - w.y, w.floor[2], w.floor[3] - w.y]);
+            c.uniform(ref, 'u_c', [w.red[0], w.mirror ? 1 : 0, w.tip, w.red[1]]);
+        } else if (w.type === 'segarc') {
+            // the Arc Digital theme's rev arc (shaders.js SEGARC): "center" [x, y] (target px), "radii" [slat in, slat out, tick in, tick out],
+            // "tick" [half tick length, width, red block reach], "zones" [yellow, orange, red from, end] (thousands), "angles" degrees at 0..10 thousand
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_c', [w.center[0] - w.x, w.center[1] - w.y]);
+            c.uniform(ref, 'u_r', w.radii);
+            c.uniform(ref, 'u_t', [w.tick[0], w.tick[1], w.tick[2], 0]);
+            c.uniform(ref, 'u_z', w.zones);
+            const ang = w.angles.map((d) => d * Math.PI / 180);
+            while (ang.length < 12) ang.push(ang[ang.length - 1] + 0.2);
+            c.uniform(ref, 'u_ang', ang, { type: 'float' });
+            c.uniform(ref, 'u_v', [0]);
+        } else if (w.type === 'gdial') {
+            // the Glass theme's dial (shaders.js GDIAL): "rings" [outer white, glass inner, glass outer, ticks outer], "start" / "sweep", "tail" (comet degrees), "majors" / "minors" /
+            // "tickLen", "level" { radius, width, start, sweep, signal, min, max }, "redBand" [from, to] (fractions), "needle" { length, tail, width }, "glow" rgb
+            const rgb = (a) => a.map((v) => v / 255);
+            const lv = w.level || { radius: 0, width: 0, start: 0, sweep: 0 };
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_c', w.rings);
+            c.uniform(ref, 'u_a', [w.start, w.sweep, 0, w.tail]);
+            c.uniform(ref, 'u_t', [w.majors, w.minors, w.tickLen[0], w.tickLen[1]]);
+            c.uniform(ref, 'u_ga', [lv.radius, lv.width, lv.start, lv.sweep]);
+            const rb = w.redBand || [0, 0];
+            c.uniform(ref, 'u_gv', [0, rb[0], rb[1], w.needle.length]);
+            c.uniform(ref, 'u_nd', [w.needle.tail, w.needle.width, w.redDash || 4, 0]);
+            c.uniform(ref, 'u_gl', rgb(w.glow));
+        } else if (w.type === 'gpoly') {
+            // soft polygons with a vertical gradient plus glowing lines (shaders.js GPOLY): "polys" [{ pts, top, bottom, rgba [r, g, b, a] x2, fade }], "lines", "hole"
+            const polys = (w.polys || []).slice(0, 7), pv = [], pn = [], pt = [], pb = [];
+            polys.forEach((p) => {
+                const pts = p.pts.slice(0, 8);
+                pts.forEach((q) => pv.push(q[0] - w.x, q[1] - w.y)); for (let i = pts.length; i < 8; i++) pv.push(0, 0);
+                pn.push(pts.length, p.top - w.y, p.bottom - w.y, p.fade || 0);
+                pt.push(p.topColor[0] / 255, p.topColor[1] / 255, p.topColor[2] / 255, p.topColor[3]);
+                pb.push(p.bottomColor[0] / 255, p.bottomColor[1] / 255, p.bottomColor[2] / 255, p.bottomColor[3]);
+            });
+            while (pv.length < 112) pv.push(0);
+            while (pn.length < 28) pn.push(0);
+            while (pt.length < 28) pt.push(0);
+            while (pb.length < 28) pb.push(0);
+            const lines = (w.lines || []).slice(0, 16), ln = [], lc = [];
+            lines.forEach((l) => { ln.push(l.seg[0] - w.x, l.seg[1] - w.y, l.seg[2] - w.x, l.seg[3] - w.y); lc.push(l.color[0] / 255, l.color[1] / 255, l.color[2] / 255, l.half); });
+            while (ln.length < 64) ln.push(0);
+            while (lc.length < 64) lc.push(0);
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_pv', pv, { type: 'vec2' });
+            c.uniform(ref, 'u_pn', pn, { type: 'vec4' });
+            c.uniform(ref, 'u_pt', pt, { type: 'vec4' });
+            c.uniform(ref, 'u_pb', pb, { type: 'vec4' });
+            c.uniform(ref, 'u_ln', ln, { type: 'vec4' });
+            c.uniform(ref, 'u_lc', lc, { type: 'vec4' });
+            c.uniform(ref, 'u_cnt', [polys.length, lines.length, 0, 0]);
+            c.uniform(ref, 'u_hole', this._hole(w));
+            c.uniform(ref, 'u_hr', [this._holeRadius(w)]);
+        } else if (w.type === 'wdial') {
+            // the E46 theme's white dial (shaders.js WDIAL): "rings" [bezel, face, scale line, hub], "start" / "sweep", "needleLength", "notch" [major intervals, minors, depth, half width deg],
+            // "inner" { radius, start, sweep, ticks, minors, majorLen, minorLen } (the mph arc), "zones" [{ from, to, color }] (fractions of the sweep), "band", "gap", "dashes", "cap" (deg), "needleColor"
+            const rgb = (a) => a.map((v) => v / 255);
+            const inn = w.inner, z = w.zones || [];
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_c', w.rings);
+            c.uniform(ref, 'u_a', [w.start, w.sweep, 0, w.needleLength]);
+            c.uniform(ref, 'u_n', w.notch);
+            c.uniform(ref, 'u_i', inn ? [inn.radius, inn.start, inn.sweep, inn.ticks] : [0, 0, 0, 0]);
+            c.uniform(ref, 'u_i2', inn ? [inn.minors, inn.majorLen, inn.minorLen, 1] : [0, 0, 0, 0]);
+            c.uniform(ref, 'u_z', z[0] ? [z[0].from, z[0].to, 0, 0] : [0, 0, 0, 0]);
+            c.uniform(ref, 'u_z2', z[1] ? [z[1].from, z[1].to, 0, 0] : [0, 0, 0, 0]);
+            c.uniform(ref, 'u_zc', rgb((z[0] || { color: [0, 0, 0] }).color));
+            c.uniform(ref, 'u_zc2', rgb((z[1] || { color: [0, 0, 0] }).color));
+            c.uniform(ref, 'u_h', [w.cap, w.band, w.gap, w.dashes ? 1 : 0]);
+            c.uniform(ref, 'u_nc', rgb(w.needleColor));
+            c.uniform(ref, 'u_cut', [w.cut === undefined ? 100000 : w.cut, w.chamfer === undefined ? 100000 : w.chamfer]);
+            c.uniform(ref, 'u_lt', w.line || [0, w.sweep + 0.4]);
+        } else if (w.type === 'wgauge') {
+            // a small white gauge (shaders.js WGAUGE): "pivot" [x, y] (target px), "arc" { radius, half, start, sweep }, "ticks" { angles, length, width }, "blocks" [{ from, to, rin, rout, color }],
+            // "face" { center, radius, clipY, rim } (omitted: only the arc, ticks and needle), "needle" { length, from, to, signal, min, max } (angles at the signal's min and max), "pivotRadius"
+            const rgb = (a) => a.map((v) => v / 255);
+            const ar = w.arc, tk = w.ticks, bl = w.blocks || [], f = w.face;
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_pv', [w.pivot[0] - w.x, w.pivot[1] - w.y, ar.radius, ar.half]);
+            c.uniform(ref, 'u_ar', [ar.start, ar.sweep, w.needle.from, w.needle.length]);
+            const ac = ar.center || w.pivot;
+            c.uniform(ref, 'u_ac', [ac[0] - w.x, ac[1] - w.y, ar.hook || 0, ar.hook ? 1 : 0]);
+            c.uniform(ref, 'u_tk', [tk.angles.length, tk.length, tk.width, w.pivotRadius]);
+            const ta = tk.angles.slice(0, 8); while (ta.length < 8) ta.push(0);
+            c.uniform(ref, 'u_ta', ta, { type: 'vec4' });
+            const bb = (b) => (b ? [b.from, b.to, b.rin, b.rout] : [0, 0, 0, 0]);
+            c.uniform(ref, 'u_b0', bb(bl[0]));
+            c.uniform(ref, 'u_b1', bb(bl[1]));
+            c.uniform(ref, 'u_c0', rgb(bl[0] ? bl[0].color : [0, 0, 0]));
+            c.uniform(ref, 'u_c1', rgb(bl[1] ? bl[1].color : [0, 0, 0]));
+            c.uniform(ref, 'u_f', f ? [f.center[0] - w.x, f.center[1] - w.y, f.radius, 1] : [0, 0, 0, 0]);
+            c.uniform(ref, 'u_fc', f ? [f.clipY - w.y, f.rim, 0, 1] : [0, 0, 0, 0]);
+        } else if (w.type === 'eside') {
+            // a side gauge (shaders.js ESIDE): "center" [x, y] (target px), "radius", "half", "start" / "sweep", "needle" { inner, outer, half, glow }, "ticks" { n, every, long, short }, "block" [from, to, rin, rout] (red), "fill" { inner }
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_c', [w.center[0] - w.x, w.center[1] - w.y, w.radius, w.half]);
+            c.uniform(ref, 'u_a', [w.start, w.sweep, 0, w.needle.outer]);
+            c.uniform(ref, 'u_t', [w.ticks.n, w.ticks.every, w.ticks.long, w.ticks.short]);
+            c.uniform(ref, 'u_n', [w.needle.inner, w.needle.half, w.needle.glow, w.fill ? 1 : 0]);
+            c.uniform(ref, 'u_r', w.block || [0, 0, 0, 0]);
+            c.uniform(ref, 'u_f', [w.fill ? w.fill.inner : 0, 0, 0, 0]);
         } else if (w.type === 'vdash') {
             // the bracket lines (target px): [x0, y0, x1, y1, width, brightness 0..1]
             const seg = [], segW = [];
@@ -2548,11 +3550,57 @@ class HudApp {
             && !(b.toggle && !this._toggleOn(b.toggle))).slice(0, TILE_MAX);
     }
 
+    /** The logo alone in a badge spot: BADGE_LOGO_SCALE of the box, kept in proportion, placed by the widget's align. */
+    _badgeLogoOnly(w, logo) {
+        const bw = Math.max(1, Math.round(w.w * BADGE_LOGO_SCALE)), bh = Math.max(1, Math.round(w.h * BADGE_LOGO_SCALE));
+        const inner = pngFit(logo.img, bw, bh, w.align), out = Buffer.alloc(w.w * w.h * 4);
+        const dx = w.align === 'left' ? 0 : w.align === 'right' ? w.w - bw : Math.round((w.w - bw) / 2), dy = Math.round((w.h - bh) / 2);
+        for (let y = 0; y < bh; y++) inner.copy(out, ((dy + y) * w.w + dx) * 4, y * bw * 4, (y + 1) * bw * 4);
+        return out;
+    }
+
+    /**
+     * The badge with its logo beside the name: the logo (as tall as the box, at most half its width), a gap, then the name,
+     * the pair placed by the widget's align. text(w, h, align, offsetY) draws the name.
+     */
+    _badgeBoth(w, name, logo, text) {
+        const img = logo.img, gap = 10;
+        const cell = textRaster.loadFont(w.font).metrics.cellHeight;
+        const tw = Math.min(w.w - 20, Math.ceil(textRaster.measure(name, w.font, w.spacing)) + 2);
+        // no room for the name beside a logo that can still be seen (a narrow spot): the logo alone
+        if (tw + gap + Math.round(img.w * w.h * 0.6 / img.h) > w.w) return this._badgeLogoOnly(w, logo);
+        let lh = Math.round(w.h * BADGE_LOGO_SCALE), lw = Math.round(img.w * lh / img.h);
+        const room = Math.max(20, w.w - gap - tw);
+        if (lw > room) { lw = room; lh = Math.max(1, Math.round(img.h * lw / img.w)); }
+        lh = Math.min(lh, Math.round(w.h * BADGE_LOGO_SCALE));
+        const total = lw + gap + tw, x0 = w.align === 'left' ? 0 : w.align === 'right' ? Math.max(0, w.w - total) : Math.max(0, Math.round((w.w - total) / 2));
+        const out = Buffer.alloc(w.w * w.h * 4);
+        const put = (src, sw, sh, dx, dy) => {
+            for (let y = 0; y < sh; y++) {
+                if (dy + y < 0 || dy + y >= w.h) continue;
+                const n = Math.min(sw, w.w - dx);
+                if (n > 0) src.copy(out, ((dy + y) * w.w + dx) * 4, y * sw * 4, (y * sw + n) * 4);
+            }
+        };
+        put(pngFit(img, lw, lh, 'center'), lw, lh, x0, Math.round((w.h - lh) / 2));
+        put(text(tw, w.h, 'left', Math.round((w.h - cell) / 2)), tw, w.h, x0 + lw + gap, 0);
+        return out;
+    }
+
     /** A widget's map hole in layer px, inset by "holeInset" (6) a side, while "holeWhen" is on; else no hole. */
     _hole(w) {
         const on = w.holeWhen === true || (w.holeWhen && this.setting(w.holeWhen) === true);   // true: always cut
-        const h = w.hole && on ? w.hole : null;
+        let h = w.hole && on ? w.hole : null;
         if (!h) return [0, 0, 0, 0];
+        // Waze on Cluster draws its map in the stock map's rect only (1088x480 at 416,120 on the panel), and what lies outside
+        // it under a hole is BMW's own cluster, not black: so the window is cut to that rect (and not at all when too little
+        // of it is left to show a map)
+        if (this.target === 'panel' && w.holeClamp !== false) {
+            const x0 = Math.max(h[0], MAP_RECT[0]), y0 = Math.max(h[1], MAP_RECT[1]);
+            const x1 = Math.min(h[0] + h[2], MAP_RECT[0] + MAP_RECT[2]), y1 = Math.min(h[1] + h[3], MAP_RECT[1] + MAP_RECT[3]);
+            h = x1 - x0 >= 160 && y1 - y0 >= 120 ? [x0, y0, x1 - x0, y1 - y0] : null;
+            if (!h) return [0, 0, 0, 0];
+        }
         const inset = isNum(w.holeInset) ? w.holeInset : 6;
         return [h[0] + inset - w.x, h[1] + inset - w.y, Math.max(0, h[2] - 2 * inset), Math.max(0, h[3] - 2 * inset)];
     }
@@ -2627,6 +3675,8 @@ class HudApp {
     _tick() {
         const now = Date.now();
         this._smoothRpm(now);
+        this._recupTick(now);
+        if (this.charging === true || (this.car.data().demo && process.env.KB_CHARGING && !this.charging)) this._chargeUpdate(now, null);
         this._cueTick(now);
         if (now - (this.bumpAt || 0) >= 1000) { this.bumpAt = now; smartTemps.bumpTick(this); }
         // the 0-60 timer only on the car's own data (the demo drive would set a best time)
@@ -2642,6 +3692,17 @@ class HudApp {
         this.flash = flashing ? Math.floor(now / 62.5) % 2 === 0 : false;
         // the count-in's latched flash: the shift bars and arcs flash with it at 5 Hz (shift_cue.js)
         if (!flashing && this._countIn() && this.cue.now.shift) this.flash = this.cue.blink(now);
+        if (process.env.KB_PROF) {            // the bench: KB_PROF=1 logs where the update time goes, by widget type, every 10 s
+            const pf = this.prof || (this.prof = { t0: Date.now(), n: 0, by: {}, rest: 0 });
+            const tt = process.hrtime();
+            this.widgets.forEach((x) => { const h = process.hrtime(); this._guard('widget ' + x.w.id, () => this._update(x, now, false)); const d = process.hrtime(h); pf.by[x.w.type] = (pf.by[x.w.type] || 0) + d[0] * 1e3 + d[1] / 1e6; });
+            pf.n++;
+            if (Date.now() - pf.t0 > 10000) {
+                this.log.info('PROF ' + pf.n + ' ticks: ' + Object.keys(pf.by).map((k) => k + ' ' + (pf.by[k] / pf.n).toFixed(2)).sort().join(', ') + ' ms per tick');
+                this.prof = null;
+            }
+            return;
+        }
         this.widgets.forEach((x) => this._guard('widget ' + x.w.id, () => this._update(x, now, false)));
     }
 
@@ -2658,6 +3719,56 @@ class HudApp {
     _avgSpeed() {
         if (this.car.data().demo) return 54;
         return this.tripMs >= 60000 ? this.tripKm / (this.tripMs / 3600000) : null;
+    }
+
+    /**
+     * Plugged in and charging, worked out from the battery charge (the car's charger unit isn't read): parked (no speed, the
+     * engine off) and the charge rising by CHARGE_MIN_RATE %/min or more over the last minutes. chargeKw (from the battery size
+     * setting) and chargeEta ("1h 20m" to full) follow the same rate, smoothed over the window. A change of state rebuilds a
+     * theme that has a charging view (its "centre" toggles). Needs a few minutes after plugging in before it shows.
+     */
+    _chargeUpdate(now, soc) {
+        const hist = this.hvHist || (this.hvHist = []);
+        if (isNum(soc)) hist.push({ t: now, v: soc });
+        while (hist.length && now - hist[0].t > CHARGE_WINDOW_MS) hist.shift();
+        const d = this.car.data();
+        const still = (!isNum(d.speed) || d.speed <= 1) && (!isNum(d.rpm) || d.rpm < 100);
+        let on = false, kw = null, eta = null;
+        if (d.demo && process.env.KB_CHARGING) { on = true; kw = 7.2; eta = '1h 25m'; }
+        else if (still && hist.length >= 3 && hist[hist.length - 1].t - hist[0].t >= CHARGE_SPAN_MS) {
+            const a = hist[0], b = hist[hist.length - 1];
+            const rate = (b.v - a.v) / ((b.t - a.t) / 60000);                      // % per minute
+            on = rate >= (this.charging ? CHARGE_MIN_RATE / 3 : CHARGE_MIN_RATE);   // stays on until it almost stops
+            if (on) {
+                kw = rate * 60 / 100 * (Number(this.setting('batteryKwh')) || 12);
+                const mins = b.v < 100 ? (100 - b.v) / rate : 0;
+                eta = mins >= 1 ? (mins >= 60 ? Math.floor(mins / 60) + 'h ' : '') + Math.round(mins % 60) + 'm' : '';
+            }
+        }
+        this.chargeKw = kw; this.chargeEta = eta;
+        if (on !== (this.charging === true)) {
+            this.charging = on;
+            this.log.info('charging ' + (on ? 'detected (' + (kw === null ? '?' : kw.toFixed(1)) + ' kW estimated)' : 'stopped'));
+            if (this.chargeLayout) this._autoRebuild('charging ' + (on ? 'started' : 'stopped'));
+        }
+    }
+
+    /**
+     * Recharging a mild hybrid's 48 V battery, estimated 0..100 (the car sends no charge current we can read): it recovers
+     * while the engine drags on the overrun and under braking, so the engine's negative crankshaft torque (full at
+     * RECUP_NM) stands for it, else the braking g (full at RECUP_G) while moving. Smoothed over about 0.4 s. Nothing
+     * (null) while neither is known.
+     */
+    _recupTick(now) {
+        const d = this.car.data();
+        let target = null;
+        if (d.demo) target = Math.max(0, Math.sin(now / 2600)) * 75;
+        else if (isNum(d.torqueRaw)) target = d.torqueRaw < 0 ? Math.min(100, -d.torqueRaw / RECUP_NM * 100) : 0;
+        else if (isNum(d.gLong) && isNum(d.speed)) target = d.speed > 3 && d.gLong < -0.03 ? Math.min(100, -d.gLong / RECUP_G * 100) : 0;
+        const dt = this.recupT ? Math.min(500, now - this.recupT) : 0;
+        this.recupT = now;
+        if (!isNum(target)) { this.recupPct = null; return; }
+        this.recupPct = isNum(this.recupPct) ? this.recupPct + (target - this.recupPct) * (1 - Math.exp(-dt / 400)) : target;
     }
 
     /** BMW-like tach: a 120 ms filter, and a readout that moves in 50 rpm steps, only by 40 rpm or more. */
@@ -2717,11 +3828,36 @@ class HudApp {
                 offsetY = textRaster.loadFont(w.font).metrics.baseline - textRaster.loadFont(f).metrics.baseline;
                 font = f;
             }
+            if (w.vcenter) offsetY += Math.round((w.h - textRaster.loadFont(font).metrics.cellHeight) / 2);      // "vcenter": the text in the middle of a taller box (a number to turn about its centre)
             const buf = textRaster.drawText(w.w, w.h, s, {
                 font, offsetY, color: color(this.theme, role), align: w.align, spacing: w.spacing,
                 color2: w.color2 && role !== 'hot' ? color(this.theme, w.color2) : null,
                 glow: w.glow ? this.theme.glow : 0,
             });
+            this._blitDiff(x, w.angle ? textRaster.rotate(buf, w.w, w.h, w.angle) : buf);      // "angle": turned clockwise about the box's centre (a number on a dial)
+        } else if (w.type === 'lamp') {
+            // a warning lamp (Arc Digital): its icon or text in the lit colour while _lamp(id) says so, else in the dim one
+            if (!force && now - x.lastPaint < 200) return;
+            const on = !!this._lamp(w.lamp);
+            if (!force && on === x.last) return;
+            x.last = on; x.lastPaint = now;
+            const col = color(this.theme, on ? w.color : w.dim);
+            this._blitDiff(x, w.icon ? paintIcon(w.icon, w.w, w.h, col) : textRaster.drawText(w.w, w.h, w.text, { font: w.font, color: col, align: w.align, spacing: w.spacing }));
+        } else if (w.type === 'badgemark') {
+            // the badge: "badgeStyle" Logo + text (the logo beside the name), Logo, or Text. The logo is the owner's PNG for the model
+            // (logos.js); none there, or an empty name: the text alone.
+            if (!force && now - x.lastPaint < 1000) return;
+            const model = this.setting('badge'), name = badges.text(model, this.setting('badgeBMW') === true), style = this.setting('badgeStyle');
+            const logo = style === 'text' || !name ? null : this.logos.find(model);
+            const role = w.color || 'dim';
+            const key = logo ? 'L:' + style + ':' + logo.name + ':' + logo.mtime + ':' + name + '|' + role : 'T:' + name + '|' + role;
+            if (!force && key === x.last) return;
+            x.last = key; x.lastPaint = now;
+            const text = (bw, bh, align, offsetY) => textRaster.drawText(bw, bh, name, { font: w.font, color: color(this.theme, role), align, spacing: w.spacing, offsetY: offsetY || 0 });
+            let buf;
+            if (!logo) buf = text(w.w, w.h, w.align);
+            else if (style === 'logo') buf = this._badgeLogoOnly(w, logo);
+            else buf = this._badgeBoth(w, name, logo, text);
             this._blitDiff(x, buf);
         } else if (w.type === 'badge') {
             if (!force && now - x.lastPaint < TEXT_MS) return;
@@ -2821,9 +3957,18 @@ class HudApp {
                 const bar = sn ? TILE_BAR[sn.id] : null;
                 sig = bar ? bar.raw : null; mn = bar ? bar.min : 0; mx = bar ? (bar.max === 'rpm' ? this._barMax() : bar.max) : 1; ab = !!(bar && bar.abs);
             }
+            const usU = this.setting('units') === 'us';
+            if (mn && typeof mn === 'object') mn = usU ? mn.us : mn.metric;          // { metric, us } ends (the speed of the Navi theme's arc)
+            if (mx && typeof mx === 'object') mx = usU ? mx.us : mx.metric;
             let raw = sig ? this._raw(sig) : null;
+            if (usU && sig === 'speed' && isNum(raw) && w.max && typeof w.max === 'object') raw = raw * 0.621371;
             if (ab && isNum(raw)) raw = Math.abs(raw);
-            const v = isNum(raw) && mx !== mn ? Math.min(1, Math.max(0, (raw - mn) / (mx - mn))) : 0;
+            let v = isNum(raw) && mx !== mn ? Math.min(1, Math.max(0, (raw - mn) / (mx - mn))) : 0;
+            if (w.glide) {          // "glide" (0..1): the bar eases towards the value a little each update, so it flows instead of stepping
+                const g = x.glide === undefined ? v : x.glide + (v - x.glide) * w.glide;
+                x.glide = Math.abs(v - g) < 0.004 ? v : g;
+                v = x.glide;
+            }
             const q = Math.round(v * 200) / 200;
             const pk = w.peak ? this._peakHold(x, q, now, w.peak) : -1;
             const key = q + '|' + pk;
@@ -2890,6 +4035,272 @@ class HudApp {
             x.c.uniform(x.ref, 'u_rpm', [vals[1]]);
             x.c.uniform(x.ref, 'u_fuel', [vals[2]]);
             x.c.uniform(x.ref, 'u_oil', [vals[3]]);
+        } else if (w.type === 'aview') {
+            const us = this.setting('units') === 'us';
+            const sp = this._raw('speed'), rpm = this._raw('rpm');
+            const bp = (us ? w.speedSteps.us : w.speedSteps.metric);
+            const kmh = isNum(sp) ? (us ? sp * 0.621371 : sp) : 0;
+            let su = 7;     // the speed in number steps: the numbers are not evenly spaced in speed
+            for (let i = 0; i < 7; i++) if (kmh <= bp[i + 1]) { su = i + Math.max(0, kmh - bp[i]) / (bp[i + 1] - bp[i]); break; }
+            const q = (v) => Math.round(Math.min(7, Math.max(0, v)) * 500) / 500;
+            const vals = [q(su), q(isNum(rpm) ? rpm / 1000 : 0), q(this.setting('redline') / 1000)];
+            const key = vals.join('|');
+            if (!force && key === x.last) return;
+            x.last = key;
+            // the values as arc lengths of the line and the needle's points (what the shader used to work out per pixel)
+            const path = w.path.slice(0, 16).map((pt) => [pt[0] - w.x, pt[1] - w.y]), cum = [0];
+            for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
+            const arcAt = (u, tk) => {
+                let res = tk[0];
+                for (let i = 0; i < 7; i++) if (u >= i) res = tk[i] + (tk[i + 1] - tk[i]) * Math.min(1, Math.max(0, u - i));
+                return res;
+            };
+            const pathAt = (sv) => {
+                let r = path[0];
+                for (let i = 0; i < 15 && i < path.length - 1; i++) {
+                    if (sv >= cum[i]) {
+                        const L = Math.max(cum[i + 1] - cum[i], 0.001), t = Math.min(1, Math.max(0, (sv - cum[i]) / L));
+                        r = [path[i][0] + (path[i + 1][0] - path[i][0]) * t, path[i][1] + (path[i + 1][1] - path[i][1]) * t];
+                    }
+                }
+                return r;
+            };
+            const svL = arcAt(vals[0], w.ticksL), svR = arcAt(vals[1], w.ticksR), npL = pathAt(svL), npR = pathAt(svR);
+            x.c.uniform(x.ref, 'u_sv', [svL, svR]);
+            x.c.uniform(x.ref, 'u_np', [npL[0], npL[1], npR[0], npR[1]]);
+            x.c.uniform(x.ref, 'u_sred', [arcAt(vals[2], w.ticksR)]);
+        } else if (w.type === 'cview') {
+            // the gauge's value -> an arc length of its line through the numbers' own positions (not evenly spaced in value)
+            const arcOf = (v, bp, arcs) => {
+                if (!(v > bp[0])) return arcs[0];
+                for (let i = 0; i < bp.length - 1; i++) if (v <= bp[i + 1]) return arcs[i] + (v - bp[i]) / (bp[i + 1] - bp[i]) * (arcs[i + 1] - arcs[i]);
+                return arcs[arcs.length - 1];
+            };
+            const frac = (v, a, b) => (isNum(v) ? Math.min(1, Math.max(0, (v - a) / (b - a))) : 0);
+            let main, mini;
+            if (w.quantity === 'speed') {
+                const us = this.setting('units') === 'us', sp = this._raw('speed');
+                main = arcOf(isNum(sp) ? (us ? sp * 0.621371 : sp) : 0, us ? w.steps.us : w.steps.metric, w.arcs);
+                mini = w.miniArcs[0] + frac(this._raw('fuel'), 0, 1) * (w.miniArcs[1] - w.miniArcs[0]);
+            } else {
+                const rpm = this._raw('rpm');
+                main = arcOf(isNum(rpm) ? rpm / 1000 : 0, w.steps, w.arcs);
+                mini = w.miniArcs[0] + frac(this._raw('coolant'), 50, 120) * (w.miniArcs[1] - w.miniArcs[0]);
+            }
+            const vals = [main, mini].map((v) => Math.round(v * 2) / 2);
+            const key = vals.join('|');
+            if (!force && key === x.last) return;
+            x.last = key;
+            x.c.uniform(x.ref, 'u_val', [vals[0], vals[1], 0, 0]);
+        } else if (w.type === 'lgauge') {
+            // the band's cut: the value -> a row through the numbers' own positions (not evenly spaced in value); the bar's lit part
+            const rows = (tbl, v) => {
+                if (!(v > tbl[0][0])) return tbl[0][1];
+                for (let i = 0; i < tbl.length - 1; i++) if (v <= tbl[i + 1][0]) return tbl[i][1] + (v - tbl[i][0]) / (tbl[i + 1][0] - tbl[i][0]) * (tbl[i + 1][1] - tbl[i][1]);
+                return tbl[tbl.length - 1][1];
+            };
+            let v;
+            if (w.quantity === 'speed') {
+                const us = this.setting('units') === 'us', sp = this._raw('speed');
+                v = rows(us ? w.scale.us : w.scale.metric, isNum(sp) ? (us ? sp * 0.621371 : sp) : 0);
+            } else {
+                const rpm = this._raw('rpm');
+                v = rows(w.scale, isNum(rpm) ? rpm / 1000 : 0);
+            }
+            const raw = this._raw(w.bar.signal);
+            const lvl = isNum(raw) ? Math.min(1, Math.max(0, (raw - w.bar.min) / (w.bar.max - w.bar.min))) : 0;
+            const cut = Math.round(v * 2) / 2, q = Math.round(lvl * 100) / 100;
+            const key = cut + '|' + q;
+            if (!force && key === x.last) return;
+            x.last = key;
+            x.c.uniform(x.ref, 'u_cm', [(w.marks || []).length, cut - w.y, w.bandY[1] - w.y, 1.6]);
+            x.c.uniform(x.ref, 'u_b1', [w.bar.radius, q, w.bar.coldFrac, w.bar.thinOffset]);
+        } else if (w.type === 'adial') {
+            const us = this.setting('units') === 'us';
+            const pick = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? (us ? v.us : v.metric) : v);
+            const raw = this._raw(w.signal), mn = pick(w.min), mx = pick(w.max);
+            const v = isNum(raw) ? Math.min(1, Math.max(0, (raw - mn) / (mx - mn))) : 0;
+            const q = Math.round(v * 500) / 500;
+            if (!force && q === x.last) return;
+            x.last = q;
+            x.c.uniform(x.ref, 'u_a', [w.start, pick(w.sweep), q, w.redFrom === undefined || w.redFrom === null ? 2 : w.redFrom]);
+        } else if (w.type === 'mband') {
+            const rpm = this._raw('rpm');
+            const v = isNum(rpm) ? Math.min(1, Math.max(0, rpm / 8000)) : 0;
+            const q = Math.round(v * 500) / 500;
+            if (!force && q === x.last) return;
+            x.last = q;
+            x.c.uniform(x.ref, 'u_p', [Math.min(10, w.band.length), w.axis - w.x, w.halfWidth, q]);
+        } else if (w.type === 'aclock') {
+            const tm = this._now(), mi = tm.getMinutes(), key = tm.getHours() + ':' + mi;
+            if (!force && key === x.last) return;
+            x.last = key;
+            x.c.uniform(x.ref, 'u_t', [(tm.getHours() % 12 + mi / 60) * 30, mi * 6]);
+        } else if (w.type === 'mrain') {
+            const sp = this._raw('speed'), dt = Math.min(1, (now - (x.phaseAt || now)) / 1000);
+            x.phaseAt = now;
+            x.phase = (x.phase || 0) + dt * (4.0 + (isNum(sp) ? Math.min(sp, 250) * (w.speedGain || 0.02) : 0));
+            let br = w.brightness;
+            if (w.heat) {
+                // sport: the rain heats up with the revs: green, then amber from 62 % of the redline, red from 88 %, faster and brighter
+                const rpm = this._raw('rpm'), red = this.setting('redline') || 7000;
+                const f = isNum(rpm) ? Math.min(1.1, Math.max(0, rpm / red)) : 0;
+                const lerp = (a, b, k) => a.map((v, i) => (v + (b[i] - v) * k) / 255);
+                const col = f < w.heat.at[0] ? lerp(w.color, w.color, 0) : f < w.heat.at[1] ? lerp(w.color, w.heat.mid, (f - w.heat.at[0]) / (w.heat.at[1] - w.heat.at[0]))
+                    : lerp(w.heat.mid, w.heat.hot, Math.min(1, (f - w.heat.at[1]) / (1 - w.heat.at[1])));
+                x.c.uniform(x.ref, 'u_col', col);
+                br = Math.min(1, br + f * 0.25);
+                x.phase += dt * f * (w.heat.rush || 0);
+            }
+            x.c.uniform(x.ref, 'u_g', [w.cell[0], w.cell[1], x.phase % 100000, br]);
+        } else if (w.type === 'csky') {
+            const sp = this._raw('speed');
+            x.tt = (x.tt || 0) + Math.min(1, (now - (x.last2 || now)) / 1000) * (1 + (isNum(sp) ? Math.min(sp, 250) / 60 : 0));
+            x.last2 = now;
+            x.c.uniform(x.ref, 'u_g', [x.tt % 100000, w.brightness, w.baseY, w.building]);
+        } else if (w.type === 'neon') {
+            const rpm = this._raw('rpm');
+            const s = w.strip, v = isNum(rpm) ? Math.min(1, Math.max(0, rpm / s.max)) : 0;
+            const pk = this._peakHold ? this._peakHold(x, Math.round(v * 200) / 200, now, 2500) : -1;
+            const q = Math.round(v * 200) / 200, key = q + '|' + pk;
+            if (!force && key === x.last) return;
+            x.last = key;
+            x.c.uniform(x.ref, 'u_s2', [s.cells, s.slant, s.gap, q]);
+            x.c.uniform(x.ref, 'u_s3', [s.orange, s.magenta, pk > q ? pk : 0, 0]);
+        } else if (w.type === 'gaugemask') {
+            const raw = this._raw(w.signal), mn = w.min === undefined ? 0 : w.min, mx = w.max === undefined ? 100 : w.max;
+            const q = Math.round((isNum(raw) ? Math.min(1, Math.max(0, (raw - mn) / (mx - mn))) : 0) * 200) / 200;
+            if (!force && q === x.last) return;
+            x.last = q;
+            x.c.uniform(x.ref, 'u_lit', [...x.lit, q]);
+        } else if (w.type === 'pneedle') {
+            const us = this.setting('units') === 'us';
+            const marks = (us && w.marksUs) || w.marks;
+            const raw = this._raw(w.signal);
+            const v = !isNum(raw) ? 0 : w.signal === 'rpm' ? raw / 1000 : (us && w.marksUs ? raw * 0.621371 : raw);
+            let i = 0;
+            while (i < marks.length - 2 && v > marks[i + 1][0]) i++;
+            const a = marks[i], b = marks[Math.min(marks.length - 1, i + 1)];
+            const t = b[0] === a[0] ? 0 : Math.min(1, Math.max(0, (v - a[0]) / (b[0] - a[0])));
+            const px = a[1] + (b[1] - a[1]) * t, py = a[2] + (b[2] - a[2]) * t;
+            const key = Math.round(px * 2) + '|' + Math.round(py * 2);
+            if (!force && key === x.last) return;
+            x.last = key;
+            const tx = (w.toward || [960, 400]), dx = tx[0] - px, dy = tx[1] - py, n = Math.hypot(dx, dy) || 1;
+            x.c.uniform(x.ref, 'u_a', [px - w.x, py - w.y, dx / n, dy / n]);
+        } else if (w.type === 'creamdial') {
+            const us = this.setting('units') === 'us', pick = (v) => (v && typeof v === 'object' ? (us ? v.us : v.metric) : v);
+            let raw = this._raw(w.signal);
+            if (us && w.signal === 'speed' && isNum(raw)) raw = raw * 0.621371;
+            const mn = pick(w.min), mx = pick(w.max);
+            const q = Math.round((isNum(raw) && mx !== mn ? Math.min(1, Math.max(0, (raw - mn) / (mx - mn))) : 0) * 400) / 400;
+            if (!force && q === x.last) return;
+            x.last = q;
+            const d = w.dial;
+            x.c.uniform(x.ref, 'u_s', [d.start, d.sweep, q, d.red === undefined ? 2 : d.red]);
+        } else if (w.type === 'neonlamp') {
+            // the glow breathes: seconds in steps of 1 / "fps" (6), wrapping every 20 minutes
+            const q = Math.floor(now / 1000 * (w.fps || 4)) / (w.fps || 4) % 1200;
+            if (!force && q === x.last) return;
+            x.last = q;
+            x.c.uniform(x.ref, 'u_t', [q]);
+        } else if (w.type === 'lcband') {
+            const raw = this._raw(w.signal), mn = w.min === undefined ? 0 : w.min, mx = w.max === undefined ? 100 : w.max;
+            const q = Math.round((isNum(raw) ? Math.min(1, Math.max(0, (raw - mn) / (mx - mn))) : 0) * 200) / 200;
+            if (!force && q === x.last) return;
+            x.last = q;
+            x.c.uniform(x.ref, 'u_n', [Math.min(32, w.poly.length), q, 0, 0]);
+        } else if (w.type === 'musiccard') {
+            const pr = this._raw('mediaPct'), v = Math.round(Math.min(1, Math.max(0, isNum(pr) ? pr / 100 : 0)) * 300) / 300;
+            if (!force && v === x.last) return;
+            x.last = v;
+            const k = w.card;
+            x.c.uniform(x.ref, 'u_bar', [k.bar[0] - w.x, k.bar[1] - w.x, k.bar[2] - w.y, v]);
+        } else if (w.type === 'speedarc') {
+            const us = this.setting('units') === 'us', pick = (v) => (v && typeof v === 'object' ? (us ? v.us : v.metric) : v);
+            let raw = this._raw(w.signal);
+            if (us && isNum(raw)) raw = raw * 0.621371;
+            const mn = pick(w.min) || 0, mx = pick(w.max) || 1;
+            let v = isNum(raw) ? Math.min(1, Math.max(0, (raw - mn) / (mx - mn))) : 0;
+            const g = x.glide === undefined ? v : x.glide + (v - x.glide) * (w.glide || 0.2);
+            x.glide = Math.abs(v - g) < 0.003 ? v : g;
+            const q = Math.round(x.glide * 400) / 400, tt = Math.floor(now / 1000 * 6) / 6 % 1200, key = q + '|' + tt;
+            if (!force && key === x.last) return;
+            x.last = key;
+            x.c.uniform(x.ref, 'u_a', [w.arc.start, w.arc.sweep, q, tt]);
+        } else if (w.type === 'radar') {
+            const rpm = this._raw('rpm'), pw = this._raw('powerPct');
+            const v = Math.round(Math.min(1, Math.max(0, isNum(rpm) ? rpm / (w.rpmMax || 10000) : 0)) * 400) / 400, ld = Math.round(Math.min(1, Math.max(0, isNum(pw) ? pw / 100 : 0)) * 100) / 100;
+            const key = v + '|' + ld;
+            if (!force && key === x.last) return;
+            x.last = key;
+            x.c.uniform(x.ref, 'u_s', [v, ld, 0, 0]);
+        } else if (w.type === 'dewdrops') {
+            const rpm = this._raw('rpm'), v = Math.round(Math.min(1, Math.max(0, isNum(rpm) ? rpm / (w.rpmMax || 8000) : 0)) * 100) / 100;
+            const q = Math.floor(now / 1000 * (w.fps || 6)) / (w.fps || 6) % 2520;
+            const key = v + '|' + q;
+            if (!force && key === x.last) return;
+            x.last = key;
+            x.c.uniform(x.ref, 'u_c', [w.drops.center[0] - w.x, w.drops.center[1] - w.y, v, q]);
+        } else if (w.type === 'stars') {
+            // the twinkle: the time in seconds, in steps of 1 / "fps" (6) of a second, repeating every 20 minutes
+            const q = Math.floor(now / 1000 * (w.fps || 6)) / (w.fps || 6) % 1200;
+            if (!force && q === x.last) return;
+            x.last = q;
+            x.c.uniform(x.ref, 'u_t', [q]);
+        } else if (w.type === 'beam') {
+            const rpm = this._raw('rpm'), k = isNum(rpm) ? Math.min(8, Math.max(0, rpm / 1000)) : 0;
+            const m = w.marks;
+            let i = 0;
+            while (i < m.length - 2 && k > m[i + 1][0]) i++;
+            const a = m[i], b = m[Math.min(m.length - 1, i + 1)];
+            const f = b[0] === a[0] ? 0 : Math.min(1, Math.max(0, (k - a[0]) / (b[0] - a[0])));
+            const ex = Math.round((a[1] + (b[1] - a[1]) * f) * 2) / 2;
+            if (!force && ex === x.last) return;
+            x.last = ex;
+            x.c.uniform(x.ref, 'u_a', [ex, w.rail - w.y, w.edge[0] - w.y, w.edge[1] - w.y]);
+        } else if (w.type === 'segarc') {
+            const rpm = this._raw('rpm'), q = Math.round((isNum(rpm) ? Math.max(0, rpm) / 1000 : 0) * 100) / 100;
+            if (!force && q === x.last) return;
+            x.last = q;
+            x.c.uniform(x.ref, 'u_v', [q]);
+        } else if (w.type === 'gdial') {
+            const us = this.setting('units') === 'us';
+            const pick = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? (us ? v.us : v.metric) : v);
+            const raw = this._raw(w.signal), mn = pick(w.min), mx = pick(w.max);
+            const v = isNum(raw) ? Math.min(1, Math.max(0, (raw - mn) / (mx - mn))) : 0;
+            const lv = w.level;
+            let lvv = 0;
+            if (lv && lv.signal) { const r2 = this._raw(lv.signal); lvv = isNum(r2) ? Math.min(1, Math.max(0, (r2 - lv.min) / (lv.max - lv.min))) : 0; }
+            const q = Math.round(v * 500) / 500, ql = Math.round(lvv * 100) / 100, key = q + '|' + ql + '|' + us;
+            if (!force && key === x.last) return;
+            x.last = key;
+            const rb = w.redBand || [0, 0];
+            x.c.uniform(x.ref, 'u_a', [w.start, w.sweep, q, w.tail]);
+            x.c.uniform(x.ref, 'u_gv', [ql, rb[0], rb[1], w.needle.length]);
+        } else if (w.type === 'wdial') {
+            const us = this.setting('units') === 'us';
+            const pick = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? (us ? v.us : v.metric) : v);
+            const raw = this._raw(w.signal), mn = pick(w.min), mx = pick(w.max);
+            const v = isNum(raw) ? Math.min(1, Math.max(0, (raw - mn) / (mx - mn))) : 0;
+            const q = Math.round(v * 500) / 500;
+            if (!force && q === x.last) return;
+            x.last = q;
+            x.c.uniform(x.ref, 'u_a', [w.start, w.sweep, q, w.needleLength]);
+        } else if (w.type === 'wgauge') {
+            const nd = w.needle, raw = this._raw(nd.signal);
+            const v = isNum(raw) ? Math.min(1, Math.max(0, (raw - nd.min) / (nd.max - nd.min))) : 0;
+            const ang = Math.round((nd.from + (nd.to - nd.from) * v) * 4) / 4;
+            if (!force && ang === x.last) return;
+            x.last = ang;
+            x.c.uniform(x.ref, 'u_ar', [w.arc.start, w.arc.sweep, ang, nd.length]);
+        } else if (w.type === 'eside') {
+            const raw = this._raw(w.signal);
+            const v = isNum(raw) ? Math.min(1, Math.max(0, (raw - w.min) / (w.max - w.min))) : 0;
+            const q = Math.round(v * 300) / 300;
+            if (!force && q === x.last) return;
+            x.last = q;
+            x.c.uniform(x.ref, 'u_a', [w.start, w.sweep, q, w.needle.outer]);
         } else if (w.type === 'mdash') {
             const vals = x.gauges.map(([u, G]) => {
                 const v = G.signal ? this._raw(G.signal) : null;

@@ -4,7 +4,7 @@
  *
  *   node bench/server.js [app_id]   then open http://localhost:8078
  *
- * app_id: idrive_hud_widgets (the default, the 800x480 HUD) or cluster_themes (the 1920x720 cluster).
+ * app_id: jitters_cluster (the default and only app, the 1920x720 cluster).
  * The page draws the target the app's app.json config.target names.
  * The service's limits are modelled: 8 layers per connection (BENCH_LAYER_CAP=8; off by default), 32 across every
  * connection and 16 MiB of pixel memory with each image counted twice (both always on; see bench/README.md).
@@ -61,9 +61,10 @@ function pixelBytes() { let n = 0; layers.forEach((l) => { if (l.image) n += l.i
 function layerCount() { let n = 0; layers.forEach((l) => { if (l.kind !== 'asset') n++; }); return n; }
 const TOTAL_ASSETS = 32, ASSETS_PER_CLIENT = 16;   // CompositorLimits assets / assets_per_client
 const mib = (b) => (b / 1048576).toFixed(1) + ' MiB';
-const SOCK = path.join(os.tmpdir(), 'hud-bench-' + process.pid + '.sock');
+// Windows has no Unix sockets in the temp folder: a named pipe (net.connect takes either)
+const SOCK = process.platform === 'win32' ? '\\\\.\\pipe\\hud-bench-' + process.pid : path.join(os.tmpdir(), 'hud-bench-' + process.pid + '.sock');
 const ROOT = path.join(__dirname, '..');
-const APP_ID = process.argv[2] || process.env.BENCH_APP || 'idrive_hud_widgets';
+const APP_ID = process.argv[2] || process.env.BENCH_APP || 'jitters_cluster';
 const APP_DIR = path.join(ROOT, 'apps', APP_ID);
 if (!fs.existsSync(path.join(APP_DIR, 'app.json'))) { console.error('no app ' + APP_ID + ' under apps/'); process.exit(2); }
 const DATA_DIR = path.join(__dirname, '.data', APP_ID);   // the app's data/ on the bench (settings.json, layouts/)
@@ -454,7 +455,7 @@ function build() {
         fs.writeFileSync(path.join(sdk, 'package.json'), JSON.stringify({ name: 'oap-sdk', version: '0.0.0-bench-stub', main: 'index.js' }) + '\n');
     }
     try {
-        const out = execFileSync('python3', [path.join(ROOT, 'kit', 'tools', 'build.py'), APP_ID], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+        const out = execFileSync(process.env.BENCH_PYTHON || 'python3', [path.join(ROOT, 'kit', 'tools', 'build.py'), APP_ID], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
         String(out).split('\n').filter(Boolean).forEach((ln) => log('info', 'build: ' + ln.trim()));
         return true;
     } catch (e) {
@@ -576,6 +577,23 @@ const web = http.createServer(async (req, res) => {
         if (!child) { res.writeHead(409); return res.end('app not running'); }
         child.send({ t: 'shiftTest' });
         log('info', 'bench: shift-light test');
+        res.writeHead(204); return res.end();
+    }
+    if (req.method === 'POST' && url === '/clean-ram') {
+        if (!child) { res.writeHead(409); return res.end('app not running'); }
+        child.send({ t: 'cleanRam' });
+        res.writeHead(204); return res.end();
+    }
+    if (req.method === 'POST' && url === '/drop-sockets') {
+        // the cluster-render service going away for a moment: the app's connections are cut, and its clients reconnect by themselves
+        if (!child) { res.writeHead(409); return res.end('app not running'); }
+        child.send({ t: 'dropSockets' });
+        res.writeHead(204); return res.end();
+    }
+    if (req.method === 'POST' && url === '/restart-cluster') {
+        // the Settings tab's "Restart cluster" row (hud.restartCluster), for testing without the page's touch screen
+        if (!child) { res.writeHead(409); return res.end('app not running'); }
+        child.send({ t: 'restartCluster' });
         res.writeHead(204); return res.end();
     }
     if (req.method === 'POST' && url === '/nav') {

@@ -2,6 +2,17 @@
 
 Newest first. Dates are when the build was pushed.
 
+## Dec 11 2026 (JittersCluster)
+
+- **JittersCluster 1.0.0:** Cluster Themes 0.19.11 and KurdBimmer Themes 0.38.0 in one app (id `jitters_cluster`; HUD Widgets is left out).
+  - **38 themes:** Cluster Themes' 13 and KurdBimmer's 25, with their pictures, fonts, palettes, widget types and shaders. KurdBimmer's Classic palette is called `classicdial`.
+  - **Cluster black? Restart it** (from KurdBimmer): at the top of the Themes tab and the last row of Settings. Restarts the cluster's control unit (UDS ECUReset to 0x60) while the car stands, then draws the theme again.
+  - **Leave BMW's bottom strip clear** with every theme: a widget may carry `keepStrip` overrides (`tools/keep_strip_fit.py`); Cream's dials shrink and its LCD moves up, Cream's and Radar's backdrops end at y 660.
+  - From KurdBimmer as well: the first-start lock of Alpina, Live Cockpit and Concept, the Cluster update rate setting, logo badges, the charging view, the scrolling choice lists.
+  - The Themes gallery comes in pages of 14 with arrows.
+  - Kept from Cluster Themes where the two differed: the Waze map hosted by cluster-render, plug-in hybrid modes from the car's signal, autostart, separate temperature / pressure / power units, the page's look.
+  - The bench runs on Windows (a named pipe, `BENCH_PYTHON`). Checked on the bench only, not yet on a car.
+
 ## Nov 28 2026
 
 - **Cluster Themes 0.19.11, HUD Widgets 0.15.10:** a **Power** setting in Cluster Themes (issue #37): hp or kW, whatever the speed unit. It starts on Match speed (hp with mph, kW with km/h), so nothing changes until you pick one. The Map tab and the README now use the new name of robertnisipeanu's app, Maps on cluster (it was Waze on Cluster). Not yet tested on a car.
