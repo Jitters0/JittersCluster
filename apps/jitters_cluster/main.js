@@ -1,6 +1,6 @@
 'use strict';
 /**
- * JittersCluster (built on bimmer-lab's Cluster Themes, with FDX100's KurdBimmer themes): redraws the iDrive 7 instrument cluster (the 1920x720 "panel" target) through cluster-render.
+ * JittersCluster (built on bimmer-lab's Cluster Themes, with FDX100's KurdBimmer themes and vucko-adv's Zeiger themes): redraws the iDrive 7 instrument cluster (the 1920x720 "panel" target) through cluster-render.
  *
  * The center screen is the app's own page (shared/page.js, a canvas screen): the themes with their
  * pictures, which drive mode shows which, and the settings. Each choice is saved in the app's data/settings.json
@@ -44,8 +44,14 @@ mgu.run({
                 classic_map: 'analog + big map', night: 'dark and quiet', mdigital: 'curved rev bands', bluedials: 'blue dials', epower: 'plug-in hybrid',
                 rain: 'green rain', neon: 'cyberpunk', glass: 'glass dials', e46: 'white dials', luxe: 'classic gold', arcd: 'digital arc',
                 starlight: 'night sky', dewdrop: 'water drops', cream: 'retro dials', radar: 'green radar', radarred: 'red sport', navi: 'map + speed',
-                m5: 'M dials', hybrid: 'plug-in hybrids' } },
-            tabs: ['look', 'readouts', 'badge', 'map', 'alerts', 'gmeter', 'settings'],
+                m5: 'M dials', hybrid: 'plug-in hybrids',
+                // from the bimmer-lab forks: Carrajaula (S58 Race), aidac (E36), 8g6487 (M + TPMS)
+                s58_race: 'G80 race prototype', e36: '328i of the 90s', mtpms: 'M dash + tyres',
+                // Zeiger's themes (vucko-adv), on its own engine (shared/z_engine.js); their choices on the Zeiger tab
+                z_vintage: 'retro segment dials', z_vfd: 'glowing VFD', z_apex: 'race dials', z_dark_moon: 'photo + weather',
+                z_ember: 'photo dials', z_horizon: 'photo + rings', z_corsa: 'sport rings', z_concours: 'classic dials',
+                z_cardata: 'car data (test)' } },
+            tabs: ['look', 'readouts', 'badge', 'map', 'alerts', 'gmeter', 'zeiger', 'settings'],
             settings: ['units', 'tempUnits', 'pressureUnits', 'powerUnits', 'clock', 'updateRate', 'timeZone', 'tankLitres', 'redline', 'shiftBefore', 'coldGuard', 'showBoost', 'nightDim', 'cameraNotch', 'keepStrip', 'autoStart', 'holiday', 'demo'],
             // the drive mode check's candidates this app's app.json listens to (issue #8; shared/hud.js modeDiagLines)
             modeCheck: ['HMI', 'MDrive', 'Engine', 'Sport2'],

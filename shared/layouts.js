@@ -29,7 +29,7 @@ const TYPES = {
     grid: [],
     gridlabels: ['font'],
     segbar: ['signal', 'max'],
-    mdash: [],
+    mdash: ['?style','?inner','?band','?fillOnly','?level','?hole','?holeWhen','?holeInset','?holeRadius'],
     sdash: ['geo', 'k', 'band', 'ticks', 'fuelSeg', 'oilSeg', 'strip', 'topEnd'],
     mview: ['path', 'scale', 'dial', 'dialAng', 'line'],
     aview: ['path', 'ticksL', 'ticksR', 'labelsL', 'labelsR', 'navy', 'panel', 'line1', 'line2', 'bottom', 'needle', 'halo', 'mark', 'speedSteps'],
@@ -70,8 +70,12 @@ const TYPES = {
     lstrip: ['win', 'strip', 'dividers', 'blue', 'red'],
     lgauge: ['outer', 'inner', 'band', 'ticks', 'scale', 'quantity', 'bar', 'bandY'],
     vdash: ['tach', 'segs'],
-    mtach: ['side', 'y0', 'y8', 'ym', 'xm', 'kTop', 'kBot', 'wBot', 'wTop'],
+    e36dash: ['face', 'dials'],
+    e36econ: ['econ', 'tach'],
+    e36needles: ['dials'],
+    mtach: ['side', 'y0', 'y8', 'ym', 'xm', 'kTop', 'kBot', 'wBot', 'wTop', 'max', '?style', '?rpmMax'],
     icon: ['icon'],
+    sprite: ['name'],
     swatch: [],
     swatchimg: [],
     boxes: ['boxes'],
@@ -152,9 +156,16 @@ class Layouts {
             if (w.class && CLASSES.indexOf(w.class) < 0) bad(at + ' has unknown class "' + w.class + '"');
             if (w.exclusive) bad(at + ' sets exclusive, which would hide everything under it (the CarPlay / Android Auto map too)');
             if (w.conn !== undefined && !(Number.isInteger(w.conn) && w.conn >= 0 && w.conn <= 3)) bad(at + ' "conn" must be 0..3 (the connection to cluster-render)');
-            if (w.toggle !== undefined && !/^!?[a-zA-Z0-9_]+(=[a-zA-Z0-9_]+)?$/.test(String(w.toggle))) bad(at + ' has a bad toggle "' + w.toggle + '"');
+            const part = '!?[a-zA-Z0-9_]+(=[a-zA-Z0-9_]+(\\|[a-zA-Z0-9_]+)*)?';     // "a&b": both parts
+            if (w.toggle !== undefined && !new RegExp('^' + part + '(&' + part + ')*$').test(String(w.toggle))) bad(at + ' has a bad toggle "' + w.toggle + '"');
             if (w.hole !== undefined && !(Array.isArray(w.hole) && w.hole.length === 4 && w.hole.every((n) => typeof n === 'number'))) bad(at + ' "hole" must be [x, y, w, h]');
-            TYPES[w.type].forEach((k) => { if (w[k] === undefined) bad(at + ' (' + w.type + ') needs "' + k + '"'); });
+            // A key written '?name' is optional: the widget may omit it and the renderer falls back to its
+            // default (that is how later additions such as "style" stay backwards compatible).
+            TYPES[w.type].forEach((k) => {
+                const opt = k.charAt(0) === '?';
+                const key = opt ? k.slice(1) : k;
+                if (w[key] === undefined && !opt) bad(at + ' (' + w.type + ') needs "' + key + '"');
+            });
         });
     }
 
@@ -179,3 +190,7 @@ class Layouts {
 }
 
 module.exports = Layouts;
+// the editor (bench/editor.html) needs the same vocabulary the validator uses, so it can never offer a type or a
+// key the app would refuse
+Layouts.TYPES = TYPES;
+Layouts.CLASSES = CLASSES;

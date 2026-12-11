@@ -5,6 +5,7 @@
   "version": "1.1.0",
   "vendor": "custom",
   "loggingId": "OAC1",
+  "maxDiskUsage": 67108864,
   "autostart": true,
   "iconGlyph": "JC",
   "shared": [
@@ -38,25 +39,55 @@
     "png.js",
     "logos.js",
     "safe_start.js",
-    "favorites.js"
+    "favorites.js",
+    "sprites.js",
+    "tyre_grade.js",
+    "z_engine.js",
+    "z_spec.js",
+    "z_badges.js",
+    "z_calibration.js",
+    "z_cluster_render_client.js",
+    "z_etc2.js",
+    "z_hud.js",
+    "z_hud_data.js",
+    "z_hud_text.js",
+    "z_hud_themes.js",
+    "z_icons.js",
+    "z_layouts.js",
+    "z_pictures.js",
+    "z_runs.js",
+    "z_screen.js",
+    "z_sensors.js",
+    "z_shaders.js",
+    "z_shift_score.js",
+    "z_sun.js",
+    "z_tz.js",
+    "z_visible.js",
+    "z_waze.js",
+    "z_weather.js",
+    "e36.js"
   ],
+  "internet": true,
   "signals": {
     "de.bmw.infotainment.vehicle.CDS": {
       "statusEngineSpeed2": "rs",
-      "statusEngineTemperature": "rs"
+      "statusEngineTemperature": "rs",
+      "statusHandBrake": "rs"
     },
     "de.bmw.infotainment.vehicle.CDS2": {
       "statusLongitudinalAccelerationMassCenter": "rs",
       "statusLateralAccelerationMassCenter": "rs"
     },
     "de.bmw.infotainment.vehicle.Vehicle2": {
-      "statusCarSpeed2": "rs"
+      "statusCarSpeed2": "rs",
+      "statusStandstillFunctions": "rs"
     },
     "de.bmw.infotainment.drivingexcitement.FES": {
       "statusSwitchDriveDynamicSport2": "rs",
       "statusActualValueTorque2": "rs",
       "statusFESVehicleDynamicSwitchHMI": "rs",
-      "statusVehicleDynamicEngine": "rs"
+      "statusVehicleDynamicEngine": "rs",
+      "statusDSCSwitchHMI": "rs"
     },
     "de.bmw.infrastructure.VehicleInformation": {
       "statusGearboxDrive": "s",
@@ -72,11 +103,15 @@
       ]
     },
     "de.bmw.infotainment.KombiIF": {
-      "statusRangeTankStatus": "rs"
+      "statusRangeTankStatus": "rs",
+      "statusBordcomputerTravelData": "rs",
+      "statusBordcomputerAverage": "rs",
+      "statusKombiSelection": "s"
     },
     "de.bmw.infotainment.vehicle.Vehicle": {
       "statusNewCurrentUnitsStatusExt": "rs",
-      "_optional": "the car's pressure and temperature units, for the tyre block"
+      "_optional": "the car's pressure and temperature units, for the tyre block",
+      "statusDayNightChangeOver": "rs"
     },
     "de.bmw.infotainment.misc.MDrive": {
       "dataDisplayGearbox": "s",
@@ -100,6 +135,52 @@
     "de.bmw.infrastructure.VehicleCondition": {
       "VehicleCondition": "s",
       "_optional": "the car switching off: no new layer while it does (cluster-render's switch-off guard)"
+    },
+    "de.bmw.dass.TrafficSignRecognition": {
+      "_instances": "*",
+      "_broadcasts": [
+        "TrafficSignRecognition"
+      ],
+      "_optional": "the speed limit on the themes ({{speedLimit}})"
+    },
+    "de.bmw.dass.HMIControlAD": {
+      "_instances": "*",
+      "controlSpeedLock": "s",
+      "_optional": "the probe's live test of the cruise control (Lab, Look for cruise control)"
+    },
+    "de.bmw.dass.driverassistanceapplications.StatusDisplayXADAndSpeed": {
+      "_instances": "*",
+      "statusDisplaySpeed": "s",
+      "statusDisplayXAD": "s",
+      "_optional": "the probe's live test of the cruise control and ACC (Lab, Look for cruise control)"
+    },
+    "de.bmw.dass.StatusDriverAssistanceFunctions": {
+      "_instances": "*",
+      "statusForesight": "s",
+      "_optional": "the probe's live test of the cruise control and ACC (Lab, Look for cruise control)"
+    },
+    "de.bmw.infotainment.resetlogic.ResetLogic": {
+      "_optional": "the consumption now, for Corsa's fuel ring",
+      "currentConsumption": "rs"
+    },
+    "de.bmw.body.Light": {
+      "_optional": "the Lab's Car data test: turn signals, low and high beam, rear fog light; the BC button on the left stalk",
+      "StatusFunctionsIndicators": "s",
+      "LowBeam": "rs",
+      "LampExterior": "s",
+      "LampExterior2": "s",
+      "StatusFunctionsIndicators2": "s",
+      "IndicatorSteeringColumn": "s",
+      "IndicatorSteeringColumnComplete": "s"
+    },
+    "de.bmw.powertrain.AcceleratorPedal": {
+      "_optional": "the Lab's Car test: the accelerator pedal",
+      "AngleAcceleratorPedal": "s"
+    },
+    "de.bmw.dass.GapVehicleAhead": {
+      "_optional": "the car ahead (radar / camera): its gap, the time gap and the closing speed",
+      "GapVehicleDrivingAhead": "s",
+      "DataFrontVehicle": "s"
     }
   },
   "screens": [
@@ -279,6 +360,54 @@
           "M Dials"
         ],
         [
+          "s58_race",
+          "S58 Race"
+        ],
+        [
+          "e36",
+          "E36"
+        ],
+        [
+          "mtpms",
+          "M + TPMS"
+        ],
+        [
+          "z_vintage",
+          "Zeiger Vintage"
+        ],
+        [
+          "z_vfd",
+          "Zeiger VFD"
+        ],
+        [
+          "z_apex",
+          "Zeiger Apex"
+        ],
+        [
+          "z_dark_moon",
+          "Zeiger Dark Moon"
+        ],
+        [
+          "z_ember",
+          "Zeiger Ember"
+        ],
+        [
+          "z_horizon",
+          "Zeiger Horizon"
+        ],
+        [
+          "z_corsa",
+          "Zeiger Corsa"
+        ],
+        [
+          "z_concours",
+          "Zeiger Concours"
+        ],
+        [
+          "z_cardata",
+          "Zeiger Car test (Lab)"
+        ],
+        [
           "grid",
           "Calibration grid"
         ],
@@ -455,6 +584,50 @@
         [
           "m5",
           "M Dials"
+        ],
+        [
+          "s58_race",
+          "S58 Race"
+        ],
+        [
+          "e36",
+          "E36"
+        ],
+        [
+          "mtpms",
+          "M + TPMS"
+        ],
+        [
+          "z_vintage",
+          "Zeiger Vintage"
+        ],
+        [
+          "z_vfd",
+          "Zeiger VFD"
+        ],
+        [
+          "z_apex",
+          "Zeiger Apex"
+        ],
+        [
+          "z_dark_moon",
+          "Zeiger Dark Moon"
+        ],
+        [
+          "z_ember",
+          "Zeiger Ember"
+        ],
+        [
+          "z_horizon",
+          "Zeiger Horizon"
+        ],
+        [
+          "z_corsa",
+          "Zeiger Corsa"
+        ],
+        [
+          "z_concours",
+          "Zeiger Concours"
         ]
       ]
     },
@@ -619,6 +792,50 @@
         [
           "m5",
           "M Dials"
+        ],
+        [
+          "s58_race",
+          "S58 Race"
+        ],
+        [
+          "e36",
+          "E36"
+        ],
+        [
+          "mtpms",
+          "M + TPMS"
+        ],
+        [
+          "z_vintage",
+          "Zeiger Vintage"
+        ],
+        [
+          "z_vfd",
+          "Zeiger VFD"
+        ],
+        [
+          "z_apex",
+          "Zeiger Apex"
+        ],
+        [
+          "z_dark_moon",
+          "Zeiger Dark Moon"
+        ],
+        [
+          "z_ember",
+          "Zeiger Ember"
+        ],
+        [
+          "z_horizon",
+          "Zeiger Horizon"
+        ],
+        [
+          "z_corsa",
+          "Zeiger Corsa"
+        ],
+        [
+          "z_concours",
+          "Zeiger Concours"
         ]
       ]
     },
@@ -783,6 +1000,50 @@
         [
           "m5",
           "M Dials"
+        ],
+        [
+          "s58_race",
+          "S58 Race"
+        ],
+        [
+          "e36",
+          "E36"
+        ],
+        [
+          "mtpms",
+          "M + TPMS"
+        ],
+        [
+          "z_vintage",
+          "Zeiger Vintage"
+        ],
+        [
+          "z_vfd",
+          "Zeiger VFD"
+        ],
+        [
+          "z_apex",
+          "Zeiger Apex"
+        ],
+        [
+          "z_dark_moon",
+          "Zeiger Dark Moon"
+        ],
+        [
+          "z_ember",
+          "Zeiger Ember"
+        ],
+        [
+          "z_horizon",
+          "Zeiger Horizon"
+        ],
+        [
+          "z_corsa",
+          "Zeiger Corsa"
+        ],
+        [
+          "z_concours",
+          "Zeiger Concours"
         ]
       ]
     },
@@ -951,6 +1212,50 @@
         [
           "m5",
           "M Dials"
+        ],
+        [
+          "s58_race",
+          "S58 Race"
+        ],
+        [
+          "e36",
+          "E36"
+        ],
+        [
+          "mtpms",
+          "M + TPMS"
+        ],
+        [
+          "z_vintage",
+          "Zeiger Vintage"
+        ],
+        [
+          "z_vfd",
+          "Zeiger VFD"
+        ],
+        [
+          "z_apex",
+          "Zeiger Apex"
+        ],
+        [
+          "z_dark_moon",
+          "Zeiger Dark Moon"
+        ],
+        [
+          "z_ember",
+          "Zeiger Ember"
+        ],
+        [
+          "z_horizon",
+          "Zeiger Horizon"
+        ],
+        [
+          "z_corsa",
+          "Zeiger Corsa"
+        ],
+        [
+          "z_concours",
+          "Zeiger Concours"
         ]
       ]
     },
@@ -1119,6 +1424,50 @@
         [
           "m5",
           "M Dials"
+        ],
+        [
+          "s58_race",
+          "S58 Race"
+        ],
+        [
+          "e36",
+          "E36"
+        ],
+        [
+          "mtpms",
+          "M + TPMS"
+        ],
+        [
+          "z_vintage",
+          "Zeiger Vintage"
+        ],
+        [
+          "z_vfd",
+          "Zeiger VFD"
+        ],
+        [
+          "z_apex",
+          "Zeiger Apex"
+        ],
+        [
+          "z_dark_moon",
+          "Zeiger Dark Moon"
+        ],
+        [
+          "z_ember",
+          "Zeiger Ember"
+        ],
+        [
+          "z_horizon",
+          "Zeiger Horizon"
+        ],
+        [
+          "z_corsa",
+          "Zeiger Corsa"
+        ],
+        [
+          "z_concours",
+          "Zeiger Concours"
         ]
       ]
     },
@@ -2079,6 +2428,743 @@
           "Off"
         ]
       ]
+    },
+    {
+      "key": "weather",
+      "label": "Zeiger: today's weather in Dark Moon, Underpass and Mist (Open-Meteo, for where the internet connection is; needs the Store's Internet uplink)",
+      "type": "bool",
+      "default": true,
+      "hidden": true
+    },
+    {
+      "key": "engine",
+      "label": "Zeiger: engine",
+      "type": "choice",
+      "default": "petrol",
+      "options": [
+        [
+          "petrol",
+          "Petrol: scale to 8000, yellow from 6000, red from 6500"
+        ],
+        [
+          "diesel",
+          "Diesel: scale to 6000, yellow from 4500, red from 5000"
+        ]
+      ],
+      "hidden": true
+    },
+    {
+      "key": "redFrom",
+      "label": "Zeiger: red zone from (0: the engine's)",
+      "type": "number",
+      "unit": "rpm",
+      "default": 0,
+      "steps": [
+        0,
+        4000,
+        4250,
+        4500,
+        4750,
+        5000,
+        5250,
+        5500,
+        5750,
+        6000,
+        6250,
+        6500,
+        6750,
+        7000,
+        7250,
+        7500
+      ],
+      "hidden": true
+    },
+    {
+      "key": "yellowFrom",
+      "label": "Zeiger: yellow zone from (0: 500 under the red)",
+      "type": "number",
+      "unit": "rpm",
+      "default": 0,
+      "steps": [
+        0,
+        3500,
+        3750,
+        4000,
+        4250,
+        4500,
+        4750,
+        5000,
+        5250,
+        5500,
+        5750,
+        6000,
+        6250,
+        6500,
+        6750,
+        7000
+      ],
+      "hidden": true
+    },
+    {
+      "key": "shiftFlash",
+      "label": "Zeiger: shift flash (Apex): the rev band flashes 500 rpm before the shift point, brighter 250 before, red at it",
+      "type": "bool",
+      "default": true,
+      "hidden": true
+    },
+    {
+      "key": "startAnim",
+      "label": "Zeiger: start animation: a short animation when the theme first shows, as an 80s dash at power-on (not while the car moves)",
+      "type": "bool",
+      "default": true,
+      "hidden": true
+    },
+    {
+      "key": "gearLetter",
+      "label": "Zeiger: leave BMW's gear letter open",
+      "type": "bool",
+      "default": true,
+      "hidden": true
+    },
+    {
+      "key": "shiftX",
+      "label": "Zeiger: theme position (px to the right)",
+      "type": "number",
+      "unit": "px",
+      "default": 0,
+      "steps": [
+        -20,
+        -16,
+        -12,
+        -10,
+        -8,
+        -6,
+        -4,
+        -2,
+        0,
+        2,
+        4,
+        6,
+        8,
+        10,
+        12,
+        16,
+        20
+      ],
+      "hidden": true
+    },
+    {
+      "key": "apexStyle",
+      "label": "Zeiger Apex: style",
+      "type": "choice",
+      "default": "clean",
+      "options": [
+        [
+          "clean",
+          "Clean"
+        ],
+        [
+          "sport",
+          "Sport"
+        ],
+        [
+          "auto",
+          "Auto (by drive mode)"
+        ]
+      ],
+      "hidden": true
+    },
+    {
+      "key": "apexMid",
+      "label": "Zeiger Apex: bottom middle",
+      "type": "choice",
+      "default": "clock",
+      "options": [
+        [
+          "clock",
+          "Clock"
+        ],
+        [
+          "mbadge",
+          "M badge"
+        ],
+        [
+          "none",
+          "Empty"
+        ]
+      ],
+      "hidden": true
+    },
+    {
+      "key": "apexBig",
+      "label": "Zeiger Apex: big number",
+      "type": "choice",
+      "default": "speed",
+      "options": [
+        [
+          "speed",
+          "Speed"
+        ],
+        [
+          "rpm",
+          "Rpm"
+        ],
+        [
+          "none",
+          "Empty"
+        ]
+      ],
+      "hidden": true
+    },
+    {
+      "key": "apexLeft",
+      "label": "Zeiger Apex: left block",
+      "type": "choice",
+      "default": "boostBrake",
+      "options": [
+        [
+          "boostBrake",
+          "Boost, brake"
+        ],
+        [
+          "oilWater",
+          "Oil, water"
+        ],
+        [
+          "intakeBoost",
+          "Intake, boost"
+        ],
+        [
+          "gForce",
+          "Accel, brake g"
+        ],
+        [
+          "torquePower",
+          "Torque, power"
+        ],
+        [
+          "tyres",
+          "Tyres"
+        ],
+        [
+          "none",
+          "Empty"
+        ]
+      ],
+      "hidden": true
+    },
+    {
+      "key": "emberPhoto",
+      "label": "Zeiger Ember: photo",
+      "type": "choice",
+      "default": "ember",
+      "options": [
+        [
+          "ember",
+          "Ember"
+        ],
+        [
+          "sunrise",
+          "Sunrise"
+        ],
+        [
+          "peaks",
+          "Peaks"
+        ],
+        [
+          "road",
+          "Road"
+        ]
+      ],
+      "hidden": true
+    },
+    {
+      "key": "darkMoonPhoto",
+      "label": "Zeiger Dark Moon: photo",
+      "type": "choice",
+      "default": "dark_moon",
+      "options": [
+        [
+          "dark_moon",
+          "Dark Moon"
+        ],
+        [
+          "mist",
+          "Mist"
+        ],
+        [
+          "underpass",
+          "Underpass"
+        ]
+      ],
+      "hidden": true
+    },
+    {
+      "key": "darkMoonFont",
+      "label": "Zeiger Dark Moon: font",
+      "type": "choice",
+      "default": "barlow",
+      "options": [
+        [
+          "barlow",
+          "Classic"
+        ],
+        [
+          "clean",
+          "Clean"
+        ],
+        [
+          "retro",
+          "Retro"
+        ],
+        [
+          "motor",
+          "Motor"
+        ]
+      ],
+      "hidden": true
+    },
+    {
+      "key": "darkMoonMid",
+      "label": "Zeiger Dark Moon: bottom middle",
+      "type": "choice",
+      "default": "clock",
+      "options": [
+        [
+          "clock",
+          "Clock"
+        ],
+        [
+          "mbadge",
+          "M badge"
+        ]
+      ],
+      "hidden": true
+    },
+    {
+      "key": "horizonPhoto",
+      "label": "Zeiger Horizon: background",
+      "type": "choice",
+      "default": "black",
+      "options": [
+        [
+          "peaks",
+          "Peaks"
+        ],
+        [
+          "bordeaux",
+          "Bordeaux"
+        ],
+        [
+          "black",
+          "Black"
+        ]
+      ],
+      "hidden": true
+    },
+    {
+      "key": "horizonTach",
+      "label": "Zeiger Horizon: rev counter",
+      "type": "choice",
+      "default": "white",
+      "options": [
+        [
+          "white",
+          "White"
+        ],
+        [
+          "black",
+          "Black"
+        ],
+        [
+          "red",
+          "Red"
+        ]
+      ],
+      "hidden": true
+    },
+    {
+      "key": "corsaPhoto",
+      "label": "Zeiger Corsa: background",
+      "type": "choice",
+      "default": "black",
+      "options": [
+        [
+          "peaks",
+          "Peaks"
+        ],
+        [
+          "bordeaux",
+          "Bordeaux"
+        ],
+        [
+          "black",
+          "Black"
+        ]
+      ],
+      "hidden": true
+    },
+    {
+      "key": "corsaTach",
+      "label": "Zeiger Corsa: rev counter",
+      "type": "choice",
+      "default": "white",
+      "options": [
+        [
+          "white",
+          "White"
+        ],
+        [
+          "black",
+          "Black"
+        ],
+        [
+          "red",
+          "Red"
+        ]
+      ],
+      "hidden": true
+    },
+    {
+      "key": "corsaRing1",
+      "label": "Zeiger Corsa: left ring 1",
+      "type": "choice",
+      "default": "power",
+      "options": [
+        [
+          "power",
+          "Power"
+        ],
+        [
+          "torque",
+          "Torque"
+        ],
+        [
+          "avg",
+          "Avg speed"
+        ],
+        [
+          "fuel",
+          "Fuel"
+        ],
+        [
+          "g",
+          "G-force"
+        ],
+        [
+          "tyres",
+          "Tyres"
+        ],
+        [
+          "boost",
+          "Boost"
+        ],
+        [
+          "clock",
+          "Clock"
+        ],
+        [
+          "ambient",
+          "Outside temp"
+        ]
+      ],
+      "hidden": true
+    },
+    {
+      "key": "corsaRing2",
+      "label": "Zeiger Corsa: left ring 2",
+      "type": "choice",
+      "default": "torque",
+      "options": [
+        [
+          "power",
+          "Power"
+        ],
+        [
+          "torque",
+          "Torque"
+        ],
+        [
+          "avg",
+          "Avg speed"
+        ],
+        [
+          "fuel",
+          "Fuel"
+        ],
+        [
+          "g",
+          "G-force"
+        ],
+        [
+          "tyres",
+          "Tyres"
+        ],
+        [
+          "boost",
+          "Boost"
+        ],
+        [
+          "clock",
+          "Clock"
+        ],
+        [
+          "ambient",
+          "Outside temp"
+        ]
+      ],
+      "hidden": true
+    },
+    {
+      "key": "bcButton",
+      "label": "Zeiger: the BC button on the stalk changes Corsa's right ring and VFD's right window (held: resets its average)",
+      "type": "bool",
+      "default": true,
+      "hidden": true
+    },
+    {
+      "key": "vfdBc",
+      "label": "Zeiger VFD: right window",
+      "type": "choice",
+      "default": "range",
+      "options": [
+        [
+          "range",
+          "Range"
+        ],
+        [
+          "consAvg",
+          "Fuel average"
+        ],
+        [
+          "consNow",
+          "Fuel now"
+        ],
+        [
+          "avgSpeed",
+          "Average speed"
+        ],
+        [
+          "boost",
+          "Boost"
+        ],
+        [
+          "power",
+          "Power"
+        ]
+      ],
+      "hidden": true
+    },
+    {
+      "key": "vfdColor",
+      "label": "Zeiger VFD: colour",
+      "type": "choice",
+      "default": "mint",
+      "options": [
+        [
+          "mint",
+          "Mint"
+        ],
+        [
+          "ice",
+          "Ice"
+        ],
+        [
+          "blue",
+          "Blue"
+        ],
+        [
+          "white",
+          "White"
+        ],
+        [
+          "green",
+          "Green"
+        ]
+      ],
+      "hidden": true
+    },
+    {
+      "key": "emberFont",
+      "label": "Zeiger Ember: font",
+      "type": "choice",
+      "default": "barlow",
+      "options": [
+        [
+          "barlow",
+          "Classic"
+        ],
+        [
+          "clean",
+          "Clean"
+        ],
+        [
+          "retro",
+          "Retro"
+        ],
+        [
+          "motor",
+          "Motor"
+        ]
+      ],
+      "hidden": true
+    },
+    {
+      "key": "emberMid",
+      "label": "Zeiger Ember: bottom middle",
+      "type": "choice",
+      "default": "none",
+      "options": [
+        [
+          "none",
+          "Empty"
+        ],
+        [
+          "mbadge",
+          "M badge"
+        ]
+      ],
+      "hidden": true
+    },
+    {
+      "key": "vintageColor",
+      "label": "Zeiger Vintage: colour",
+      "type": "choice",
+      "default": "green",
+      "options": [
+        [
+          "green",
+          "Green"
+        ],
+        [
+          "cyan",
+          "Cyan"
+        ],
+        [
+          "ice",
+          "Ice"
+        ],
+        [
+          "white",
+          "White"
+        ]
+      ],
+      "hidden": true
+    },
+    {
+      "key": "concoursFace",
+      "label": "Zeiger Concours: face",
+      "type": "choice",
+      "default": "pearl",
+      "options": [
+        [
+          "pearl",
+          "Pearl"
+        ],
+        [
+          "black",
+          "Dark green"
+        ]
+      ],
+      "hidden": true
+    },
+    {
+      "key": "concoursMids",
+      "label": "Zeiger Concours: speedometer's small numbers",
+      "type": "choice",
+      "default": "on",
+      "options": [
+        [
+          "on",
+          "Shown"
+        ],
+        [
+          "off",
+          "Off"
+        ]
+      ],
+      "hidden": true
+    },
+    {
+      "key": "concoursLeft",
+      "label": "Zeiger Concours: left dial",
+      "type": "choice",
+      "default": "gauges",
+      "options": [
+        [
+          "gauges",
+          "Turbo, oil and fuel"
+        ],
+        [
+          "clock",
+          "Clock"
+        ]
+      ],
+      "hidden": true
+    },
+    {
+      "key": "slotWatch",
+      "label": "Zeiger: watch BMW's slots (test: cluster-render's slot table every second, on the page)",
+      "type": "bool",
+      "default": false,
+      "hidden": true
+    },
+    {
+      "key": "warnTyre",
+      "label": "Zeiger: tyre pressure warning",
+      "type": "number",
+      "unit": "bar",
+      "default": 2,
+      "steps": [
+        0,
+        1.8,
+        1.9,
+        2,
+        2.1,
+        2.2,
+        2.3,
+        2.4,
+        2.5
+      ],
+      "hidden": true
+    },
+    {
+      "key": "needleMotion",
+      "label": "Zeiger: needle motion (test)",
+      "type": "choice",
+      "default": "glide",
+      "options": [
+        [
+          "glide",
+          "Glide"
+        ],
+        [
+          "raw",
+          "Raw"
+        ],
+        [
+          "classic",
+          "Classic (0.58)"
+        ]
+      ],
+      "hidden": true
+    },
+    {
+      "key": "rpmPoll",
+      "label": "Zeiger: read the revs every 40 ms (test)",
+      "type": "choice",
+      "default": "on",
+      "options": [
+        [
+          "on",
+          "On"
+        ],
+        [
+          "off",
+          "Off"
+        ]
+      ],
+      "hidden": true
     }
   ],
   "config": {
