@@ -2845,7 +2845,7 @@ precision mediump float;
 varying vec2 v_uv;
 uniform vec2 u_size;
 uniform vec2 u_cl[10];     // the band's centre line, bottom to top
-uniform vec4 u_p;          // the number of points, the mirror axis x, the band's half width, the value 0..1
+uniform vec4 u_pb;          // the number of points, the mirror axis x, the band's half width, the value 0..1
 uniform vec4 u_q;          // the redline start 0..1, the tick spacing (px along the line), the edge half width, the inner arc's point count
 uniform vec3 u_oc;         // the orange of the edges
 uniform vec3 u_fc;         // the lit fill
@@ -2867,17 +2867,17 @@ float segD(vec2 p, vec2 a, vec2 b) {
 void main() {
     vec2 p = v_uv * u_size;
     g_acc = vec4(0.0);
-    bool right = p.x > u_p.y;
-    vec2 q = right ? vec2(2.0 * u_p.y - p.x, p.y) : p;
+    bool right = p.x > u_pb.y;
+    vec2 q = right ? vec2(2.0 * u_pb.y - p.x, p.y) : p;
     // the band: the nearest point of the centre line, its arc length and the distance across
     float total = 0.0;
     for (int i = 0; i < 9; i++) {
-        if (float(i) + 1.0 >= u_p.x) break;
+        if (float(i) + 1.0 >= u_pb.x) break;
         total += length(u_cl[i + 1] - u_cl[i]);
     }
     float best = 1e6, s = 0.0, acc = 0.0, sd = 0.0;
     for (int i = 0; i < 9; i++) {
-        if (float(i) + 1.0 >= u_p.x) break;
+        if (float(i) + 1.0 >= u_pb.x) break;
         vec2 a = u_cl[i], b = u_cl[i + 1], ba = b - a;
         float L = max(length(ba), 0.001);
         float h = clamp(dot(q - a, ba) / (L * L), 0.0, 1.0);
@@ -2887,15 +2887,15 @@ void main() {
         acc += L;
     }
     float f = s / max(total, 1.0);                 // 0 at the bottom .. 1 at the top
-    float hw = u_p.z;
+    float hw = u_pb.z;
     float side = step(abs(best - abs(sd)), 1.6);        // 0 where the nearest point is a line's end, not beside it
     float inBand = step(abs(sd), hw) * step(0.0, f) * step(f, 1.0);
     // the fill: dark, lit grey from the bottom up to the value
     if (best < hw + 6.0 && f > -0.01 && f < 1.01 && side > 0.5) {
         float within = cov(abs(sd) - hw);
         vec3 c = vec3(0.04, 0.03, 0.03);
-        if (f <= u_p.w) c = u_fc;
-        lay(c, within * (f <= u_p.w ? 0.85 : 0.55));
+        if (f <= u_pb.w) c = u_fc;
+        lay(c, within * (f <= u_pb.w ? 0.85 : 0.55));
         // little ticks across the band, every u_q.y px
         float tick = cov(abs(mod(s + u_q.y * 0.5, u_q.y) - u_q.y * 0.5) - 0.9) * within * 0.55;
         lay(u_oc, tick);
@@ -3702,7 +3702,7 @@ uniform vec4 u_r;          // slat inner radius, slat outer radius, tick inner r
 uniform vec4 u_t;          // half tick length, tick width, red block's extra inner reach (px), -
 uniform vec4 u_z;          // thousands where yellow, orange and the red block start, and where the bar ends
 uniform float u_ang[12];   // the angle at 0, 1000 ... 11000 rpm (radians, clockwise from straight up)
-uniform float u_v;         // the revs in thousands
+uniform float u_rv;         // the revs in thousands
 const vec3 GREEN = vec3(0.36, 0.88, 0.17);
 const vec3 YEL0 = vec3(0.93, 0.89, 0.15);
 const vec3 YEL1 = vec3(0.90, 0.70, 0.12);
@@ -3741,7 +3741,7 @@ void main() {
         if (tc >= u_z.y) col = mix(ORA0, ORA1, clamp((tc - u_z.y) / max(u_z.z - u_z.y, 0.01), 0.0, 1.0));
         if (red) col = (tc < u_z.z + 0.12) ? RED1 : RED0;
         // lit up to the revs; the rest a dark ghost of its colour
-        vec3 shown = tc <= u_v ? col : col * 0.17 + vec3(0.016);
+        vec3 shown = tc <= u_rv ? col : col * 0.17 + vec3(0.016);
         lay(shown, across * radial);
     }
     // the tick marks inside the bar: long at every thousand (to 8), short at every half thousand (to 8.5)
@@ -4101,12 +4101,12 @@ void main() {
 // ---- the Cream theme (layouts/cream.json): cream-faced dials like an old instrument cluster
 const CREAMDIAL = `// A cream instrument dial (GLSL ES 1.00): an aged cream face with a dark bezel, a ticked band along an arc, a black fill that follows the value and a red
 // zone. u_c: centre x, y (layer px), face radius, how aged the face is (0..1). u_s: start (degrees clockwise from up), sweep, value 0..1, where the red zone
-// starts (0..1, 2 = none). u_b: band in, band out, fill out (fractions of the radius), minor tick intervals. u_m: minors per major tick, 0.. u_n.x: night
+// starts (0..1, 2 = none). u_b: band in, band out, fill out (fractions of the radius), minor tick intervals. u_mt: minors per major tick, 0.. u_n.x: night
 // (0 day, 1 night: the face dims and turns amber, like a backlit dial), u_n.y: glass shine (0..1). Straight alpha out.
 ` + FX_COMMON + `uniform vec4 u_c;
 uniform vec4 u_s;
 uniform vec4 u_b;
-uniform vec4 u_m;
+uniform vec4 u_mt;
 uniform vec4 u_n;
 float ln(float d, float w) { return clamp(w * 0.5 + 0.5 - abs(d), 0.0, 1.0); }
 void main() {
@@ -4159,7 +4159,7 @@ void main() {
     float step_deg = sw / u_b.w;
     float dmin = abs(fract(rel / step_deg + 0.5) - 0.5) * step_deg * 0.0174533 * r;
     float k = floor(rel / step_deg + 0.5);
-    float isMajor = step(abs(mod(k, u_m.x)), 0.001);
+    float isMajor = step(abs(mod(k, u_mt.x)), 0.001);
     float tIn = bi - 0.012, tOut = bo + 0.012 + 0.04 * isMajor;
     float tick = ln(dmin, mix(1.0, 1.6, isMajor)) * step(tIn, u) * step(u, tOut) * step(-0.0001, f) * step(f, 1.0001);
     float ringL = max(max(ln((u - bi) * R, 1.3), ln((u - bo) * R, 1.3)), ln((u - (bi + bo) * 0.5) * R, 0.7) * 0.7);
@@ -4253,12 +4253,12 @@ void main() {
     vec3 col = mix(vec3(0.38, 0.85, 0.36), vec3(0.78, 1.0, 0.66), clamp(core * top, 0.0, 1.0));
     gl_FragColor = vec4(redTint(col, u_tint), a);
 }`;
-const NEONLAMP = `// A neon line drawing (GLSL ES 1.00): chains of vertices (u_v: x, y, width, brightness; a width at or under 0 starts a new chain; a negative brightness is amber)
+const NEONLAMP = `// A neon line drawing (GLSL ES 1.00): chains of vertices (u_vx: x, y, width, brightness; a width at or under 0 starts a new chain; a negative brightness is amber)
 // drawn as lines with a core and a soft glow, up to 4 rings (u_r: centre x, y, radius, width (100 and over: a hexagon), u_rb: their brightness), and a dark glossy
 // filled body (u_f: up to 8 corners, count in u_n.w) with a faint green haze; the glow breathes, dimming and growing again (u_t: seconds): the BMW headlamps of the Radar theme. Straight alpha out.
 ` + FX_COMMON + `uniform float u_tint;
 vec3 redTint(vec3 c, float k) { return mix(c, vec3(min(c.g * 1.05, 1.0), c.r * 0.17 + c.b * 0.05, c.b * 0.10 + c.r * 0.04), k); }
-uniform vec4 u_v[28];
+uniform vec4 u_vx[28];
 uniform vec4 u_r[4];
 uniform vec4 u_rb[4];
 uniform vec4 u_n;
@@ -4279,8 +4279,8 @@ void main() {
     float amber = 0.0;
     for (int i = 1; i < 28; i++) {
         if (float(i) >= u_n.x) break;
-        vec4 a = u_v[i - 1];
-        vec4 b = u_v[i];
+        vec4 a = u_vx[i - 1];
+        vec4 b = u_vx[i];
         if (b.z <= 0.0) continue;
         float d = segd(p, a.xy, b.xy);
         float w = b.z;
@@ -4444,7 +4444,7 @@ void main() {
 const LCBAND = `// A gauge band of BMW's Live Cockpit (GLSL ES 1.00): a polygon (up to 32 points, count in u_n.x) with a track colour, a lit part from the start of the axis
 // (u_a: x0, y0, x1, y1) up to the value (u_n.y, 0..1) with a gradient, red zones along the axis (u_z: from, to, from, to), white outlines along two ranges of the
 // polygon's edges (u_lr: first range from, to, second range from, to; their widths in u_lw.xy; u_lw.z: a second thin line that far outside the first range,
-// 0 = none) and up to 6 straight marks (u_m: x0, y0, x1, y1; u_mw: width, kind: 0 white, 1 dark, 2 red). u_c: lit colour, u_t: track colour (alpha = how
+// 0 = none) and up to 6 straight marks (u_mk: x0, y0, x1, y1; u_mw: width, kind: 0 white, 1 dark, 2 red). u_c: lit colour, u_t: track colour (alpha = how
 // solid it is), u_k.x: darkness of the lit part's lower edge. Straight alpha out.
 ` + FX_COMMON + `uniform vec2 u_pg[32];
 uniform vec4 u_n;
@@ -4454,7 +4454,7 @@ uniform vec4 u_t;
 uniform vec4 u_z;
 uniform vec4 u_lr;
 uniform vec4 u_lw;
-uniform vec4 u_m[6];
+uniform vec4 u_mk[6];
 uniform vec4 u_mw[6];
 uniform vec4 u_k;
 float segd(vec2 p, vec2 a, vec2 b) {
@@ -4493,7 +4493,7 @@ void main() {
     for (int i = 0; i < 6; i++) {
         float w = u_mw[i].x;
         if (w < 0.01) continue;
-        float d = segd(p, u_m[i].xy, u_m[i].zw);
+        float d = segd(p, u_mk[i].xy, u_mk[i].zw);
         float c = clamp(w * 0.5 + 0.5 - d, 0.0, 1.0);
         if (u_mw[i].y < 0.5) wh = max(wh, c); else if (u_mw[i].y < 1.5) dk2 = max(dk2, c); else rd = max(rd, c);
     }

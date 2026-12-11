@@ -604,6 +604,14 @@ class ClusterRender extends EventEmitter {
         if (!this.layers.has(ref)) return;
         const fl = this.layers.get(ref);
         if (fl.kind === 'font' || fl.kind === 'text') {
+            /* JittersCluster: a font's text layers go first, then the font, then its atlas. The service refuses to drop
+             * a font a text layer still draws from ("font in use") and one it kept counts toward its 8 fonts a client,
+             * so a theme switch that dropped them out of order left the next theme without its text. */
+            if (fl.kind === 'font') {
+                const users = [];
+                this.layers.forEach((l, r) => { if (l.kind === 'text' && l.opts.font === ref) users.push(r); });
+                users.forEach((r) => this.drop(r));
+            }
             /* never sent to an older service: only forgotten there */
             this.layers.delete(ref);
             if (this.ready && this.texts) this._send({ op: 'drop', ref: ref });

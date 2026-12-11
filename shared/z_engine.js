@@ -26,6 +26,14 @@ const path = require('path');
 /** Keys hud.js decides, never handed to Zeiger as they are saved. */
 const THEME_KEYS = ['hudLayout', 'inComfort', 'inSport', 'inEco'];
 
+/**
+ * Zeiger's themes whose unit labels follow its "units" setting ({{u:speedLc}}, {{u:distLc}}). The others print
+ * km/h, km and °C as text or in their pictures (Vintage, VFD, Dark Moon, Ember, Horizon, Corsa, Concours: Zeiger's
+ * default is metric) while their numbers would follow the setting, so with JittersCluster's default "us" Ember read
+ * miles as "km" and VFD °F as "°C". Those get metric whatever the setting says.
+ */
+const UNIT_THEMES = ['apex', 'cardata'];
+
 class ZSettings {
     constructor(real, spec) {
         this.real = real;
@@ -51,6 +59,7 @@ class ZSettings {
         if (THEME_KEYS.indexOf(key) >= 0) return this.layout;
         if (key === 'byMode') return false;
         if (key === 'stripClear') return this.real.get('keepStrip') === true;
+        if (key === 'units' && UNIT_THEMES.indexOf(this.layout) < 0) return 'metric';
         return this.real.get(key);
     }
 

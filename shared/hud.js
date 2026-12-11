@@ -3032,7 +3032,7 @@ class HudApp {
             const rgb = (a) => a.map((v) => v / 255);
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_cl', v2(w.band, 10), { type: 'vec2' });
-            c.uniform(ref, 'u_p', [Math.min(10, w.band.length), w.axis - w.x, w.halfWidth, 0]);
+            c.uniform(ref, 'u_pb', [Math.min(10, w.band.length), w.axis - w.x, w.halfWidth, 0]);
             c.uniform(ref, 'u_q', [w.redFrom, w.tickSpacing, w.edge, Math.min(8, w.inner.length)]);
             c.uniform(ref, 'u_oc', rgb(w.orange));
             c.uniform(ref, 'u_fc', rgb(w.fill));
@@ -3129,7 +3129,7 @@ class HudApp {
             c.uniform(ref, 'u_c', [d.center[0] - w.x, d.center[1] - w.y, d.radius, d.age === undefined ? 1 : d.age]);
             c.uniform(ref, 'u_s', [d.start, d.sweep, 0, d.red === undefined ? 2 : d.red]);
             c.uniform(ref, 'u_b', [d.band[0], d.band[1], d.band[2], d.minors]);
-            c.uniform(ref, 'u_m', [d.majorEvery || 2, d.hot === undefined ? 0 : d.hot, 0, 0]);
+            c.uniform(ref, 'u_mt', [d.majorEvery || 2, d.hot === undefined ? 0 : d.hot, 0, 0]);
             c.uniform(ref, 'u_n', [this.nightOn ? 1 : 0, d.shine === undefined ? 1 : d.shine, 0, 0]);       // night (nightDim on Auto, after sunset): a dimmer amber face
         } else if (w.type === 'lcside') {
             // a chevron scale of the Live Hybrid theme (shaders.js LCSIDE), all points in target px: "outline" (<= 24), "panel" (the polygon, <= 16), "leaders" (<= 12: [root x, y, end x, y]), "focus" [x, y] (a point inside the scale), "lead" (their strength), "width", "tickStep" (px), "glow" (strength) and
@@ -3190,7 +3190,7 @@ class HudApp {
                 mk.push(m ? [m[0] - w.x, m[1] - w.y, m[2] - w.x, m[3] - w.y] : [0, 0, 0, 0]);
                 mw.push(m ? [m[4], m[5] || 0, 0, 0] : [0, 0, 0, 0]);
             }
-            c.uniform(ref, 'u_m', mk.reduce((a, r) => a.concat(r), []), { type: 'vec4' });
+            c.uniform(ref, 'u_mk', mk.reduce((a, r) => a.concat(r), []), { type: 'vec4' });
             c.uniform(ref, 'u_mw', mw.reduce((a, r) => a.concat(r), []), { type: 'vec4' });
             c.uniform(ref, 'u_k', [w.edgeDark || 0, 0, 0, 0]);
         } else if (w.type === 'musiccard') {
@@ -3232,7 +3232,7 @@ class HudApp {
             (w.chains || []).forEach((ch) => ch.forEach((v, i) => { if (vs.length < 28) vs.push([v[0] - w.x, v[1] - w.y, i === 0 ? 0 : v[2], v[3]]); }));
             const nv = vs.length;
             while (vs.length < 28) vs.push([0, 0, 0, 0]);
-            c.uniform(ref, 'u_v', vs.reduce((a, r) => a.concat(r), []), { type: 'vec4' });
+            c.uniform(ref, 'u_vx', vs.reduce((a, r) => a.concat(r), []), { type: 'vec4' });
             const rg = [], rb = [];
             for (let i = 0; i < 4; i++) {
                 const g = (w.rings || [])[i];
@@ -3283,7 +3283,7 @@ class HudApp {
             const ang = w.angles.map((d) => d * Math.PI / 180);
             while (ang.length < 12) ang.push(ang[ang.length - 1] + 0.2);
             c.uniform(ref, 'u_ang', ang, { type: 'float' });
-            c.uniform(ref, 'u_v', [0]);
+            c.uniform(ref, 'u_rv', [0]);
         } else if (w.type === 'gdial') {
             // the Glass theme's dial (shaders.js GDIAL): "rings" [outer white, glass inner, glass outer, ticks outer], "start" / "sweep", "tail" (comet degrees), "majors" / "minors" /
             // "tickLen", "level" { radius, width, start, sweep, signal, min, max }, "redBand" [from, to] (fractions), "needle" { length, tail, width }, "glow" rgb
@@ -4353,7 +4353,7 @@ class HudApp {
             const q = Math.round(v * 500) / 500;
             if (!force && q === x.last) return;
             x.last = q;
-            x.c.uniform(x.ref, 'u_p', [Math.min(10, w.band.length), w.axis - w.x, w.halfWidth, q]);
+            x.c.uniform(x.ref, 'u_pb', [Math.min(10, w.band.length), w.axis - w.x, w.halfWidth, q]);
         } else if (w.type === 'aclock') {
             const tm = this._now(), mi = tm.getMinutes(), key = tm.getHours() + ':' + mi;
             if (!force && key === x.last) return;
@@ -4486,7 +4486,7 @@ class HudApp {
             const rpm = this._raw('rpm'), q = Math.round((isNum(rpm) ? Math.max(0, rpm) / 1000 : 0) * 100) / 100;
             if (!force && q === x.last) return;
             x.last = q;
-            x.c.uniform(x.ref, 'u_v', [q]);
+            x.c.uniform(x.ref, 'u_rv', [q]);
         } else if (w.type === 'gdial') {
             const us = this.setting('units') === 'us';
             const pick = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? (us ? v.us : v.metric) : v);

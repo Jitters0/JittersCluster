@@ -2,7 +2,7 @@
 
 <img src="icon.png" width="72" align="left" alt="JittersCluster icon">
 
-Redraws the whole instrument cluster in one of 38 themes: the 13 of bimmer-lab's Cluster Themes and the 25 of FDX100's KurdBimmer Themes, in one app. Open **JittersCluster** from the apps menu on the center screen: its own page has the themes with pictures, the readouts, the badge, the Waze map, warnings and settings.
+Redraws the whole instrument cluster in one of 49 themes: the 13 of bimmer-lab's Cluster Themes, the 25 of FDX100's KurdBimmer Themes, three from forks of Cluster Themes (S58 Race, M + TPMS, E36) and the 8 of vucko-adv's Zeiger, in one app. Open **JittersCluster** from the apps menu on the center screen: its own page has the themes with pictures, the readouts, the badge, the Waze map, warnings and settings.
 
 <p align="center"><img src="../../docs/images/cluster-gt3.gif" width="900" alt="GT3 race dash"></p>
 
@@ -287,6 +287,84 @@ After the BMW M5 cluster: two big round dials on black with a thin white bezel, 
 
 With "Show Waze map inside the theme" on, Classic Map, Concept, Glass, Navi, M Dials and the other themes with a window open it in the middle.
 
+## Themes from forks
+
+Three themes from forks of Cluster Themes (MIT), drawn by the same engine as the themes above.
+
+### S58 Race
+
+By Carrajaula. A race display named after the S58 engine: a segmented red rev bar across the top, a big gear in a frame, rpm, boost, fuel, coolant, oil, intake and torque in large numbers, and the speed under the bar.
+
+<p align="center"><img src="../../docs/themes/s58_race.png" width="700" alt="S58 Race"></p>
+
+### M + TPMS
+
+By 8g6487. M-style curved rev scales on both sides of a big gear and speed, boost, coolant, oil and intake on the left, the four tyre pressures and temperatures on the car's outline on the right (coloured like BMW's tyre display), and arcs in the bottom corners.
+
+<p align="center"><img src="../../docs/themes/mtpms.png" width="700" alt="M + TPMS"></p>
+
+### E36
+
+By aidac. The E36 328i cluster: fuel, speedometer, rev counter with the economy gauge, coolant, and the orange LCD with the clock, range and outside temperature. Drawn in night colours.
+
+<p align="center"><img src="../../docs/themes/e36.png" width="700" alt="E36"></p>
+
+## The Zeiger themes
+
+vucko-adv's [Zeiger](https://github.com/vucko-adv/apps) (MIT) is a cluster app of its own: themes painted in a design tool, start animations, BC pages, compressed pictures. Its engine comes along whole (`shared/z_*.js`, data in `zhud/`) and draws a Zeiger theme while one is chosen; it is named `z_<theme>` in the lists, and the page's **Zeiger** tab has the chosen Zeiger theme's own choices (colours, photos, fonts) and Zeiger's general ones. **Leave BMW's bottom strip clear** works with them too.
+
+Units: Zeiger Apex follows the Units setting; the other Zeiger themes print km/h, km and °C in their pictures and labels, so they always show metric numbers.
+
+### Zeiger Vintage
+
+An LCD from 1985: a dot-matrix rpm band, TURBO and ECON bars beside the speed, oil, water and fuel bars. Colours on the Zeiger tab.
+
+<p align="center"><img src="../../docs/themes/z_vintage.png" width="700" alt="Zeiger Vintage"></p>
+
+### Zeiger VFD
+
+A late-80s fluorescent display, mint phosphor on black with teal windows along the bottom.
+
+<p align="center"><img src="../../docs/themes/z_vfd.png" width="700" alt="Zeiger VFD"></p>
+
+### Zeiger Apex
+
+A racing cluster with a rev band, boost and braking bars; Clean or Sport style.
+
+<p align="center"><img src="../../docs/themes/z_apex.png" width="700" alt="Zeiger Apex"></p>
+
+### Zeiger Dark Moon
+
+A sunrise seen from orbit with today's weather on the left (Open-Meteo, needs the Store's internet uplink); Underpass and Mist are the same readouts over a photo.
+
+<p align="center"><img src="../../docs/themes/z_dark_moon.png" width="700" alt="Zeiger Dark Moon"></p>
+
+### Zeiger Ember
+
+An old BMW at night in a field, its cabin glowing red; the speed with a hairline rev line, gear, range, clock and outside temperature. Other photos on the Zeiger tab.
+
+<p align="center"><img src="../../docs/themes/z_ember.png" width="700" alt="Zeiger Ember"></p>
+
+### Zeiger Horizon
+
+A big rev counter in the middle with the speed inside, a speedometer to 300 on the left, fuel and coolant on the right, carbon middles.
+
+<p align="center"><img src="../../docs/themes/z_horizon.png" width="700" alt="Zeiger Horizon"></p>
+
+### Zeiger Corsa
+
+Horizon's look with more readouts: oil and water bars and small power and torque dials on the left, the rev counter in the middle, the speedometer on the right, fuel, clock and range along the bottom.
+
+<p align="center"><img src="../../docs/themes/z_corsa.png" width="700" alt="Zeiger Corsa"></p>
+
+### Zeiger Concours
+
+Three classic round gauges in a leather dash: a pearl rev counter in a gold bezel, boost, oil and fuel on the left, the speedometer on the right.
+
+<p align="center"><img src="../../docs/themes/z_concours.png" width="700" alt="Zeiger Concours"></p>
+
+**Zeiger Car test (Lab)** is in the Theme list only (not in the gallery or the drive-mode lists): Zeiger's live view of the car's signals, for checking what a car sends.
+
 ## Off and drive modes
 
 - **Off (BMW's own cluster):** pick it as the theme and the app draws nothing, so BMW's cluster comes back.
@@ -318,7 +396,7 @@ With "Show Waze map inside the theme" on, Classic Map, Concept, Glass, Navi, M D
 - **Cluster update rate:** Smooth is 20 a second, Balanced (the default) 12, Light 8. If a heavy theme lags, try Light or a lighter theme.
 - **Battery size** and **Electric range when full** (All settings): for the charging view of Luxe and the plug-in hybrid themes.
 - **Leave room for the driver camera** (off by default): for newer cars with a driver attention camera in the top middle of the cluster, where other cars show the model badge. The shift lights and rev bars (GT3, Track, Dyno, Rally) become two mirrored wings either side of the camera that fill from the outer ends in towards it and meet at the shift point, Track's rpm numbers are left out, M's logo is hidden, and Ribbon's ribbon dips under the camera instead. The camera's spot is taken from where the badge sits on a car without one. Not yet tested on a car with a camera; please report how it lines up on yours.
-- **Leave BMW's bottom strip clear** (off by default): for cars where BMW draws black boxes over the theme even with its gear letter uncovered (M cars, the G22 4 Series). It works with all 38 themes: Cream's dials get a little smaller and its LCD moves up, and Cream's and Radar's backdrops end above the strip. The theme ends just above BMW's bottom strip and BMW's own clock, range and outside temperature show there instead of the theme's. Nothing is squeezed.
+- **Leave BMW's bottom strip clear** (off by default): for cars where BMW draws black boxes over the theme even with its gear letter uncovered (M cars, the G22 4 Series). It works with all 49 themes: Cream's dials get a little smaller and its LCD moves up, and Cream's and Radar's backdrops end above the strip. The theme ends just above BMW's bottom strip and BMW's own clock, range and outside temperature show there instead of the theme's. Nothing is squeezed.
 - **Start with the car** (on by default): the theme comes up by itself when the car starts. Turned off, nothing is drawn until you open the app.
 - **Holiday editions:** a string of glowing holiday lights along the top of every theme (between the two dials on M view), and Ribbon's own holiday edition. Auto (the default) puts them on by the date: Thanksgiving in its week (Monday to Sunday), Christmas from December 1 to 26, New Year from December 27 to January 2, and the Fourth of July from July 1 to 5, then takes them off again. Or pick one holiday to keep it on, or Off. The date follows the Time zone (clock) setting.
 - **G-meter** (its own tab): the range (0.8, 1.0, 1.2, 1.5 or 2.0 g at the edge; 1.2 by default), the trail (off, 1, 2 or 4 seconds), **Swap left / right** (if the dot goes the wrong way in a turn) and **Brake on top**, the best left, right, accelerating, braking and overall g of the drive with a Reset button, and a live copy of the meter. The g comes from the car's own acceleration sensor: parked on level ground it reads 0.00, and a hill adds a little.

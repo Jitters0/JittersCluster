@@ -728,6 +728,8 @@ const web = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url === '/scene') {
         // the layers as the service holds them (for checking from a script): sceneMeta plus a text layer's string and font
         const out = sceneMeta().map((m) => { const l = layers.get(m.key) || {}; return Object.assign({}, m, { fs: undefined, text: l.text, font: l.fontKey }); });
+        // fonts too (the page never draws them): their connection, ref and atlas, to count them per connection
+        layers.forEach((l) => { if (l.kind === 'font') out.push({ key: l.key, conn: l.conn, ref: l.ref, app: l.app, kind: 'font', target: l.target, atlas: l.atlasKey }); });
         res.writeHead(200, { 'Content-Type': 'application/json' });
         return res.end(JSON.stringify(out));
     }

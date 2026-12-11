@@ -7,6 +7,16 @@ JittersCluster is built from two MIT-licensed apps, with their copyright notices
 - KurdBimmer Themes by FDX100 (https://github.com/FDX100/KB): its 25 cluster themes (layouts, fonts, pictures, palettes,
   their widget types and shaders in hud.js and shaders.js), safe_start.js, logos.js, png.js, kit/cluster-reset.js and
   Restart cluster. MIT, Copyright (c) 2026 FDX100. KurdBimmer is itself a fork of Cluster Themes.
+- Zeiger by vucko-adv (https://github.com/vucko-adv/apps, 0.83.5): its engine whole (shared/z_*.js: z_hud.js, z_shaders.js,
+  z_cluster_render_client.js and the rest, its modules renamed z_*) and its themes Vintage, VFD, Apex, Dark Moon (with
+  Underpass and Mist), Ember, Horizon, Corsa, Concours and the Car test (apps/jitters_cluster/zhud/: layouts, pictures,
+  fonts, start animations). MIT, Copyright (c) 2026 vucko-adv; parts of it from bimmer-lab, MIT. Zeiger is itself built
+  on Cluster Themes.
+- Three themes from forks of Cluster Themes, MIT (the bimmer-lab LICENSE they carry):
+  S58 Race by Carrajaula (https://github.com/Carrajaula/bimmer-lab-apps: the layout s58_race and its palette);
+  M + TPMS by 8g6487 (https://github.com/8g6487/bimmer-lab-apps: the layout mtpms, the mdash and mtach shader changes,
+  its icons in icons.js, sprites.js, tyre_grade.js and the car, tyre and wheel sprites);
+  E36 by aidac (https://github.com/aidac/apps: the layout e36, e36.js, its fonts e_* and its three shaders).
 
 The LICENSE in the repository has both notices. Besides that code, the app ships with:
 
@@ -54,6 +64,22 @@ The LICENSE in the repository has both notices. Besides that code, the app ships
 8. The separate Hybrid and Electric theme slots are an idea from FDX100's KurdBimmer Themes (https://github.com/FDX100/KB, MIT), pointed out in issue #31. The code here is our own.
 9. Liberation Serif (the Cream theme's numbers and labels, baked into hud/fonts/cr_*.json): SIL Open Font License 1.1,
    Copyright (c) 2012 Red Hat, Inc. (Liberation fonts 2.x). https://github.com/liberationfonts/liberation-fonts
+10. Zeiger's own third-party parts, as its NOTICE lists them: cluster_render_client.js (z_cluster_render_client.js) is
+   robertnisipeanu's MPL 2.0 file with Zeiger's changes, under the same licence (ETC2 asset sizes, host and unhost,
+   font(), text(), setText(), textStyle()), and JittersCluster's change to drop() (a font's text layers go before the font);
+   z_etc2.js and the compressed pictures are Zeiger's own. The Vintage themes (zhud/fonts/v2_*, pictures/vintage_*):
+   drawn by vucko-adv, their readouts pre-rendered glyphs of the Technology Bold and Grand Sport Condensed typefaces,
+   used under their authors' free licences; the dot-matrix text is drawn in code.
+11. Fonts of the Zeiger themes, pre-rendered glyphs under the SIL Open Font License 1.1 (the licence text below):
+   Barlow (zhud/fonts/head, unit, m_*, s_*, apex_kmh, apex_temp, apex_unit, vfd_mode, p_*) and Michroma (apex_clock,
+   apex_gear, apex_sel_*, apex_speed, apex_val, vfd_sel), as in 3 and 4; Inter Tight, Copyright 2022 The Inter Project
+   Authors (https://github.com/rsms/inter-tight); Jost, Copyright 2020 The Jost Project Authors
+   (https://github.com/indestructible-type); Saira Condensed, Copyright 2016 The Saira Project Authors, Reserved Font
+   Name "Saira" (Ember: emc_*, emr_*, ems_*); Krona One, Copyright (c) 2011 by Sorkin Type Co (www.sorkintype.com),
+   Reserved Font Names "Krona" and "Krona One" (Horizon and Corsa: hz_*, cs_*, co_*).
+12. Horizon's photo (zhud/pictures/horizon_bg_pk, the preview z_horizon): a night photo of the Gurnigel pass under the
+   Gantrisch peaks by Luca Tettamanti (https://unsplash.com/photos/wsKIUC2P1JQ), under the Unsplash License
+   (https://unsplash.com/license), cropped, brightened, graded and drawn over by vucko-adv.
 
 ----------------------------------------------------------------------------------------------
 Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
@@ -61,6 +87,10 @@ Copyright 2011 The Michroma Project Authors (https://github.com/googlefonts/Mich
 Copyright 2018 The Orbitron Project Authors (https://github.com/theleagueof/orbitron), with Reserved Font Name "Orbitron"
 Copyright (c) 2017, keshikan (http://www.keshikan.net), with Reserved Font Name "DSEG"
 Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)
+Copyright 2022 The Inter Project Authors (https://github.com/rsms/inter-tight)
+Copyright 2020 The Jost Project Authors (https://github.com/indestructible-type)
+Copyright 2016 The Saira Project Authors, with reserved font name "Saira"
+Copyright (c) 2011 by Sorkin Type Co (www.sorkintype.com), with Reserved Font Names "Krona" and "Krona One"
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

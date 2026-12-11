@@ -153,6 +153,15 @@ def fetch_assets(adir, assets):
         open(dst, 'wb').write(data)
 
 
+def _copytree(a, b):
+    """copytree into a folder a failed rmtree left behind (Windows holds files open). dirs_exist_ok is Python 3.8+;
+    the Store may build with an older Python, so without it this is the plain copytree."""
+    try:
+        shutil.copytree(a, b, dirs_exist_ok=True)
+    except TypeError:
+        shutil.copytree(a, b)
+
+
 def build_ui(spec, language='en'):
     """screens/settings -> (application.xml, uiDescription.json, strings, screen meta)"""
     app = spec['id']
@@ -595,7 +604,7 @@ def build(app_id, language='en'):
     for f in os.listdir(kr):
         p = os.path.join(kr, f)
         if os.path.isdir(p):
-            shutil.copytree(p, os.path.join(src, 'javascript', 'kit', f), dirs_exist_ok=True)
+            _copytree(p, os.path.join(src, 'javascript', 'kit', f))
         else:
             shutil.copy(p, os.path.join(src, 'javascript', 'kit', f))
     if missing:
@@ -686,7 +695,7 @@ def build(app_id, language='en'):
         print('  home-screen widget: %s (%s)' % (info['component'], info['layout']))
 
     # --- installer helpers + metadata ---
-    shutil.copytree(os.path.join(KIT, 'tools', 'oapgen'), os.path.join(stage, 'oapgen'), dirs_exist_ok=True)
+    _copytree(os.path.join(KIT, 'tools', 'oapgen'), os.path.join(stage, 'oapgen'))
     meta = {'id': app_id, 'version': ver, 'title': spec['title'], 'native': NATIVE, 'kit': 1}
     # app.json signals with "_optional": "<what the app loses>": a unit without that interface
     # still installs the app, without it (deploy/mgu-app-install.sh says what is missing)

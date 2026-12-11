@@ -5,15 +5,17 @@ Cluster-themes app for BMW iDrive 7 head units, installed through the community 
 
 <p align="center"><img src="docs/images/cluster-gt3.gif" width="900" alt="GT3 на приборке"></p>
 
-JittersCluster перерисовывает всю приборку (1920x720) в одной из **38 тем** и собирает в одном приложении два проекта:
+JittersCluster перерисовывает всю приборку (1920x720) в одной из **49 тем** и собирает в одном приложении несколько проектов:
 
 - **Cluster Themes** от [bimmer-lab/apps](https://github.com/bimmer-lab/apps) (MIT) — основа: движок, 13 тем (GT3, M, M view, Vector, Sport, Minimal, Track, Drag, Rally, Retro 80s, Cruise, Dyno, Ribbon), карта Waze внутри темы, автозапуск, единицы, режимы подключаемых гибридов, **Leave BMW's bottom strip clear**;
-- **KurdBimmer Themes** от [FDX100/KB](https://github.com/FDX100/KB) (MIT) — 25 тем (Apex, Alpina, Concept, Live Cockpit, Eco, Classic, Classic Map, Night Drive, M Digital, Blue Dials, ePower, Digital Rain, Neon City, Glass, E46 M3, Hybrid, Luxe, Arc Digital, Starlight, Dewdrop, Cream, Radar, Radar Red, Navi, M Dials) и кнопка **Cluster black? Restart it**.
+- **KurdBimmer Themes** от [FDX100/KB](https://github.com/FDX100/KB) (MIT) — 25 тем (Apex, Alpina, Concept, Live Cockpit, Eco, Classic, Classic Map, Night Drive, M Digital, Blue Dials, ePower, Digital Rain, Neon City, Glass, E46 M3, Hybrid, Luxe, Arc Digital, Starlight, Dewdrop, Cream, Radar, Radar Red, Navi, M Dials) и кнопка **Cluster black? Restart it**;
+- **Zeiger** от [vucko-adv/apps](https://github.com/vucko-adv/apps) (MIT) — 8 тем со своим движком: Vintage, VFD, Apex, Dark Moon (с Underpass и Mist), Ember, Horizon, Corsa, Concours; в списках они называются Zeiger …, их настройки на вкладке **Zeiger**;
+- три темы из форков Cluster Themes (MIT): **S58 Race** ([Carrajaula](https://github.com/Carrajaula/bimmer-lab-apps)), **M + TPMS** ([8g6487](https://github.com/8g6487/bimmer-lab-apps)) и **E36** ([aidac](https://github.com/aidac/apps)).
 
 Что нового по сравнению с исходниками:
 
 - обе кнопки в одном приложении: **Cluster black? Restart it** (вкладка Themes и последняя строка Settings) и **Leave BMW's bottom strip clear** (Settings);
-- **Leave BMW's bottom strip clear** работает со всеми 38 темами: у Cream чуть уменьшаются циферблаты и поднимается LCD, у Cream и Radar фон кончается над полосой BMW;
+- **Leave BMW's bottom strip clear** работает со всеми 49 темами, в том числе Zeiger: у Cream чуть уменьшаются циферблаты и поднимается LCD, у Cream и Radar фон кончается над полосой BMW;
 - галерея тем на вкладке Themes листается страницами, а длинные списки тем прокручиваются;
 - **избранные темы:** звёздочка в углу каждой темы. Избранные идут первыми в галерее и в списках тем для режимов, а кнопка со звездой рядом со стрелками галереи оставляет только их.
 
@@ -71,4 +73,4 @@ node kit/tools/emu.js jitters_cluster     # затем http://localhost:8077
 
 ## Лицензии
 
-MIT: © bimmer-lab, © FDX100, © Jitters (см. [LICENSE](LICENSE)). Сторонние части (MGU App Kit, клиент cluster-render под MPL 2.0, шрифты под SIL OFL) перечислены в [apps/jitters_cluster/NOTICE](apps/jitters_cluster/NOTICE). Логотипы BMW, M, i и ALPINA приложение не содержит.
+MIT: © bimmer-lab, © FDX100, © vucko-adv, © Jitters (см. [LICENSE](LICENSE)). Сторонние части (MGU App Kit, клиент cluster-render под MPL 2.0, шрифты под SIL OFL) перечислены в [apps/jitters_cluster/NOTICE](apps/jitters_cluster/NOTICE). Логотипы BMW, M, i и ALPINA приложение не содержит.
