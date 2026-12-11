@@ -329,6 +329,7 @@ const Screen = require('./screen');
 const badges = require('./badges');
 const { Logos } = require('./logos');
 const { SafeStart } = require('./safe_start');
+const { Favorites } = require('./favorites');
 const data = require('./hud_data');
 const zlibInflate = require('zlib').inflateSync;
 const { fit: pngFit } = require('./png');
@@ -605,6 +606,7 @@ class HudApp {
         this.layoutTheme = null;         // the active layout's own theme, if it has one
         this.layouts = new Layouts(ctx.dataDir, this.log, this.size);
         this.safe = new SafeStart(ctx.dataDir, ctx.settings.file, this.log);   // the heavy themes stay locked for the first start (safe_start.js)
+        this.favs = new Favorites(ctx.dataDir, this.log);       // the starred themes (favorites.js)
         this.logos = new Logos(ctx.dataDir, this.log);        // the owner's badge logo PNGs (logos.js)
         this.widgets = new Map();        // widget.id -> { w, ref, sheet | null, last, lastPaint }
         this.sheets = [];                // the packed image layers: { ref, klass, z, x, y, w, h, members, buf }
@@ -1333,6 +1335,10 @@ class HudApp {
     /** Whether a theme is locked now (the first start after an installation, safe_start.js). */
     themeLocked(name) { return !!(this.safe && this.safe.isLocked(name)); }
     lockText() { return this.safe ? this.safe.text() : ''; }
+    /** The starred themes (favorites.js): the Themes tab shows them first. */
+    favorites() { return this.favs ? this.favs.list() : []; }
+    isFavorite(name) { return !!(this.favs && this.favs.has(name)); }
+    toggleFavorite(name) { return !!(this.favs && this.favs.toggle(name)); }
 
     /** The layout name to show now: per drive mode when that's on and known, else the plain setting. */
     _layoutName() {

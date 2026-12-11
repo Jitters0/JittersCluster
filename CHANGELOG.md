@@ -2,6 +2,13 @@
 
 Newest first. Dates are when the build was pushed.
 
+## Dec 11 2026 (JittersCluster 1.1.0)
+
+- **Favorite themes:** a star in the corner of every theme on the Themes tab. Starred themes come first in the gallery and in every theme list (Comfort, Sport, Eco Pro, Hybrid, Electric), marked with a star. The star button between the gallery's arrows shows only the starred ones. Saved on the car in the app's data folder (`favorites.json`), so an update keeps them.
+- **Kit fix:** on the car's renderer (mgu-render/1) every picture drawn after a filled quad was lost: `nativeOps` in `kit/runtime/renderd.js` stopped at the QUAD op. Now it knows it.
+- The center screen's title says JittersCluster.
+- The center-screen emulator (`kit/tools/emu.js`) and the Waze stand-in (`bench/fake-waze.js`) run on Windows (named pipes).
+
 ## Dec 11 2026 (JittersCluster)
 
 - **JittersCluster 1.0.0:** Cluster Themes 0.19.11 and KurdBimmer Themes 0.38.0 in one app (id `jitters_cluster`; HUD Widgets is left out).

@@ -14,7 +14,8 @@ JittersCluster перерисовывает всю приборку (1920x720) �
 
 - обе кнопки в одном приложении: **Cluster black? Restart it** (вкладка Themes и последняя строка Settings) и **Leave BMW's bottom strip clear** (Settings);
 - **Leave BMW's bottom strip clear** работает со всеми 38 темами: у Cream чуть уменьшаются циферблаты и поднимается LCD, у Cream и Radar фон кончается над полосой BMW;
-- галерея тем на вкладке Themes листается страницами, а длинные списки тем прокручиваются.
+- галерея тем на вкладке Themes листается страницами, а длинные списки тем прокручиваются;
+- **избранные темы:** звёздочка в углу каждой темы. Избранные идут первыми в галерее и в списках тем для режимов, а кнопка со звездой рядом со стрелками галереи оставляет только их.
 
 <p align="center"><img src="docs/images/page-cluster-themes.png" width="900" alt="Страница JittersCluster на центральном экране"></p>
 
@@ -56,7 +57,13 @@ node deploy/mgu-install.js usb-repo <флешка> ../JittersCluster
 node bench/server.js        # затем http://localhost:8078
 ```
 
-Эмулятор собирает приложение тем же `kit/tools/build.py`, что и Store, и рисует приборку в браузере на имитированных данных. В Windows нужно `BENCH_PYTHON=python`. Подробнее: [bench/README.md](bench/README.md), [docs/DEVELOPING.md](docs/DEVELOPING.md).
+Эмулятор собирает приложение тем же `kit/tools/build.py`, что и Store, и рисует приборку в браузере на имитированных данных. В Windows нужно `BENCH_PYTHON=python`.
+
+Центральный экран (страница приложения, как на мультимедиа) показывает второй эмулятор, с нажатиями мышью:
+
+```sh
+node kit/tools/emu.js jitters_cluster     # затем http://localhost:8077
+``` Подробнее: [bench/README.md](bench/README.md), [docs/DEVELOPING.md](docs/DEVELOPING.md).
 
 ## Use at your own risk
 

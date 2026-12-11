@@ -30,7 +30,9 @@ const rec = require('./record');
 // link): an older renderer still installed beside mgu-render never gets the apps
 const SOCKETS = process.env.MGU_RENDERD_SOCKET ? [process.env.MGU_RENDERD_SOCKET] : ['/run/mgu-renderd/renderd.sock', '/run/mgu-render/render.sock'];
 const SOCKET = SOCKETS[0];
-const isSocket = (p) => { try { return fs.statSync(p).isSocket(); } catch (e) { return false; } };
+// a Windows named pipe (the emulator on a Windows PC, kit/tools/emu.js) has no file to stat [JittersCluster addition]
+const isPipe = (p) => process.platform === 'win32' && typeof p === 'string' && p.indexOf('\\\\.\\pipe\\') === 0;
+const isSocket = (p) => { if (isPipe(p)) return true; try { return fs.statSync(p).isSocket(); } catch (e) { return false; } };
 const M = { HELLO: 1, PLACE: 2, SHOW: 3, ATLAS: 4, RAMP: 5, LAYER: 6, FRAME: 7, DROP_LAYER: 8, IMAGE: 9, GRAB: 10 };
 const E = { READY: 101, TICK: 102, ERROR: 103, STATS: 104, CCU: 105 };
 // touch (mgu-render, IterioDev's mgu-renderd): message 9 is CLAIM there; 105 and 106 come back as TOUCH and CLOSED
@@ -80,6 +82,7 @@ function nativeOps(u) {
         case 5: i += 7; break;                              // RSTROKE
         case 7: i += 8; break;                              // RAMPRECT
         case 8: i += 11; break;                             // ARC
+        case 15: i += 9; break;                             // QUAD (x y)*4 c [JittersCluster: was missing, so every image after a quad was lost]
         case 10: i += 1 + 9 * u[i]; break;                  // TRIS n (x y c)*3n
         case 11: i += 3 + 8 * u[i + 2]; break;              // GLYPHS atlas c n (8 words)*n
         case 12: case 17: i += 3; break;                    // LAYER id x y, XF s ox oy

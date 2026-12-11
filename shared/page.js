@@ -30,7 +30,7 @@ const W = 1600, H = 520;
 const A = G.withAlpha;
 const C = {
     bg: '#05070a', glow: '#0d1a2e', text: '#eef2f8', dim: '#8a96a8', label: '#6f7b8f', line: '#ffffff12',
-    blue: '#2b7fff', blueHi: '#5aa2ff', blueDeep: '#1c69d4', live: '#7fd3a0', off: '#c3cad6',
+    blue: '#2b7fff', blueHi: '#5aa2ff', blueDeep: '#1c69d4', live: '#7fd3a0', off: '#c3cad6', gold: '#f2c14e',
 };
 const RAIL = { x: 16, y: 54, w: 252, h: 66, gap: 8 };
 const RAIL7 = { x: 16, y: 54, w: 252, h: 58, gap: 6 };     // seven tabs or more: a little shorter, so they fit
@@ -61,6 +61,7 @@ class Page {
         this.tab = cfg.tabs[0];
         this.picker = null;              // { key, title, off, max } while a list of choices is open over the page (off: how far it is scrolled)
         this.galleryPage = 0;            // Themes tab: which page of the theme gallery shows
+        this.favOnly = false;            // Themes tab: the gallery shows only the starred themes
         if (ctx.onScroll) ctx.onScroll((dy) => this.scrollPicker(dy));
         this.loop = null;
         this.slotLayout = null;          // Readouts: the layout whose slots are edited (null: the one showing)
@@ -116,6 +117,24 @@ class Page {
     say(text) { this.toast = { text, until: Date.now() + 5000 }; this.kick(); setTimeout(() => this.kick(), 5200); }
     /** the layout showing now, else the one meant to (before cluster-render answers) */
     shownName() { return this.hud.activeName || this.hud._layoutName() || 'off'; }
+    /** a theme the driver starred (favorites.js); a tap on the star in its corner stars or unstars it */
+    isFav(v) { return !!(this.hud.isFavorite && this.hud.isFavorite(v)); }
+    toggleFav(v) {
+        if (!this.hud.toggleFavorite) return;
+        const on = this.hud.toggleFavorite(v);
+        this.say(this.layoutName(v) + (on ? ' added to favorites' : ' removed from favorites'));
+    }
+    /** a list of themes with the starred ones first, in the order they were starred ("off" and "same" stay on top) */
+    favFirst(vals) {
+        const favs = this.hud.favorites ? this.hud.favorites() : [];
+        const top = vals.filter((v) => v === 'off' || v === 'same'), rest = vals.filter((v) => top.indexOf(v) < 0);
+        return top.concat(favs.filter((v) => rest.indexOf(v) >= 0), rest.filter((v) => favs.indexOf(v) < 0));
+    }
+    /** the Themes tab's gallery: starred first, or only the starred ones */
+    galleryLooks() {
+        const looks = this.favFirst(this.looks()).filter((v) => v !== 'off' || !this.favOnly);
+        return this.favOnly ? looks.filter((v) => this.isFav(v)) : looks;
+    }
     /** the layouts a theme card can show (not the calibration ones) */
     looks() { return ((this.item('inSport') || {}).options || []).map((o) => o[0]); }
     /**
@@ -265,9 +284,10 @@ class Page {
         } else this.pickRow(cv, rx, y, rw, 'Theme', 'hudLayout', (v) => this.layoutName(v), 52);
         // the gallery, two rows of GALLERY_COLS, in pages (JittersCluster has too many themes for one): a tap shows that theme
         // (in the drive mode the car is in, when it changes with it); the arrows at the right end turn the page
-        const looks = this.looks(), cols = GALLERY_COLS, per = cols * 2, pages = Math.max(1, Math.ceil(looks.length / per));
+        // starred themes come first; the star button between the arrows shows only them
+        const looks = this.galleryLooks(), cols = GALLERY_COLS, per = cols * 2, pages = Math.max(1, Math.ceil(looks.length / per));
         if (this.galleryPage === null || this.galleryPage === undefined || this.galleryPage >= pages) this.galleryPage = 0;
-        const gap = 12, gy = py + ph + 16, aw = pages > 1 ? 56 : 0, gx1 = CR - (aw ? aw + gap : 0);
+        const gap = 12, gy = py + ph + 16, aw = 56, gx1 = CR - aw - gap;
         const gw = (gx1 - CX - gap * (cols - 1)) / cols, gh = (bottom - gy - 4 - gap) / 2;
         looks.slice(this.galleryPage * per, this.galleryPage * per + per).forEach((v, i) => {
             const x = CX + (i % cols) * (gw + gap), yy = gy + Math.floor(i / cols) * (gh + gap), sel = v === shown;
@@ -275,24 +295,37 @@ class Page {
             const ih = Math.min(gh - 34, (gw - 16) * 0.375), iw = ih / 0.375;
             this.picture(cv, v, 'small', x + (gw - iw) / 2, yy + 8, iw, ih);
             let name = this.layoutName(v);
-            if (cv.textWidth) while (name.length > 3 && cv.textWidth(name, 16, { font: 'bold', literal: true }) > gw - 24) name = name.slice(0, -2) + '…';
+            if (cv.textWidth) while (name.length > 3 && cv.textWidth(name, 16, { font: 'bold', literal: true }) > gw - 50) name = name.slice(0, -2) + '…';
             cv.text(name, x + 12, yy + gh - 10, 16, '#ffffff', { font: 'bold', literal: true });
             if (this.isLocked(v)) {          // the first start: dimmed, with a padlock
                 cv.roundRect(x, yy, gw, gh, 16, '#000000b8');
                 lockIcon(cv, x + gw / 2, yy + gh / 2 - 12, '#e0a340');
                 cv.text('Locked', x + gw / 2, yy + gh / 2 + 22, 15, '#e0a340', { align: 'center', font: 'bold', literal: true });
             }
+            // the star at the bottom right: before the card's own target, so a tap on it stars instead of choosing
+            if (v !== 'off') {
+                const fav = this.isFav(v), sx = x + gw - 20, sy = yy + gh - 17;
+                star(cv, sx, sy, 11, fav ? C.gold : '#ffffff38');
+                cv.target(sx - 30, sy - 26, 50, 43, () => this.toggleFav(v), 'fav:' + v, 10);     // a finger-sized area around the star
+            }
             cv.target(x, yy, gw, gh, () => this.chooseLayout(this.lookKey(), v), 'look:' + v, 16);
         });
-        if (pages > 1) {
-            const ax = CR - aw, ah = (bottom - gy - 4 - gap - 30) / 2, turn = (d) => { this.galleryPage = (this.galleryPage + d + pages) % pages; this.kick(); };
-            [[-1, gy], [1, gy + ah + gap + 30]].forEach(([d, ay]) => {
-                glass(cv, ax, ay, aw, ah, false);
-                chevron(cv, ax + aw / 2 + (d < 0 ? 4 : -4), ay + ah / 2, C.text, d < 0 ? 'left' : 'right');
-                cv.target(ax, ay, aw, ah, () => turn(d), 'gallery:' + (d < 0 ? 'prev' : 'next'), 14);
-            });
-            cv.text((this.galleryPage + 1) + ' / ' + pages, ax + aw / 2, gy + ah + gap + 21, 15, C.dim, { align: 'center', literal: true });
+        if (!looks.length) {
+            cv.text('No favorites yet', CX + 24, gy + 44, 22, '#ffffff', { font: 'bold', literal: true });
+            cv.text('Tap the star in the corner of a theme to add it here. Tap the star on the right to see every theme.', CX + 24, gy + 76, 17, C.dim, { literal: true });
         }
+        // the right column: previous page, the favorites filter (with the page number under its star), next page
+        const ax = CR - aw, fh = 74, ah = (2 * gh + gap - fh - 2 * gap) / 2, turn = (d) => { this.galleryPage = (this.galleryPage + d + pages) % pages; this.kick(); };
+        [[-1, gy], [1, gy + ah + gap + fh + gap]].forEach(([d, ay]) => {
+            glass(cv, ax, ay, aw, ah, false);
+            chevron(cv, ax + aw / 2 + (d < 0 ? 4 : -4), ay + ah / 2, pages > 1 ? C.text : '#ffffff30', d < 0 ? 'left' : 'right');
+            if (pages > 1) cv.target(ax, ay, aw, ah, () => turn(d), 'gallery:' + (d < 0 ? 'prev' : 'next'), 14);
+        });
+        const fy = gy + ah + gap;
+        glass(cv, ax, fy, aw, fh, this.favOnly);
+        star(cv, ax + aw / 2, fy + 26, 14, this.favOnly ? C.gold : C.text);
+        cv.text((this.galleryPage + 1) + ' / ' + pages, ax + aw / 2, fy + fh - 12, 13, C.dim, { align: 'center', literal: true });
+        cv.target(ax, fy, aw, fh, () => { this.favOnly = !this.favOnly; this.galleryPage = 0; this.kick(); }, 'gallery:favorites', 14);
     }
 
     /** A drive mode's theme as a small two-line cell (name over value), a tap opens the list. */
@@ -758,7 +791,9 @@ class Page {
 
     /** A list of a setting's choices over the page; a tap on one sets it, a tap beside it closes. */
     drawPicker(cv, bottom) {
-        const p = this.picker, s = this.item(p.key), opts = s.type === 'number' ? (s.steps || []).map((v) => [v, null]) : s.options || [];
+        const p = this.picker, s = this.item(p.key), look = LOOK_KEYS.indexOf(p.key) >= 0;
+        let opts = s.type === 'number' ? (s.steps || []).map((v) => [v, null]) : s.options || [];
+        if (look) { const order = this.favFirst(opts.map((o) => o[0])); opts = order.map((v) => opts.find((o) => o[0] === v)); }     // starred themes first
         cv.fillRect(0, 36, W, bottom + 20, '#000000b0');
         // a long list scrolls inside a card that fits the screen: a finger dragged on it, or the controller turned (ctx.onScroll,
         // scrollPicker); rows are cut at the card's edges, a bar on the right shows where you are
@@ -784,7 +819,9 @@ class Page {
             if (sel) cv.roundRect(x + 12, ry, w - 24, rh - 6, 12, A(C.blue, 0.35));
             const lockedRow = LOOK_KEYS.indexOf(p.key) >= 0 && this.isLocked(o[0]);
             const text = (p.fmt ? p.fmt(o[0]) : o[1] !== null ? o[1] : fmtInt(o[0]) + ' rpm') + (lockedRow ? '  (locked)' : '');
-            cv.text(text, x + 30, ry + 34, 20, lockedRow ? C.dim : sel ? '#ffffff' : C.text, { font: sel ? 'bold' : 'label', literal: true });
+            const favRow = look && this.isFav(o[0]);
+            if (favRow) star(cv, x + 40, ry + 27, 10, C.gold);
+            cv.text(text, x + (favRow ? 60 : 30), ry + 34, 20, lockedRow ? C.dim : sel ? '#ffffff' : C.text, { font: sel ? 'bold' : 'label', literal: true });
             if (sel) check(cv, x + w - 50, ry + 26, '#ffffff');
             const ty0 = Math.max(ry, vTop), ty1 = Math.min(ry1, vTop + vh);
             if (ty1 - ty0 >= 14) cv.target(x + 12, ty0, w - 24, ty1 - ty0, () => {
@@ -913,6 +950,16 @@ function padBtn(cv, x, y, s, what, run, key) {
 function chevron(cv, x, y, c, dir) {
     const k = dir === 'left' ? -1 : 1;
     cv.line(x - 4 * k, y - 7, x + 3 * k, y, 2.5, c); cv.line(x + 3 * k, y, x - 4 * k, y + 7, 2.5, c);
+}
+/** A five-pointed star centred on (x, y), r its outer radius (favorites): a pentagon and five tips, each convex. */
+function star(cv, x, y, r, c) {
+    const pt = (i, rr) => { const a = (-90 + i * 36) * Math.PI / 180; return [x + rr * Math.cos(a), y + rr * Math.sin(a)]; };
+    // quads only (the car's page recorder, record.js, has no other polygon): the pentagon as a quad and a triangle,
+    // each tip as a quad with its last corner repeated
+    const ri = r * 0.42, q = [1, 3, 5, 7, 9].map((i) => pt(i, ri));
+    cv.quad([q[0], q[1], q[2], q[3]], c);
+    cv.quad([q[0], q[3], q[4], q[4]], c);
+    [0, 2, 4, 6, 8].forEach((i) => { const t = pt(i, r), a = pt(i + 1, ri), b = pt(i === 0 ? 9 : i - 1, ri); cv.quad([b, t, a, a], c); });
 }
 function check(cv, x, y, c) { cv.line(x - 9, y, x - 3, y + 6, 3, c); cv.line(x - 3, y + 6, x + 9, y - 7, 3, c); }
 

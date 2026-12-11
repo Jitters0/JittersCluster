@@ -8,6 +8,8 @@ Redraws the whole instrument cluster in one of 38 themes: the 13 of bimmer-lab's
 
 <p align="center"><img src="../../docs/images/page-cluster-themes.png" width="900" alt="The JittersCluster page on the center screen"></p>
 
+**Favorites:** tap the star in a theme's corner to star it. Starred themes come first in the gallery and in the drive-mode lists; the star button between the gallery's arrows shows only them.
+
 **Cluster black? Restart it:** the button at the top of the Themes tab (and the last row of the Settings tab) restarts the cluster when it stays black or shows nothing. See [Restart cluster](#restart-cluster).
 
 ## Themes
