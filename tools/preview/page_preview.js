@@ -53,7 +53,7 @@ const quiet = (target) => new Proxy(target, {
 let last = null;
 const seen = new Set();
 const ctx = {
-    spec,
+    spec, dataDir: process.env.PREVIEW_LOG_DIR || path.join(root, 'bench', '.data', 'jitters_cluster'),
     canvas: (w, h) => { const c = new Canvas(w, h); if (process.env.COLLECT) { const t0 = c.text.bind(c); c.text = (str, ...a) => { seen.add(String(str)); return t0(str, ...a); }; } c.target = function () { return c; }; c.pointer = null; c.image = (id, x, y, w, h) => { const p = global.__pics[id]; if (p) c.drawImage(p.px, p.w, p.h, x, y, w, h); }; return c; },
     theme: () => themes.THEMES.m_tricolour,
     loop: () => ({ stop() {} }),
@@ -74,14 +74,17 @@ const hud = quiet({
 const outDir = path.join(__dirname, 'out');
 fs.mkdirSync(outDir, { recursive: true });
 const tabs = ['look', 'readouts', 'badge', 'map', 'alerts', 'gmeter', 'settings'];
+// the Log screen (Settings > Log), off the rail: the data folder's <app id>.log (PREVIEW_LOG_DIR), all lines and the cruise filter
+const extra = { log: { tab: 'log' }, 'log-cruise': { tab: 'log', filter: 'cruise' } };
 const langs = ['en'];
 const shots = [];
-langs.forEach((lang) => tabs.forEach((tab) => {
+langs.forEach((lang) => tabs.concat(Object.keys(extra)).forEach((tab) => {
     store.language = lang;
     if (process.env.PREVIEW_BADGE) store.badge = process.env.PREVIEW_BADGE;     // e.g. M340i, to see a logo from the bench's logos folder
     try {
         const p = new Page(ctx, hud, { title: spec.title, what: 'cluster', look: { name: 'Themes', style: 'hero', tags: {} }, tabs, settings: ['units', 'tempUnits', 'pressureUnits', 'powerUnits', 'clock', 'updateRate', 'timeZone', 'tankLitres', 'redline', 'shiftBefore', 'coldGuard', 'showBoost', 'nightDim', 'cameraNotch', 'keepStrip', 'autoStart', 'holiday', 'demo'] });
-        p.tab = tab;
+        p.tab = extra[tab] ? extra[tab].tab : tab;
+        if (extra[tab] && extra[tab].filter) p.logView.filter = extra[tab].filter;
         if (process.env.PREVIEW_PAGE) p.galleryPage = Number(process.env.PREVIEW_PAGE);     // the Themes tab's gallery page (0, 1, 2)
         // PREVIEW_PICKER=inHybrid[:offset] draws that list open over the Themes tab (and scrolled by offset px)
         if (process.env.PREVIEW_PICKER && tab === 'look') { const [k, off] = process.env.PREVIEW_PICKER.split(':'); p.picker = { key: k, title: k, fmt: (v) => p.layoutName(v) }; if (off) p.picker.off = Number(off); }

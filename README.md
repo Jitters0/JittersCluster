@@ -27,6 +27,17 @@ JittersCluster перерисовывает всю приборку (1920x720) �
 
 Нужен BMW с iDrive 7 (MGU), установленный [MGU Store](https://github.com/robertnisipeanu/mgu-store) и приложение **cluster-render** из [robertnisipeanu/idrive-apps](https://github.com/robertnisipeanu/idrive-apps): все темы рисуются через него, поэтому его ставят первым.
 
+**Для карты Waze внутри темы** (Highway, GT3, M, Sport, Vector и другие темы с окном под карту) нужен ещё **Maps on cluster** из того же [robertnisipeanu/idrive-apps](https://github.com/robertnisipeanu/idrive-apps):
+
+| Что | Версия |
+|---|---|
+| cluster-render | **0.8.2 или новее** |
+| waze-on-cluster (часть Maps on cluster) | **0.14.5 или новее** |
+
+- waze-on-cluster **0.10.9 и старше** тоже работает, по старому способу («start panel»): карта встаёт на фиксированное место под темой.
+- waze-on-cluster **с 0.10.10 по 0.14.4** карту в тему не отдаёт: тема рисуется без карты, а приложение пишет, что waze-on-cluster нужно обновить до 0.14.5+.
+- Без Maps on cluster темы работают как обычно, просто без карты.
+
 1. В MGU Store откройте **Settings → Add source** и введите **`Jitters0/JittersCluster`** (или ссылку `https://github.com/Jitters0/JittersCluster`). На вопрос, за чем следить, выберите ветку **main**.
 2. Если на машине ещё нет **cluster-render**, поставьте его (источник `robertnisipeanu/idrive-apps`).
 3. Поставьте **JittersCluster**. Store собирает его прямо на машине из этого репозитория (`mgu-repo.json`) и обновляет, когда растёт `version` в `apps/jitters_cluster/app.json`.
@@ -52,6 +63,7 @@ node deploy/mgu-install.js usb-repo <флешка> ../JittersCluster
 - **Первый запуск после установки:** Alpina, Live Cockpit и Concept (самые тяжёлые для GPU приборки) заблокированы до следующего запуска приложения или машины.
 - **Стрелки дёргаются или тема тормозит:** Settings → **Cluster update rate** → Light, или тема полегче.
 - Последняя строка вкладки Settings пишет, что приложение делает и почему что-то не рисуется.
+- **Лог приложения прямо на экране:** Settings → **Log**. Фильтры All / Cruise / Warnings, листается контроллером или пальцем. Тот же лог лежит в `/var/opt/public/oap/oap_<uid>/data/jitters_cluster.log` (по SSH).
 
 Подробно о темах и настройках: [apps/jitters_cluster/README.md](apps/jitters_cluster/README.md).
 
