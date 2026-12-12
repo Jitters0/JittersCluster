@@ -2,6 +2,10 @@
 
 Newest first. Dates are when the build was pushed.
 
+## Dec 12 2026 (JittersCluster 1.3.5)
+
+- **The clock now follows the car's own time, not the head unit's Linux clock.** On an X3 the head unit's clock was months off ("10 Mar") while the car showed the right time, so no time-zone setting could fix the theme clock. The themes now read the car's local date and time from Harman's AutoTime service (`com.harman...AutoTime`, instance `Inst1`, field `current`; found in snorkmitzumi/idrive-apps, MIT) in `shared/cartime.js`, keep the whole value (the unit's date can be wrong too) and tick it forward with elapsed time. When AutoTime has answered it wins over the head unit's clock and the time-zone setting; until then, or if it never answers, the old behaviour stays. The date-based bits (holiday editions) follow it too. The 1.3.4 catalog probe now runs only if the car's clock hasn't arrived 25 s after start.
+
 ## Dec 12 2026 (JittersCluster 1.3.4)
 
 - **Zeiger Dark Moon:** the outside temperature sat a little left of the gear letter's mirror (a car photo, "6°"): its box was centred with the ° in it. Now the digits centre on x 208, the gear letter's mirror, and the ° hangs to their right, so "6°" and "P" stand the same distance from their edges.

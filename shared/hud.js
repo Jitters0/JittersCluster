@@ -355,7 +355,8 @@ const hudHoliday = require('./hud_holiday');
 const DemoShow = require('./demo_script');
 const Garland = require('./garland');               // the holiday light string (widget type "garland")
 const e36 = require('./e36');                       // the E36 theme's needle and economy maths (widget e36dash)
-const { Cruise } = require('./cruise');             // the cruise control (Highway theme), subscribed on first use
+const { Cruise } = require('./cruise');
+const { CarTime, IFACE: CarTimeIF, INSTANCE: CarTimeInst, FIELD: CarTimeField } = require('./cartime');   // the car's own clock (Highway and every theme's time)
 const DEMO_AMBER = [255, 176, 40];      // the DEMO tag's colour
 const CAL_LAYOUTS = { grid: true, wincal: true, mapcal: true };
 // sharing the HUD with other kit apps (Redline, issue #4): kit/runtime/hud_claim.js, from cauliflowermossgrape's kit
@@ -949,6 +950,8 @@ class HudApp {
         // one-at-a-time SOME/IP setup (signals.js) reaches every vehicle signal before it, whatever this one does
         // The instance is HMI_CID (the front screen; HMI_FoMo_Left / _Right are the rear screens): asking for "1" in the
         // manifest made the app manager refuse the whole app (issues #17 to #20); app.json allows any instance ("*")
+        // the car's own local time (cartime.js): the head unit's Linux clock can be months off, this is the car's clock
+        extra[CarTimeIF] = { $instance: CarTimeInst, [CarTimeField]: (v) => this.cartime.feed(v) };
         extra[MEDIA_IF] = {
             $instance: 'HMI_CID',        // the front screen (the unit names its instances; there is no "1")
             playerMetadata: (v) => this._mediaFeed('meta', v),
@@ -959,8 +962,9 @@ class HudApp {
         this.demo = new DemoShow(this.car, this._demoHooks(), this.log);
         this.car = this.demo.car;
         this.cruise = new Cruise(this.ctx, this.log);   // subscribed the first time a widget asks (_cruiseNow)
-        // where the right time could come from (timeprobe.js, a test): the catalog's time / date / clock entries, once, 20 s after the start
-        if (this.ctx.dataDir) setTimeout(() => this._guard('time probe', () => require('./timeprobe').probe(this.log)), 20000);
+        this.cartime = new CarTime(this.log);           // the car's own clock (AutoTime), fed in _setupVehicleData
+        // if the car's clock hasn't arrived 25 s in, log the catalog's time / date / clock entries (timeprobe.js) to find why
+        if (this.ctx.dataDir) setTimeout(() => { if (!this.cartime.available()) this._guard('time probe', () => require('./timeprobe').probe(this.log)); }, 25000);
         this.car.setRedline(this.setting('redline'));
         this.gBuf = [];                  // [t, lat, long] of the last G_AVG_MS
         this.gSm = null;                 // { lat, long, at }: their average
@@ -2285,11 +2289,14 @@ class HudApp {
     }
 
     /**
-     * Local time. The head unit's clock runs on UTC (issues #6, #8: the clock 5 to 7 hours ahead), so the "timeZone"
-     * setting wins (minutes from UTC, or a named zone that follows its own daylight saving: shared/tz.js;
+     * Local time. First the car's own clock (cartime.js, AutoTime) when it has answered, since the head unit's Linux
+     * clock can be wrong (months off on one car). Otherwise the head unit's clock runs on UTC (issues #6, #8), so the
+     * "timeZone" setting wins (minutes from UTC, or a named zone with its own daylight saving: shared/tz.js;
      * TZ_AUTO = the unit's own), then config.utcOffsetMinutes.
      */
     _now() {
+        const ct = this.cartime && this.cartime.now();      // the car's own clock wins when it has answered
+        if (ct) return { getHours: () => ct.h, getMinutes: () => ct.mi };
         const setting = this.ctx.settings.item('timeZone') ? this.setting('timeZone') : TZ_AUTO;
         const zoned = tz.offset(setting);            // a fixed offset, or a named zone with its daylight saving
         const off = isNum(zoned) ? zoned : this.config.utcOffsetMinutes;
@@ -2300,6 +2307,8 @@ class HudApp {
 
     /** Today's local date { y, m (1..12), d } by the same time zone as the clock (_now). */
     _localDate() {
+        const ct = this.cartime && this.cartime.now();
+        if (ct) return { y: ct.y, m: ct.mo, d: ct.d };
         const setting = this.ctx.settings.item('timeZone') ? this.setting('timeZone') : TZ_AUTO;
         const zoned = tz.offset(setting);
         const off = isNum(zoned) ? zoned : this.config.utcOffsetMinutes;
