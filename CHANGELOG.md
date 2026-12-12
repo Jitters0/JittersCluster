@@ -2,6 +2,10 @@
 
 Newest first. Dates are when the build was pushed.
 
+## Dec 12 2026 (JittersCluster 1.3.3)
+
+- **Zeiger Dark Moon:** the outside temperature sat a little left of the gear letter's mirror (a car photo, "6°"): its box was centred with the ° in it. Now the digits centre on x 208, the gear letter's mirror, and the ° hangs to their right, so "6°" and "P" stand the same distance from their edges.
+
 ## Dec 12 2026 (JittersCluster 1.3.1)
 
 - **Settings → Log:** a new row on the Settings tab opens a screen with the app's recent log (the last 48 KB of `data/jitters_cluster.log`, newest at the bottom, local time by the clock's time zone), so it can be read in the car without SSH. Filters: All, Cruise (the cruise control's `cruise: ...` and `cruise raw: ...` lines) and Warnings; the controller or a finger scrolls it, and Older / Newer / Newest buttons sit under it. While scrolled to the bottom it follows new lines (read again at most once a second). Back with the Settings button top left. `tools/preview/page_preview.js` draws it too (`PREVIEW_LOG_DIR`).
