@@ -806,7 +806,7 @@ class Page {
         cv.text('Settings', CX + 38, by + 24, 16, C.text, { font: 'bold', literal: true });
         cv.target(CX, by, bw, bh, () => { this.tab = 'settings'; this.kick(); }, 'log:back', bh / 2);
         label(cv, CX + bw + 20, 68, 'Log');
-        const filters = [['all', 'All'], ['cruise', 'Cruise'], ['warn', 'Warnings']];
+        const filters = [['all', 'All'], ['cruise', 'Cruise'], ['time', 'Time'], ['warn', 'Warnings']];
         let fx = CX + bw + 80;
         filters.forEach((f) => {
             const sel = L.filter === f[0], fw = cv.textWidth(f[1], 15, { font: 'bold', literal: true }) + 32;
@@ -822,7 +822,7 @@ class Page {
         if (rowsKey !== L.rowsKey) {
             L.rowsKey = rowsKey;
             const off = this.logOffset() * 60000;
-            const keep = L.filter === 'cruise' ? (l) => /^cruise\b/.test(l.text)
+            const keep = L.filter === 'cruise' ? (l) => /^cruise\b/.test(l.text) : L.filter === 'time' ? (l) => /^time:/.test(l.text)
                 : L.filter === 'warn' ? (l) => /WARN|ERROR|FATAL/.test(l.level) : () => true;
             L.rows = [];
             L.lines.filter(keep).forEach((l) => {
@@ -844,7 +844,7 @@ class Page {
             cv.text(r.s, r.first ? tx : tx + 24, ry + 15, 14, r.color, { literal: true });
         }
         if (clip) cv.noclip();
-        if (!L.rows.length) cv.text(L.lines.length ? 'No ' + (L.filter === 'cruise' ? 'cruise control' : 'warning') + ' lines in the recent log' : (L.note || 'No log yet'),
+        if (!L.rows.length) cv.text(L.lines.length ? 'No ' + (L.filter === 'cruise' ? 'cruise control' : L.filter === 'time' ? 'time' : 'warning') + ' lines in the recent log' : (L.note || 'No log yet'),
             x + w / 2, y + h / 2, 17, C.dim, { align: 'center', literal: true });
         if (max > 0) {
             const bh2 = Math.max(40, Math.round(vh * vh / listH)), sy = vTop + Math.round((vh - bh2) * (max - L.off) / max);

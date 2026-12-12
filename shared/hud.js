@@ -959,6 +959,8 @@ class HudApp {
         this.demo = new DemoShow(this.car, this._demoHooks(), this.log);
         this.car = this.demo.car;
         this.cruise = new Cruise(this.ctx, this.log);   // subscribed the first time a widget asks (_cruiseNow)
+        // where the right time could come from (timeprobe.js, a test): the catalog's time / date / clock entries, once, 20 s after the start
+        if (this.ctx.dataDir) setTimeout(() => this._guard('time probe', () => require('./timeprobe').probe(this.log)), 20000);
         this.car.setRedline(this.setting('redline'));
         this.gBuf = [];                  // [t, lat, long] of the last G_AVG_MS
         this.gSm = null;                 // { lat, long, at }: their average

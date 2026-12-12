@@ -65,7 +65,7 @@
     "z_visible.js",
     "z_waze.js",
     "e36.js",
-    "cruise.js"
+    "cruise.js", "timeprobe.js"
   ],
   "signals": {
     "de.bmw.infotainment.vehicle.CDS": {
