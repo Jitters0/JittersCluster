@@ -3053,7 +3053,10 @@ class HudApp {
         }
         const [w, h] = this.size;
         // round BMW's gear letter when it is left open (0.39.0): the pieces of the panel outside it
-        const rects = (this.openWins || []).reduce((rs, g) => [].concat(...rs.map((r) => rectsOutside(r, g))), [[0, 0, w, h]]), refs = [];
+        // never into BMW's bottom strip (JittersCluster, Dec 12 2026): on a car whose gear letter sits further right than the
+        // window (an X3 showed its P at about x 1450-1495), the curtain's piece right of the window covered half the letter
+        // for the moment it was up, and BMW's black boxes came and stayed. The strip shows BMW's own while it is up.
+        const rects = (this.openWins || []).reduce((rs, g) => [].concat(...rs.map((r) => rectsOutside(r, g))), [[0, 0, w, Math.min(h, STRIP_TOP)]]), refs = [];
         rects.forEach(([x, y, rw, rh]) => {
             const ref = c.effect({ fs: shaders.curtain, target: this.target, klass: 'content', z: CURTAIN_Z, x, y, w: rw, h: rh });
             if (!ref) return;
