@@ -2,6 +2,12 @@
 
 Newest first. Dates are when the build was pushed.
 
+## Dec 12 2026 (JittersCluster 1.2.2)
+
+- **Radar and Radar Red:** a car with "Leave BMW's bottom strip clear" on showed a black square in the middle of Radar. GT3, which works, has no layer reaching into BMW's strip; Radar's rev gauge had a layer box down to y 690 (clear pixels, but a box over BMW's strip), and in full screen its backdrop covered BMW's gear letter, which makes BMW draw its black box. Both now end at y 660 like GT3; nothing they draw changes. Not yet confirmed on the car that this was the square.
+- The same for **Cream** (its dials' boxes with the switch on, its backdrop in full screen) and **M5** (its rev dial's box ran over BMW's strip and gear letter in both modes; an "adial" can now name its centre, so its box ends at y 660 with the dial where it was).
+- `tools/keep_strip_fit.py` writes these. Still reaching into the strip with the switch on: Dewdrop's power arc (its shader centres the arc in its box), and the calibration grids.
+
 ## Dec 11 2026 (JittersCluster 1.2.1)
 
 Fixes from a second check of 1.2.0 before it goes into a car.
