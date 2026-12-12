@@ -81,7 +81,7 @@ W.append(text('mode_head', 90, 200, 320, 'MODE', 'head', 'dim', 'left', spacing=
 W.append(text('mode', 90, 236, 320, '{{mode}}', 'hw_word', 'fg', 'left', toggle='!mapUp'))
 
 # --- the right column, the same with or without the map
-W.append(text('clock', 1520, 186, 310, '{{time}}', 'hw_clock'))
+W.append(text('clock', 1500, 186, 350, '{{time}}', 'hw_clock'))   # "00:00" is 333 px wide
 W.append(text('ampm', 1520, 304, 310, '{{ampm}}', 'head', 'dim'))
 W.append(text('gear', 1520, 385, 150, '{{gear}}', 'hw_val', hotWhen='now', fit=['value']))
 W.append(text('outside', 1680, 385, 150, '{{ambient}}°', 'hw_val', fit=['value']))
