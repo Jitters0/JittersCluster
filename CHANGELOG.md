@@ -2,6 +2,12 @@
 
 Newest first. Dates are when the build was pushed.
 
+## Dec 12 2026 (JittersCluster 1.3.0)
+
+- **New theme: Highway**, the motorway screen: the speed huge on the left with the cruise control under it, the Waze map in the middle, the clock, gear, outside temperature (the car's sensor, blue at 3 °C and under) and fuel on the right. Without the map the speed and cruise control move to the middle and the drive mode takes the left. Everything ends at y 660 and BMW's gear letter stays uncovered, as in GT3; full screen adds the average speed and this drive's distance along the bottom. Layout written by `tools/gen_highway.py`, theme `highway` in `shared/hud_themes.js`, five new fonts (`hw_*`, Barlow Condensed, `tools/bake_fonts.py`).
+- **Cruise control in our own engine** (`shared/cruise.js`, from Zeiger's reader in `z_hud.js`): tokens `{{cruiseSet}}`, `{{cruiseWord}}`, `{{cruiseState}}`, signals `cruiseOn` / `cruisePause` for an arc, text `"colorBy": "cruise"`. **Not confirmed on a car**: BMW's `StatusDisplayXADAndSpeed` is subscribed on instances 1 to 4 only while a theme asks for it, its fields are recognised by name, and every change is logged as "cruise raw: ..." so the first drive with the cruise control on shows what the car sends. With nothing from the car the theme shows no cruise control. Demo data: holding 130 km/h.
+- Bench: a manual POST to `/signals` may carry `cruise` (`{ "set": 130, "active": 1 }`, or `null` for off).
+
 ## Dec 12 2026 (JittersCluster 1.2.2)
 
 - **Radar and Radar Red:** a car with "Leave BMW's bottom strip clear" on showed a black square in the middle of Radar. GT3, which works, has no layer reaching into BMW's strip; Radar's rev gauge had a layer box down to y 690 (clear pixels, but a box over BMW's strip), and in full screen its backdrop covered BMW's gear letter, which makes BMW draw its black box. Both now end at y 660 like GT3; nothing they draw changes. Not yet confirmed on the car that this was the square.

@@ -107,6 +107,14 @@ CLUSTER_FONTS = [
     ('b_unit', 'Outfit[wght].ttf', 26, UPPER + LOWER + '/', 0, 'Medium'),
     ('b_gear', 'Outfit[wght].ttf', 32, DIGITS + 'PRNDSM-', 0, 'SemiBold'),
     ('b_scale', 'Outfit[wght].ttf', 20, DIGITS, 0, 'Medium'),
+    # Highway (layout highway.json, Dec 12 2026): the race-dash Barlow Condensed, sized for a glance on the motorway: the huge
+    # speed beside the map (the one in the middle without a map is "gear"), the clock, the gear and outside temperature,
+    # the cruise control's set speed and its word
+    ('hw_speed', 'BarlowCondensed-Bold.ttf', 250, DIGITS + '-'),
+    ('hw_clock', 'BarlowCondensed-Bold.ttf', 150, DIGITS + ':-'),
+    ('hw_val', 'BarlowCondensed-Bold.ttf', 96, DIGITS + 'PRNDSM-+°'),
+    ('hw_set', 'BarlowCondensed-Bold.ttf', 66, DIGITS + '-'),
+    ('hw_word', 'BarlowCondensed-SemiBold.ttf', 38, UPPER + DIGITS + ' /.'),
 ]
 FONTS = {'jitters_cluster': CLUSTER_FONTS}     # (HUD_FONTS: the HUD Widgets app, not in JittersCluster)
 PAD = 2

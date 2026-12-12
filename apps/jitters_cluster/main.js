@@ -38,7 +38,7 @@ mgu.run({
         if (!hud) return;
         new Page(ctx, hud, {
             title: ctx.spec.title, what: 'cluster',
-            look: { name: 'Themes', style: 'hero', tags: { gt3: 'race dash', m: 'M8 style', mview: 'M3 / M5 look', vector: 'music panel', sport: 'Live Cockpit', minimal: 'just the speed', track: 'tyres + temps', drag: '0-60 timer', rally: 'rev arc · G-meter', retro80s: '80s digital', cruise: 'calm · trip', dyno: 'safety tiles', ribbon: 'calm · holidays',
+            look: { name: 'Themes', style: 'hero', tags: { gt3: 'race dash', m: 'M8 style', mview: 'M3 / M5 look', vector: 'music panel', sport: 'Live Cockpit', minimal: 'just the speed', track: 'tyres + temps', drag: '0-60 timer', rally: 'rev arc · G-meter', retro80s: '80s digital', cruise: 'calm · trip', highway: 'speed · cruise · map', dyno: 'safety tiles', ribbon: 'calm · holidays',
                 // from KurdBimmer Themes (FDX100)
                 apex: 'twin dials', alpina: 'blue panels', concept: 'amber swooshes', live: 'blue + red', eco: 'ring dials', classic: 'analog dials',
                 classic_map: 'analog + big map', night: 'dark and quiet', mdigital: 'curved rev bands', bluedials: 'blue dials', epower: 'plug-in hybrid',

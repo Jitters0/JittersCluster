@@ -5,7 +5,9 @@ Cluster-themes app for BMW iDrive 7 head units, installed through the community 
 
 <p align="center"><img src="docs/images/cluster-gt3.gif" width="900" alt="GT3 на приборке"></p>
 
-JittersCluster перерисовывает всю приборку (1920x720) в одной из **49 тем** и собирает в одном приложении несколько проектов:
+JittersCluster перерисовывает всю приборку (1920x720) в одной из **50 тем** и собирает в одном приложении несколько проектов:
+
+- **Highway** — своя тема для трассы: крупная скорость, круиз-контроль, карта Waze, часы, передача, температура за бортом и бензин ([подробно](apps/jitters_cluster/README.md#highway));
 
 - **Cluster Themes** от [bimmer-lab/apps](https://github.com/bimmer-lab/apps) (MIT) — основа: движок, 13 тем (GT3, M, M view, Vector, Sport, Minimal, Track, Drag, Rally, Retro 80s, Cruise, Dyno, Ribbon), карта Waze внутри темы, автозапуск, единицы, режимы подключаемых гибридов, **Leave BMW's bottom strip clear**;
 - **KurdBimmer Themes** от [FDX100/KB](https://github.com/FDX100/KB) (MIT) — 25 тем (Apex, Alpina, Concept, Live Cockpit, Eco, Classic, Classic Map, Night Drive, M Digital, Blue Dials, ePower, Digital Rain, Neon City, Glass, E46 M3, Hybrid, Luxe, Arc Digital, Starlight, Dewdrop, Cream, Radar, Radar Red, Navi, M Dials) и кнопка **Cluster black? Restart it**;
@@ -15,7 +17,7 @@ JittersCluster перерисовывает всю приборку (1920x720) �
 Что нового по сравнению с исходниками:
 
 - обе кнопки в одном приложении: **Cluster black? Restart it** (вкладка Themes и последняя строка Settings) и **Leave BMW's bottom strip clear** (Settings);
-- **Leave BMW's bottom strip clear** работает со всеми 49 темами, в том числе Zeiger: у Cream чуть уменьшаются циферблаты и поднимается LCD, у Cream и Radar фон кончается над полосой BMW;
+- **Leave BMW's bottom strip clear** работает со всеми 50 темами, в том числе Zeiger: у Cream чуть уменьшаются циферблаты и поднимается LCD, у Cream и Radar фон кончается над полосой BMW;
 - галерея тем на вкладке Themes листается страницами, а длинные списки тем прокручиваются;
 - **избранные темы:** звёздочка в углу каждой темы. Избранные идут первыми в галерее и в списках тем для режимов, а кнопка со звездой рядом со стрелками галереи оставляет только их.
 

@@ -273,7 +273,8 @@
  *             ("own"), all on the first connection with room for them; past 28 layers in all they share one. Drawn on the
  *             CPU once; while the car stands (under 3 km/h) a few bulbs dim for a moment (at most 4 redraws a second, only
  *             those bulbs' rects sent), moving nothing changes. The rebuild log line "holiday lights" gives its boxes.
- * Text "colorBy": "verdict" colours it by the last shift's grade. Text "near": ["speed" | "speed9" (the Live Cockpit's nine labels) | "rpm", i] turns it
+ * Text "colorBy": "verdict" colours it by the last shift's grade. "colorBy": "cruise": its own colour while the cruise control holds the speed,
+ * "pausedColor" (role "paused") while it is set but paused. Text "near": ["speed" | "speed9" (the Live Cockpit's nine labels) | "rpm", i] turns it
  * "nearColor" (fg) while scale label i is the one nearest the value (BMW lights up the label by the needle).
  *
  * rpm is smoothed (a 120 ms filter, and the readout moves in 50 rpm steps only when it changes by 40 or
@@ -296,6 +297,9 @@
  * 0-60 run started) {{avgSpeed}} (average moving speed this drive, from its first minute) {{run}} (the 0-60 clock running, else the last time, s) {{runBest}} {{runState}} (READY / GO / DONE)
  * {{runLabel}} (0-60 MPH, 0-100 KM/H): runs.js. {{warm}}: WARMING UP while the oil is under 80 C, then ENGINE WARM.
  * {{badge}}: the model picked on the Badge tab (badges.js), "BMW X3 M40i" with the lettering on, '' for none.
+ * Cruise control (cruise.js, not yet confirmed on a car; '' / 0 while it is off or the car sends nothing): {{cruiseSet}} (the set
+ * speed in the display unit), {{cruiseWord}} (CRUISE), {{cruiseState}} (SET while it holds the speed, PAUSED while set but not
+ * holding); signals "cruiseOn" / "cruisePause" (1 or 0) for an arc or meter.
  * Warnings: a text showing oil, coolant or boost (a {{oil}} / {{coolant}} / {{boost}} token, or a readout slot with that
  * sensor) flashes in the shift red while the value is over "warnOil" / "warnCoolant" (C) / "warnBoost" (bar); 0 = off.
  * Shift-light test (testShift(), the page's Alerts tab): for about 4 s the rpm every widget sees climbs from 1500 to just
@@ -351,6 +355,7 @@ const hudHoliday = require('./hud_holiday');
 const DemoShow = require('./demo_script');
 const Garland = require('./garland');               // the holiday light string (widget type "garland")
 const e36 = require('./e36');                       // the E36 theme's needle and economy maths (widget e36dash)
+const { Cruise } = require('./cruise');             // the cruise control (Highway theme), subscribed on first use
 const DEMO_AMBER = [255, 176, 40];      // the DEMO tag's colour
 const CAL_LAYOUTS = { grid: true, wincal: true, mapcal: true };
 // sharing the HUD with other kit apps (Redline, issue #4): kit/runtime/hud_claim.js, from cauliflowermossgrape's kit
@@ -953,6 +958,7 @@ class HudApp {
         // "Play demo": this.car becomes the show's stand-in (the car's own data unless the show plays)
         this.demo = new DemoShow(this.car, this._demoHooks(), this.log);
         this.car = this.demo.car;
+        this.cruise = new Cruise(this.ctx, this.log);   // subscribed the first time a widget asks (_cruiseNow)
         this.car.setRedline(this.setting('redline'));
         this.gBuf = [];                  // [t, lat, long] of the last G_AVG_MS
         this.gSm = null;                 // { lat, long, at }: their average
@@ -2016,6 +2022,11 @@ class HudApp {
 
     _raw(name) {
         if (name === 'boost') return this._boost();
+        // the cruise control (cruise.js): 1 while it holds the speed / while it is set but paused, else 0
+        if (name === 'cruiseOn' || name === 'cruisePause') {
+            const c = this._cruiseNow();
+            return c && c.active === (name === 'cruiseOn') ? 1 : 0;
+        }
         if (name === 'gLat' || name === 'gLong') {
             // the 150 ms average while samples come in; else the car's last reading, unless it is a bad one
             if (this.gSm && Date.now() - this.gSm.at < 1000) return name === 'gLat' ? this.gSm.lat : this.gSm.long;
@@ -2232,6 +2243,11 @@ class HudApp {
                 const base = this.driveMode === 'sport' ? 'SPORT' : this.driveMode === 'eco' ? 'ECO PRO' : 'COMFORT';
                 return base + (this.driveVariant === 'plus' ? ' PLUS' : this.driveVariant === 'individual' ? ' INDIVIDUAL' : '');
             }
+            // the cruise control (cruise.js), '' while it is off or nothing came from the car: its set speed in the
+            // display unit, CRUISE, and SET (holding) or PAUSED (set, not holding)
+            case 'cruiseSet': { const c = this._cruiseNow(); return c ? String(Math.round(us ? c.set * 0.621371 : c.set)) : ''; }
+            case 'cruiseWord': return this._cruiseNow() ? 'CRUISE' : '';
+            case 'cruiseState': { const c = this._cruiseNow(); return c ? (c.active ? 'SET' : 'PAUSED') : ''; }
             case 'gear': {
                 const d = this.car.data();
                 if (d.stage === 'P' || d.stage === 'R' || d.stage === 'N') return d.stage;
@@ -2252,6 +2268,12 @@ class HudApp {
                 if (tok.indexOf('signal:') === 0) { const v = this._raw(tok.slice(7)); return isNum(v) ? (Math.round(v * 10) / 10).toString() : '--'; }
                 return '{{' + tok + '}}';
         }
+    }
+
+    /** The cruise control now (cruise.js), subscribing to it the first time: { active, set (km/h), dist } or null. */
+    _cruiseNow() {
+        if (!this.cruiseWatched) { this.cruiseWatched = true; this._guard('cruise watch', () => this.cruise.watch()); }
+        return this.cruise.now(!!this.car.data().demo);
     }
 
     /** The fuel tank's size in litres: the "tankLitres" setting, else config.tankLitres (the car sends litres only). */
@@ -3973,6 +3995,9 @@ class HudApp {
             let s = (w.navHide && this.navShown) || smartTemps.hidden(this, w) || !this._shownNow(w) ? '' : this._resolve(w.text);   // nav turn showing / "showWhen"
             let role = w.color || 'fg';
             if (w.colorBy === 'verdict' && this.score.last) role = VERDICT[this.score.last.verdict] || role;
+            // the cruise control's set speed and word (Highway): their own colour while it holds the speed, "pausedColor"
+            // (role paused) while it is set but not holding
+            if (w.colorBy === 'cruise') { const c = this._cruiseNow(); if (c && !c.active) role = w.pausedColor || 'paused'; }
             // a tyre that is fine keeps the widget's own white: only an out of band corner is coloured
             if (w.colorBy === 'tyre' && w.corner) {
                 const g = tyreGrade.of(this, w.corner);

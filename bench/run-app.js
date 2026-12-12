@@ -89,6 +89,7 @@ function press(key, value) {
 
 // manual signals as raw SOME/IP values (a copy of kit/runtime/car.js SCALE; FES boost from hud.js)
 const SCALE = { rpm: [0.25, 0], speed: [0.015625, 0], accel: [0.002, -65], temp: [1, -48], torque: [0.5, -1023.5], boost: [0.01, 0] };
+const num2 = (x, d) => (typeof x === 'number' && isFinite(x) ? x : d);
 const raw = (k, v) => Math.round((v - SCALE[k][1]) / SCALE[k][0]);
 let mode = 'demo', manual = {}, drive = null;
 // the drive mode buttons, sent once a second as the car does on change (wire numbers: 1 Sport, 4 Comfort, 7 Eco Pro)
@@ -109,6 +110,10 @@ setInterval(() => {
     // BMW's vehicle state (the switch-off guard, shared/vehicle_state.js), only when the POST carries `condition`
     // (a number such as 10, 12, 5, or a name such as 'FAHREN'): without it the app sees no state, as on an older car
     if (manual.condition !== undefined && manual.condition !== null) hu.feed('de.bmw.infrastructure.VehicleCondition', 'VehicleCondition', { statusConditionVehicle: manual.condition });
+    // the cruise control (shared/cruise.js), only when the POST carries `cruise`: { set (km/h), active (1 / 0) }, or null for off.
+    // The car's real field names are not known yet: these are names cruise.js recognises, not BMW's
+    if (manual.cruise !== undefined) hu.feed('de.bmw.dass.driverassistanceapplications.StatusDisplayXADAndSpeed', 'statusDisplaySpeed',
+        manual.cruise ? { targetSpeed: Math.round(num2(manual.cruise.set, 130)), statusActive: manual.cruise.active ? 1 : 0 } : { targetSpeed: 0, statusActive: 0 });
     hu.feed('de.bmw.infrastructure.EnvironmentalInformation', 'ExteriorTemperature', { temperatureExterior: Math.round((num('ambient', 22) + 40) / 0.5) });
     // the car's display units (bar, C), so the tyre values below read as 0.1 bar and C + 40; the shifter programme from `program` (S / M)
     hu.feed('de.bmw.infotainment.vehicle.Vehicle', 'statusNewCurrentUnitsStatusExt', { unitOfMeasurementAirPressure: 1, unitOfMeasurementTemperature: 1 });
