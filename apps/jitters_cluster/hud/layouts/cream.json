@@ -21,20 +21,20 @@
       "type": "creamdial",
       "class": "content",
       "z": 2,
-      "x": 41,
+      "x": 63,
       "y": 78,
-      "w": 638,
-      "h": 638,
+      "w": 595,
+      "h": 582,
       "conn": 1,
       "signal": "rpm",
       "min": 0,
       "max": 8000,
       "dial": {
         "center": [
-          360,
-          396.875
+          360.0,
+          375.382
         ],
-        "radius": 295,
+        "radius": 275.12,
         "start": -113,
         "sweep": 226,
         "band": [
@@ -46,30 +46,6 @@
         "majorEvery": 2,
         "red": 0.8125,
         "age": 1
-      },
-      "keepStrip": {
-        "x": 63,
-        "y": 78,
-        "w": 595,
-        "h": 582,
-        "dial": {
-          "center": [
-            360.0,
-            375.382
-          ],
-          "radius": 275.12,
-          "start": -113,
-          "sweep": 226,
-          "band": [
-            0.5,
-            0.6,
-            0.545
-          ],
-          "minors": 16,
-          "majorEvery": 2,
-          "red": 0.8125,
-          "age": 1
-        }
       }
     },
     {
@@ -77,10 +53,10 @@
       "type": "creamdial",
       "class": "content",
       "z": 2,
-      "x": 1241,
+      "x": 1263,
       "y": 78,
-      "w": 638,
-      "h": 638,
+      "w": 595,
+      "h": 582,
       "conn": 2,
       "signal": "speed",
       "min": 0,
@@ -90,10 +66,10 @@
       },
       "dial": {
         "center": [
-          1560,
-          396.875
+          1560.0,
+          375.382
         ],
-        "radius": 295,
+        "radius": 275.12,
         "start": -113,
         "sweep": 226,
         "band": [
@@ -105,38 +81,14 @@
         "majorEvery": 2,
         "red": 2,
         "age": 1
-      },
-      "keepStrip": {
-        "x": 1263,
-        "y": 78,
-        "w": 595,
-        "h": 582,
-        "dial": {
-          "center": [
-            1560.0,
-            375.382
-          ],
-          "radius": 275.12,
-          "start": -113,
-          "sweep": 226,
-          "band": [
-            0.5,
-            0.6,
-            0.545
-          ],
-          "minors": 24,
-          "majorEvery": 2,
-          "red": 2,
-          "age": 1
-        }
       }
     },
     {
       "id": "rn0",
       "type": "text",
       "z": 5,
-      "x": 124,
-      "y": 463,
+      "x": 138,
+      "y": 435,
       "w": 48,
       "h": 48,
       "text": "0",
@@ -144,20 +96,14 @@
       "color": "fg",
       "align": "center",
       "angle": -113.0,
-      "vcenter": true,
-      "keepStrip": {
-        "x": 138,
-        "y": 435,
-        "w": 48,
-        "h": 48
-      }
+      "vcenter": true
     },
     {
       "id": "rn1",
       "type": "text",
       "z": 5,
-      "x": 107,
-      "y": 352,
+      "x": 122,
+      "y": 332,
       "w": 48,
       "h": 48,
       "text": "10",
@@ -165,20 +111,14 @@
       "color": "fg",
       "align": "center",
       "angle": -84.8,
-      "vcenter": true,
-      "keepStrip": {
-        "x": 122,
-        "y": 332,
-        "w": 48,
-        "h": 48
-      }
+      "vcenter": true
     },
     {
       "id": "rn2",
       "type": "text",
       "z": 5,
-      "x": 144,
-      "y": 246,
+      "x": 157,
+      "y": 233,
       "w": 48,
       "h": 48,
       "text": "20",
@@ -186,20 +126,14 @@
       "color": "fg",
       "align": "center",
       "angle": -56.5,
-      "vcenter": true,
-      "keepStrip": {
-        "x": 157,
-        "y": 233,
-        "w": 48,
-        "h": 48
-      }
+      "vcenter": true
     },
     {
       "id": "rn3",
       "type": "text",
       "z": 5,
-      "x": 227,
-      "y": 170,
+      "x": 234,
+      "y": 162,
       "w": 48,
       "h": 48,
       "text": "30",
@@ -207,20 +141,14 @@
       "color": "fg",
       "align": "center",
       "angle": -28.2,
-      "vcenter": true,
-      "keepStrip": {
-        "x": 234,
-        "y": 162,
-        "w": 48,
-        "h": 48
-      }
+      "vcenter": true
     },
     {
       "id": "rn4",
       "type": "text",
       "z": 5,
       "x": 336,
-      "y": 143,
+      "y": 137,
       "w": 48,
       "h": 48,
       "text": "40",
@@ -228,20 +156,14 @@
       "color": "fg",
       "align": "center",
       "angle": 0.0,
-      "vcenter": true,
-      "keepStrip": {
-        "x": 336,
-        "y": 137,
-        "w": 48,
-        "h": 48
-      }
+      "vcenter": true
     },
     {
       "id": "rn5",
       "type": "text",
       "z": 5,
-      "x": 445,
-      "y": 170,
+      "x": 438,
+      "y": 162,
       "w": 48,
       "h": 48,
       "text": "50",
@@ -249,20 +171,14 @@
       "color": "fg",
       "align": "center",
       "angle": 28.2,
-      "vcenter": true,
-      "keepStrip": {
-        "x": 438,
-        "y": 162,
-        "w": 48,
-        "h": 48
-      }
+      "vcenter": true
     },
     {
       "id": "rn6",
       "type": "text",
       "z": 5,
-      "x": 528,
-      "y": 246,
+      "x": 515,
+      "y": 233,
       "w": 48,
       "h": 48,
       "text": "60",
@@ -270,20 +186,14 @@
       "color": "fg",
       "align": "center",
       "angle": 56.5,
-      "vcenter": true,
-      "keepStrip": {
-        "x": 515,
-        "y": 233,
-        "w": 48,
-        "h": 48
-      }
+      "vcenter": true
     },
     {
       "id": "rn7",
       "type": "text",
       "z": 5,
-      "x": 565,
-      "y": 352,
+      "x": 550,
+      "y": 332,
       "w": 48,
       "h": 48,
       "text": "70",
@@ -291,20 +201,14 @@
       "color": "fg",
       "align": "center",
       "angle": 84.8,
-      "vcenter": true,
-      "keepStrip": {
-        "x": 550,
-        "y": 332,
-        "w": 48,
-        "h": 48
-      }
+      "vcenter": true
     },
     {
       "id": "rn8",
       "type": "text",
       "z": 5,
-      "x": 548,
-      "y": 463,
+      "x": 534,
+      "y": 435,
       "w": 48,
       "h": 48,
       "text": "80",
@@ -312,20 +216,14 @@
       "color": "fg",
       "align": "center",
       "angle": 113.0,
-      "vcenter": true,
-      "keepStrip": {
-        "x": 534,
-        "y": 435,
-        "w": 48,
-        "h": 48
-      }
+      "vcenter": true
     },
     {
       "id": "sk0",
       "type": "text",
       "z": 5,
-      "x": 1324,
-      "y": 463,
+      "x": 1338,
+      "y": 435,
       "w": 48,
       "h": 48,
       "text": "0",
@@ -334,20 +232,14 @@
       "align": "center",
       "angle": -113.0,
       "vcenter": true,
-      "toggle": "!units=us",
-      "keepStrip": {
-        "x": 1338,
-        "y": 435,
-        "w": 48,
-        "h": 48
-      }
+      "toggle": "!units=us"
     },
     {
       "id": "sk1",
       "type": "text",
       "z": 5,
-      "x": 1307,
-      "y": 390,
+      "x": 1322,
+      "y": 367,
       "w": 48,
       "h": 48,
       "text": "20",
@@ -356,20 +248,14 @@
       "align": "center",
       "angle": -94.2,
       "vcenter": true,
-      "toggle": "!units=us",
-      "keepStrip": {
-        "x": 1322,
-        "y": 367,
-        "w": 48,
-        "h": 48
-      }
+      "toggle": "!units=us"
     },
     {
       "id": "sk2",
       "type": "text",
       "z": 5,
-      "x": 1313,
-      "y": 315,
+      "x": 1328,
+      "y": 297,
       "w": 48,
       "h": 48,
       "text": "40",
@@ -378,20 +264,14 @@
       "align": "center",
       "angle": -75.3,
       "vcenter": true,
-      "toggle": "!units=us",
-      "keepStrip": {
-        "x": 1328,
-        "y": 297,
-        "w": 48,
-        "h": 48
-      }
+      "toggle": "!units=us"
     },
     {
       "id": "sk3",
       "type": "text",
       "z": 5,
-      "x": 1344,
-      "y": 246,
+      "x": 1357,
+      "y": 233,
       "w": 48,
       "h": 48,
       "text": "60",
@@ -400,20 +280,14 @@
       "align": "center",
       "angle": -56.5,
       "vcenter": true,
-      "toggle": "!units=us",
-      "keepStrip": {
-        "x": 1357,
-        "y": 233,
-        "w": 48,
-        "h": 48
-      }
+      "toggle": "!units=us"
     },
     {
       "id": "sk4",
       "type": "text",
       "z": 5,
-      "x": 1395,
-      "y": 191,
+      "x": 1405,
+      "y": 182,
       "w": 48,
       "h": 48,
       "text": "80",
@@ -422,20 +296,14 @@
       "align": "center",
       "angle": -37.7,
       "vcenter": true,
-      "toggle": "!units=us",
-      "keepStrip": {
-        "x": 1405,
-        "y": 182,
-        "w": 48,
-        "h": 48
-      }
+      "toggle": "!units=us"
     },
     {
       "id": "sk5",
       "type": "text",
       "z": 5,
-      "x": 1462,
-      "y": 155,
+      "x": 1467,
+      "y": 148,
       "w": 48,
       "h": 48,
       "text": "100",
@@ -444,20 +312,14 @@
       "align": "center",
       "angle": -18.8,
       "vcenter": true,
-      "toggle": "!units=us",
-      "keepStrip": {
-        "x": 1467,
-        "y": 148,
-        "w": 48,
-        "h": 48
-      }
+      "toggle": "!units=us"
     },
     {
       "id": "sk6",
       "type": "text",
       "z": 5,
       "x": 1536,
-      "y": 143,
+      "y": 137,
       "w": 48,
       "h": 48,
       "text": "120",
@@ -466,20 +328,14 @@
       "align": "center",
       "angle": 0.0,
       "vcenter": true,
-      "toggle": "!units=us",
-      "keepStrip": {
-        "x": 1536,
-        "y": 137,
-        "w": 48,
-        "h": 48
-      }
+      "toggle": "!units=us"
     },
     {
       "id": "sk7",
       "type": "text",
       "z": 5,
-      "x": 1610,
-      "y": 155,
+      "x": 1605,
+      "y": 148,
       "w": 48,
       "h": 48,
       "text": "140",
@@ -488,20 +344,14 @@
       "align": "center",
       "angle": 18.8,
       "vcenter": true,
-      "toggle": "!units=us",
-      "keepStrip": {
-        "x": 1605,
-        "y": 148,
-        "w": 48,
-        "h": 48
-      }
+      "toggle": "!units=us"
     },
     {
       "id": "sk8",
       "type": "text",
       "z": 5,
-      "x": 1677,
-      "y": 191,
+      "x": 1667,
+      "y": 182,
       "w": 48,
       "h": 48,
       "text": "160",
@@ -510,20 +360,14 @@
       "align": "center",
       "angle": 37.7,
       "vcenter": true,
-      "toggle": "!units=us",
-      "keepStrip": {
-        "x": 1667,
-        "y": 182,
-        "w": 48,
-        "h": 48
-      }
+      "toggle": "!units=us"
     },
     {
       "id": "sk9",
       "type": "text",
       "z": 5,
-      "x": 1728,
-      "y": 246,
+      "x": 1715,
+      "y": 233,
       "w": 48,
       "h": 48,
       "text": "180",
@@ -532,20 +376,14 @@
       "align": "center",
       "angle": 56.5,
       "vcenter": true,
-      "toggle": "!units=us",
-      "keepStrip": {
-        "x": 1715,
-        "y": 233,
-        "w": 48,
-        "h": 48
-      }
+      "toggle": "!units=us"
     },
     {
       "id": "sk10",
       "type": "text",
       "z": 5,
-      "x": 1759,
-      "y": 315,
+      "x": 1744,
+      "y": 297,
       "w": 48,
       "h": 48,
       "text": "200",
@@ -554,20 +392,14 @@
       "align": "center",
       "angle": 75.3,
       "vcenter": true,
-      "toggle": "!units=us",
-      "keepStrip": {
-        "x": 1744,
-        "y": 297,
-        "w": 48,
-        "h": 48
-      }
+      "toggle": "!units=us"
     },
     {
       "id": "sk11",
       "type": "text",
       "z": 5,
-      "x": 1765,
-      "y": 390,
+      "x": 1750,
+      "y": 367,
       "w": 48,
       "h": 48,
       "text": "220",
@@ -576,20 +408,14 @@
       "align": "center",
       "angle": 94.2,
       "vcenter": true,
-      "toggle": "!units=us",
-      "keepStrip": {
-        "x": 1750,
-        "y": 367,
-        "w": 48,
-        "h": 48
-      }
+      "toggle": "!units=us"
     },
     {
       "id": "sk12",
       "type": "text",
       "z": 5,
-      "x": 1748,
-      "y": 463,
+      "x": 1734,
+      "y": 435,
       "w": 48,
       "h": 48,
       "text": "240",
@@ -598,20 +424,14 @@
       "align": "center",
       "angle": 113.0,
       "vcenter": true,
-      "toggle": "!units=us",
-      "keepStrip": {
-        "x": 1734,
-        "y": 435,
-        "w": 48,
-        "h": 48
-      }
+      "toggle": "!units=us"
     },
     {
       "id": "sm0",
       "type": "text",
       "z": 5,
-      "x": 1324,
-      "y": 463,
+      "x": 1338,
+      "y": 435,
       "w": 48,
       "h": 48,
       "text": "0",
@@ -620,20 +440,14 @@
       "align": "center",
       "angle": -113.0,
       "vcenter": true,
-      "toggle": "units=us",
-      "keepStrip": {
-        "x": 1338,
-        "y": 435,
-        "w": 48,
-        "h": 48
-      }
+      "toggle": "units=us"
     },
     {
       "id": "sm1",
       "type": "text",
       "z": 5,
-      "x": 1307,
-      "y": 352,
+      "x": 1322,
+      "y": 332,
       "w": 48,
       "h": 48,
       "text": "20",
@@ -642,20 +456,14 @@
       "align": "center",
       "angle": -84.8,
       "vcenter": true,
-      "toggle": "units=us",
-      "keepStrip": {
-        "x": 1322,
-        "y": 332,
-        "w": 48,
-        "h": 48
-      }
+      "toggle": "units=us"
     },
     {
       "id": "sm2",
       "type": "text",
       "z": 5,
-      "x": 1344,
-      "y": 246,
+      "x": 1357,
+      "y": 233,
       "w": 48,
       "h": 48,
       "text": "40",
@@ -664,20 +472,14 @@
       "align": "center",
       "angle": -56.5,
       "vcenter": true,
-      "toggle": "units=us",
-      "keepStrip": {
-        "x": 1357,
-        "y": 233,
-        "w": 48,
-        "h": 48
-      }
+      "toggle": "units=us"
     },
     {
       "id": "sm3",
       "type": "text",
       "z": 5,
-      "x": 1427,
-      "y": 170,
+      "x": 1434,
+      "y": 162,
       "w": 48,
       "h": 48,
       "text": "60",
@@ -686,20 +488,14 @@
       "align": "center",
       "angle": -28.2,
       "vcenter": true,
-      "toggle": "units=us",
-      "keepStrip": {
-        "x": 1434,
-        "y": 162,
-        "w": 48,
-        "h": 48
-      }
+      "toggle": "units=us"
     },
     {
       "id": "sm4",
       "type": "text",
       "z": 5,
       "x": 1536,
-      "y": 143,
+      "y": 137,
       "w": 48,
       "h": 48,
       "text": "80",
@@ -708,20 +504,14 @@
       "align": "center",
       "angle": 0.0,
       "vcenter": true,
-      "toggle": "units=us",
-      "keepStrip": {
-        "x": 1536,
-        "y": 137,
-        "w": 48,
-        "h": 48
-      }
+      "toggle": "units=us"
     },
     {
       "id": "sm5",
       "type": "text",
       "z": 5,
-      "x": 1645,
-      "y": 170,
+      "x": 1638,
+      "y": 162,
       "w": 48,
       "h": 48,
       "text": "100",
@@ -730,20 +520,14 @@
       "align": "center",
       "angle": 28.2,
       "vcenter": true,
-      "toggle": "units=us",
-      "keepStrip": {
-        "x": 1638,
-        "y": 162,
-        "w": 48,
-        "h": 48
-      }
+      "toggle": "units=us"
     },
     {
       "id": "sm6",
       "type": "text",
       "z": 5,
-      "x": 1728,
-      "y": 246,
+      "x": 1715,
+      "y": 233,
       "w": 48,
       "h": 48,
       "text": "120",
@@ -752,20 +536,14 @@
       "align": "center",
       "angle": 56.5,
       "vcenter": true,
-      "toggle": "units=us",
-      "keepStrip": {
-        "x": 1715,
-        "y": 233,
-        "w": 48,
-        "h": 48
-      }
+      "toggle": "units=us"
     },
     {
       "id": "sm7",
       "type": "text",
       "z": 5,
-      "x": 1765,
-      "y": 352,
+      "x": 1750,
+      "y": 332,
       "w": 48,
       "h": 48,
       "text": "140",
@@ -774,20 +552,14 @@
       "align": "center",
       "angle": 84.8,
       "vcenter": true,
-      "toggle": "units=us",
-      "keepStrip": {
-        "x": 1750,
-        "y": 332,
-        "w": 48,
-        "h": 48
-      }
+      "toggle": "units=us"
     },
     {
       "id": "sm8",
       "type": "text",
       "z": 5,
-      "x": 1748,
-      "y": 463,
+      "x": 1734,
+      "y": 435,
       "w": 48,
       "h": 48,
       "text": "160",
@@ -796,146 +568,98 @@
       "align": "center",
       "angle": 113.0,
       "vcenter": true,
-      "toggle": "units=us",
-      "keepStrip": {
-        "x": 1734,
-        "y": 435,
-        "w": 48,
-        "h": 48
-      }
+      "toggle": "units=us"
     },
     {
       "id": "rev_name",
       "type": "text",
       "z": 5,
       "x": 250,
-      "y": 308,
+      "y": 291,
       "w": 220,
       "h": 30,
       "text": "ENGINE",
       "font": "cr_mid",
       "color": "fg",
-      "align": "center",
-      "keepStrip": {
-        "x": 250,
-        "y": 291,
-        "w": 220,
-        "h": 30
-      }
+      "align": "center"
     },
     {
       "id": "rev_big",
       "type": "text",
       "z": 5,
       "x": 230,
-      "y": 373,
+      "y": 350,
       "w": 260,
       "h": 99,
       "text": "{{rpmH}}",
       "font": "cr_big",
       "color": "big",
-      "align": "center",
-      "keepStrip": {
-        "x": 230,
-        "y": 350,
-        "w": 260,
-        "h": 99
-      }
+      "align": "center"
     },
     {
       "id": "rev_unit",
       "type": "text",
       "z": 5,
       "x": 280,
-      "y": 513,
+      "y": 483,
       "w": 160,
       "h": 30,
       "text": "RPM",
       "font": "cr_mid",
       "color": "fg",
-      "align": "center",
-      "keepStrip": {
-        "x": 280,
-        "y": 483,
-        "w": 160,
-        "h": 30
-      }
+      "align": "center"
     },
     {
       "id": "rev_sub",
       "type": "text",
       "z": 5,
       "x": 310,
-      "y": 542,
+      "y": 510,
       "w": 100,
       "h": 18,
       "text": "X100",
       "font": "cr_lab",
       "color": "fg",
-      "align": "center",
-      "keepStrip": {
-        "x": 310,
-        "y": 510,
-        "w": 100,
-        "h": 18
-      }
+      "align": "center"
     },
     {
       "id": "spd_name",
       "type": "text",
       "z": 5,
       "x": 1450,
-      "y": 308,
+      "y": 291,
       "w": 220,
       "h": 30,
       "text": "SPEED",
       "font": "cr_mid",
       "color": "fg",
-      "align": "center",
-      "keepStrip": {
-        "x": 1450,
-        "y": 291,
-        "w": 220,
-        "h": 30
-      }
+      "align": "center"
     },
     {
       "id": "spd_big",
       "type": "text",
       "z": 5,
       "x": 1430,
-      "y": 373,
+      "y": 350,
       "w": 260,
       "h": 99,
       "text": "{{speed}}",
       "font": "cr_big",
       "color": "big",
-      "align": "center",
-      "keepStrip": {
-        "x": 1430,
-        "y": 350,
-        "w": 260,
-        "h": 99
-      }
+      "align": "center"
     },
     {
       "id": "spd_unit",
       "type": "text",
       "z": 5,
       "x": 1480,
-      "y": 513,
+      "y": 483,
       "w": 160,
       "h": 30,
       "text": "{{u:speedKph}}",
       "font": "cr_mid",
       "color": "fg",
-      "align": "center",
-      "keepStrip": {
-        "x": 1480,
-        "y": 483,
-        "w": 160,
-        "h": 30
-      }
+      "align": "center"
     },
     {
       "id": "temp_gauge",

@@ -6,7 +6,8 @@ keep_strip_fit.py - JittersCluster: write the "keepStrip" overrides into the Kur
 y 660 and BMW's own strip (range, clock, street, drive mode, gear, outside temperature) shows under it. Most themes
 already end there. Three KurdBimmer themes did not:
 
-  cream     full-height backdrop, both big dials (faces down to about y 696), the middle panel and the LCD
+  cream     full-height backdrop, both big dials (faces down to about y 696; fitted in both modes since Dec 12 2026),
+            the middle panel and the LCD
   radar     full-height backdrop, the rev gauge's box (to y 690)
   radarred  full-height backdrop, the rev gauge's box (to y 690)
   m5        the rev dial's box (to y 668, over BMW's gear letter too)
@@ -88,6 +89,8 @@ def cream():
         d = W[dial]
         cx, cy, r = d['dial']['center'][0], d['dial']['center'][1], d['dial']['radius']
         bottom = cy + r * 1.02
+        if bottom <= STRIP_TOP - GAP + 0.5:
+            continue                    # fitted already (a run before this one)
         ox, oy = cx, d['y']
         k = (STRIP_TOP - GAP - oy) / (bottom - oy)
         for w in L['widgets']:
@@ -95,6 +98,11 @@ def cream():
                 scale_about(w, ox, oy, k)
         ks = d['keepStrip']             # the scaled face ends GAP above the strip; its box (a square) must not reach past it
         ks['h'] = min(ks['h'], STRIP_TOP - ks['y'])
+        # Dec 12 2026: the speed dial's full-size box ran over BMW's gear letter in full screen too (to y 716), so both dials
+        # (and their numbers) take the fitted size in both modes; run again, the fit is already there (k = 1)
+        for w in L['widgets']:
+            if 'keepStrip' in w and (w['id'] == dial or (w['type'] == 'text' and any(w['id'].startswith(p) for p in members))):
+                w.update(w.pop('keepStrip'))
     # the middle panel ends above the strip; the LCD and its text move up by what it ran over
     lift = W['lcd']['y'] + W['lcd']['h'] - (STRIP_TOP - GAP - 8)
     for i in ('lcd', 'lcd_trip', 'lcd_odo', 'lcd_a', 'lcd_v1', 'lcd_v2'):

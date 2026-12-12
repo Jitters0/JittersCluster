@@ -17836,9 +17836,9 @@
    "class": "content",
    "z": 9,
    "conn": 2,
-   "x": 1454,
+   "x": 1460,
    "y": 582,
-   "w": 428,
+   "w": 422,
    "h": 108,
    "toggle": "vfdColor=mint",
    "measure": "bc",
@@ -17846,7 +17846,7 @@
     [
      0,
      0,
-     428,
+     422,
      108
     ]
    ],
@@ -17870,9 +17870,9 @@
    "class": "content",
    "z": 9,
    "conn": 2,
-   "x": 1454,
+   "x": 1460,
    "y": 582,
-   "w": 428,
+   "w": 422,
    "h": 108,
    "toggle": "vfdColor=ice",
    "measure": "bc",
@@ -17880,7 +17880,7 @@
     [
      0,
      0,
-     428,
+     422,
      108
     ]
    ],
@@ -17904,9 +17904,9 @@
    "class": "content",
    "z": 9,
    "conn": 2,
-   "x": 1454,
+   "x": 1460,
    "y": 582,
-   "w": 428,
+   "w": 422,
    "h": 108,
    "toggle": "vfdColor=blue",
    "measure": "bc",
@@ -17914,7 +17914,7 @@
     [
      0,
      0,
-     428,
+     422,
      108
     ]
    ],
@@ -17938,9 +17938,9 @@
    "class": "content",
    "z": 9,
    "conn": 2,
-   "x": 1454,
+   "x": 1460,
    "y": 582,
-   "w": 428,
+   "w": 422,
    "h": 108,
    "toggle": "vfdColor=white",
    "measure": "bc",
@@ -17948,7 +17948,7 @@
     [
      0,
      0,
-     428,
+     422,
      108
     ]
    ],
@@ -17972,9 +17972,9 @@
    "class": "content",
    "z": 9,
    "conn": 2,
-   "x": 1454,
+   "x": 1460,
    "y": 582,
-   "w": 428,
+   "w": 422,
    "h": 108,
    "toggle": "vfdColor=green",
    "measure": "bc",
@@ -17982,7 +17982,7 @@
     [
      0,
      0,
-     428,
+     422,
      108
     ]
    ],
@@ -18036,8 +18036,8 @@
    "class": "content",
    "z": 22,
    "conn": 1,
-   "text": "{{oil}}\u00b0C",
-   "test": "888\u00b0C",
+   "text": "{{oil}}°C",
+   "test": "888°C",
    "font": "vfd_dots",
    "color": "win",
    "align": "right",
@@ -18052,8 +18052,8 @@
    "class": "content",
    "z": 22,
    "conn": 1,
-   "text": "{{ambientN}}\u00b0C",
-   "test": "-88\u00b0C",
+   "text": "{{ambientN}}°C",
+   "test": "-88°C",
    "font": "vfd_dots",
    "color": "win",
    "align": "right",
