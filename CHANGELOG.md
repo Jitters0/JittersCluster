@@ -2,7 +2,7 @@
 
 Newest first. Dates are when the build was pushed.
 
-## Dec 12 2026 (JittersCluster 1.3.3)
+## Dec 12 2026 (JittersCluster 1.3.4)
 
 - **Zeiger Dark Moon:** the outside temperature sat a little left of the gear letter's mirror (a car photo, "6°"): its box was centred with the ° in it. Now the digits centre on x 208, the gear letter's mirror, and the ° hangs to their right, so "6°" and "P" stand the same distance from their edges.
 
