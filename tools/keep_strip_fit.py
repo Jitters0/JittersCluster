@@ -6,13 +6,20 @@ keep_strip_fit.py - JittersCluster: write the "keepStrip" overrides into the Kur
 y 660 and BMW's own strip (range, clock, street, drive mode, gear, outside temperature) shows under it. Most themes
 already end there. Three KurdBimmer themes did not:
 
-  cream     full-height backdrop, both big dials (faces down to about y 696), the middle panel and the LCD
-  radar     full-height backdrop
-  radarred  full-height backdrop
+  cream     full-height backdrop, both big dials (faces down to about y 696; fitted in both modes since Dec 12 2026),
+            the middle panel and the LCD
+  radar     full-height backdrop, the rev gauge's box (to y 690)
+  radarred  full-height backdrop, the rev gauge's box (to y 690)
+  m5        the rev dial's box (to y 668, over BMW's gear letter too)
 
 For those, each affected widget gets "keepStrip": { ...fields } that shared/hud.js puts in place of its own while the
 switch is on. Cream's dials shrink about their top (each with its numbers and readouts), the panel ends above the
-strip and the LCD moves up. Run it again after regenerating a layout:
+strip and the LCD moves up.
+
+Dec 12 2026: no layer box may reach into the strip with the switch on, even where its pixels there are clear (GT3's
+frame ends at y 660; Radar's gauge box ran to y 690 when a car showed a black square on it). Backdrops and
+boxes whose centre is given in target px end at y 660 in both modes, which changes no pixel; Radar's backdrop and
+M5's dial also no longer cover BMW's gear letter in full screen (BMW draws its black box over a theme that does). Run it again after regenerating a layout:
 
     python tools/keep_strip_fit.py
 """
@@ -65,21 +72,37 @@ def scale_about(w, ox, oy, k):
     w['keepStrip'] = o
 
 
+def end_at_strip(w):
+    """a box that runs into the strip ends at its top, in both modes (only for drawing whose centre is in target px)"""
+    if w['y'] + w['h'] > STRIP_TOP:
+        w['h'] = STRIP_TOP - w['y']
+    w.pop('keepStrip', None)
+
+
 def cream():
     L = load('cream')
     W = by_id(L)
-    clamp_backdrop(W['bg'])
+    end_at_strip(W['bg'])
     # the dials: their faces reach about 1.02 radius below the centre (the bezel); shrink each about the top of its box
     # so the face ends GAP above the strip. The numbers and readouts of a dial move with it.
     for dial, members in (('rev_dial', ['rn', 'rev_']), ('spd_dial', ['sk', 'sm', 'spd_'])):
         d = W[dial]
         cx, cy, r = d['dial']['center'][0], d['dial']['center'][1], d['dial']['radius']
         bottom = cy + r * 1.02
+        if bottom <= STRIP_TOP - GAP + 0.5:
+            continue                    # fitted already (a run before this one)
         ox, oy = cx, d['y']
         k = (STRIP_TOP - GAP - oy) / (bottom - oy)
         for w in L['widgets']:
             if w['id'] == dial or (w['type'] == 'text' and any(w['id'].startswith(p) for p in members)):
                 scale_about(w, ox, oy, k)
+        ks = d['keepStrip']             # the scaled face ends GAP above the strip; its box (a square) must not reach past it
+        ks['h'] = min(ks['h'], STRIP_TOP - ks['y'])
+        # Dec 12 2026: the speed dial's full-size box ran over BMW's gear letter in full screen too (to y 716), so both dials
+        # (and their numbers) take the fitted size in both modes; run again, the fit is already there (k = 1)
+        for w in L['widgets']:
+            if 'keepStrip' in w and (w['id'] == dial or (w['type'] == 'text' and any(w['id'].startswith(p) for p in members))):
+                w.update(w.pop('keepStrip'))
     # the middle panel ends above the strip; the LCD and its text move up by what it ran over
     lift = W['lcd']['y'] + W['lcd']['h'] - (STRIP_TOP - GAP - 8)
     for i in ('lcd', 'lcd_trip', 'lcd_odo', 'lcd_a', 'lcd_v1', 'lcd_v2'):
@@ -103,12 +126,25 @@ def cream():
 
 def radar(name):
     L = load(name)
-    clamp_backdrop(by_id(L)['bg'])
+    W = by_id(L)
+    end_at_strip(W['bg'])
+    end_at_strip(W['radar'])            # its centre is "radar.center" (target px); nothing is drawn below y 640
     save(name, L)
-    print(name + ': backdrop ends at', STRIP_TOP)
+    print(name + ': backdrop and gauge end at', STRIP_TOP)
+
+
+def m5():
+    L = load('m5')
+    d = by_id(L)['rev']
+    if 'center' not in d:
+        d['center'] = [d['x'] + d['w'] / 2, d['y'] + d['h'] / 2]
+    end_at_strip(d)                     # the cut is the bottom of the dark face, in the scale's gap
+    save('m5', L)
+    print('m5: rev dial ends at', STRIP_TOP)
 
 
 if __name__ == '__main__':
     cream()
     radar('radar')
     radar('radarred')
+    m5()

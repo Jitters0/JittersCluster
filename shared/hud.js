@@ -129,7 +129,7 @@
  *             clock and the "timeZone" setting
  *   mband     effect layer; the M Digital theme's two curved rev bands, brackets and divider (shaders.js MBAND): "band" (the left band's
  *             centre line, bottom to top), "axis" (the mirror x), "halfWidth", "inner", "lines", "redFrom", "tickSpacing", "edge", "orange", "fill"
- *   adial     effect layer; a round analog dial (shaders.js ADIAL, the Classic theme): "radius", "hub", "start" / "sweep", "majors" / "minors" /
+ *   adial     effect layer; a round analog dial (shaders.js ADIAL, the Classic theme): "center" [x, y] (target px; default the box's middle), "radius", "hub", "start" / "sweep", "majors" / "minors" /
  *             "tickLen", "redFrom", "needle", "ring", "bezelColor", "innerDisc" [radius fraction, r, g, b], "shadow" [strength, margin deg, soft deg, arc 0 | 1] (the face goes dark between the start of the scale and the needle; arc 1 makes the face an arc), colours; "signal" with "min" / "max" (each a number or { us, metric })
  *   apanel    effect layer; the Classic theme's lit display in the middle (shaders.js APANEL): "rect", "radius", "top" / "bottom", "ribs"
  *   efloor    effect layer; the Eco theme's glowing perspective floor (shaders.js EFLOOR): "vp" [x, y] the vanishing point, "half" its
@@ -3003,7 +3003,9 @@ class HudApp {
             const pick = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? (us ? v.us : v.metric) : v);
             const rgb = (a) => a.map((v) => v / 255);
             c.uniform(ref, 'u_size', [w.w, w.h]);
-            c.uniform(ref, 'u_c', [w.w / 2, w.h / 2, w.radius, w.hub]);
+            // "center" [x, y] (target px, JittersCluster): a dial whose box is cut off above BMW's strip keeps its centre (M5's rev dial)
+            const ac = Array.isArray(w.center) ? [w.center[0] - w.x, w.center[1] - w.y] : [w.w / 2, w.h / 2];
+            c.uniform(ref, 'u_c', [ac[0], ac[1], w.radius, w.hub]);
             c.uniform(ref, 'u_a', [w.start, pick(w.sweep), 0, w.redFrom === undefined || w.redFrom === null ? 2 : w.redFrom]);
             c.uniform(ref, 'u_t', [pick(w.majors), w.minors, w.tickLen[0], w.tickLen[1]]);
             c.uniform(ref, 'u_n', w.needle);

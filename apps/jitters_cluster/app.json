@@ -2,7 +2,7 @@
   "id": "jitters_cluster",
   "title": "JittersCluster",
   "description": "Redraws the instrument cluster in one of 38 themes: Cluster Themes' GT3, M, M view, Vector, Sport, Minimal, Track, Drag, Rally, Retro 80s, Cruise, Dyno and Ribbon, plus KurdBimmer's Apex, Alpina, Concept, Live Cockpit, E46 M3, M Dials, Radar, Starlight and more. Restart the cluster from the app when it goes black. Needs cluster-render.",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "vendor": "custom",
   "loggingId": "OAC1",
   "maxDiskUsage": 67108864,
@@ -64,10 +64,8 @@
     "z_tz.js",
     "z_visible.js",
     "z_waze.js",
-    "z_weather.js",
     "e36.js"
   ],
-  "internet": true,
   "signals": {
     "de.bmw.infotainment.vehicle.CDS": {
       "statusEngineSpeed2": "rs",
@@ -2428,13 +2426,6 @@
           "Off"
         ]
       ]
-    },
-    {
-      "key": "weather",
-      "label": "Zeiger: today's weather in Dark Moon, Underpass and Mist (Open-Meteo, for where the internet connection is; needs the Store's Internet uplink)",
-      "type": "bool",
-      "default": true,
-      "hidden": true
     },
     {
       "key": "engine",

@@ -58,7 +58,7 @@ const ZEIGER_KEYS = {
     vintage: ['vintageColor'],
     vfd: ['vfdColor', 'vfdBc', 'bcButton'],
     apex: ['apexStyle', 'apexBig', 'apexMid', 'apexLeft', 'shiftFlash'],
-    dark_moon: ['darkMoonPhoto', 'darkMoonFont', 'darkMoonMid', 'weather'],
+    dark_moon: ['darkMoonPhoto', 'darkMoonFont', 'darkMoonMid'],
     ember: ['emberPhoto', 'emberFont', 'emberMid'],
     horizon: ['horizonPhoto', 'horizonTach'],
     corsa: ['corsaPhoto', 'corsaTach', 'corsaRing1', 'corsaRing2', 'bcButton'],
@@ -67,7 +67,7 @@ const ZEIGER_KEYS = {
 const ZEIGER_GENERAL = ['engine', 'redFrom', 'yellowFrom', 'startAnim', 'gearLetter', 'shiftX', 'warnTyre', 'needleMotion', 'rpmPoll', 'slotWatch'];
 // the Zeiger tab's own short names: the settings' labels are written for a list and are too long beside a switch or a stepper
 const ZEIGER_SHORT = {
-    weather: "Today's weather (internet)", redFrom: 'Red zone from', yellowFrom: 'Yellow zone from', shiftFlash: 'Shift flash',
+    redFrom: 'Red zone from', yellowFrom: 'Yellow zone from', shiftFlash: 'Shift flash',
     startAnim: 'Start animation', gearLetter: "Leave BMW's gear letter open", shiftX: 'Theme position', bcButton: 'BC button on the stalk',
     slotWatch: "Watch BMW's slots (test)", warnTyre: 'Tyre pressure warning', concoursMids: 'Small speed numbers',
     rpmPoll: 'Revs every 40 ms (test)',

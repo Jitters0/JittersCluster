@@ -335,7 +335,7 @@ A racing cluster with a rev band, boost and braking bars; Clean or Sport style.
 
 ### Zeiger Dark Moon
 
-A sunrise seen from orbit with today's weather on the left (Open-Meteo, needs the Store's internet uplink); Underpass and Mist are the same readouts over a photo.
+A sunrise seen from orbit with the car's outside temperature on the left, as big as the gear letter on the right (nothing is fetched from the internet); Underpass and Mist are the same readouts over a photo.
 
 <p align="center"><img src="../../docs/themes/z_dark_moon.png" width="700" alt="Zeiger Dark Moon"></p>
 

@@ -136,7 +136,6 @@ class ZeigerEngine {
         try {
             const spec = require('./z_spec');
             const HudApp = require('./z_hud');
-            const Weather = require('./z_weather');
             const log = prefixed(this.log, 'Zeiger: ');
             const dataDir = path.join(this.ctx.dataDir, 'zeiger');
             try { fs.mkdirSync(dataDir); } catch (e) { /* there already */ }
@@ -149,9 +148,8 @@ class ZeigerEngine {
                 slow: this.ctx.slow,
             };
             const hud = new HudApp(zctx);
-            // today's weather for Dark Moon, Underpass and Mist (fetched only while such a theme shows; z_weather.js)
-            hud.wx = new Weather(dataDir, log);
-            hud.wx.onChange(() => { try { hud._status(); } catch (e) { /* the next status is soon */ } });
+            // no hud.wx (Dec 12 2026): Dark Moon, Underpass and Mist show the car's outside temperature only, nothing is
+            // fetched from the internet (Zeiger's z_weather.js and the app's "internet" are gone)
             hud.start();
             this.hud = hud;
             this.log.info('Zeiger engine ' + spec.version + ' started');
