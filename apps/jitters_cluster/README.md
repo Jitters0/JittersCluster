@@ -2,7 +2,7 @@
 
 <img src="icon.png" width="72" align="left" alt="JittersCluster icon">
 
-Redraws the whole instrument cluster in one of 49 themes: the 13 of bimmer-lab's Cluster Themes, the 25 of FDX100's KurdBimmer Themes, three from forks of Cluster Themes (S58 Race, M + TPMS, E36) and the 8 of vucko-adv's Zeiger, in one app. Open **JittersCluster** from the apps menu on the center screen: its own page has the themes with pictures, the readouts, the badge, the Waze map, warnings and settings.
+Redraws the whole instrument cluster in one of 50 themes: Highway (our own), the 13 of bimmer-lab's Cluster Themes, the 25 of FDX100's KurdBimmer Themes, three from forks of Cluster Themes (S58 Race, M + TPMS, E36) and the 8 of vucko-adv's Zeiger, in one app. Open **JittersCluster** from the apps menu on the center screen: its own page has the themes with pictures, the readouts, the badge, the Waze map, warnings and settings.
 
 <p align="center"><img src="../../docs/images/cluster-gt3.gif" width="900" alt="GT3 race dash"></p>
 
@@ -111,6 +111,20 @@ An 80s digital dash: amber seven-segment digits with their unlit 8s showing fain
 Calm and quiet for the highway: the speed in soft white, the gear beside it, and one row of figures (fuel, oil, coolant, rpm and your average speed this drive). No rev bar, and nothing red until the fuel runs low. The average speed counts only time moving and shows after the first minute of the drive.
 
 <p align="center"><img src="../../docs/images/cluster-cruise.png" width="900" alt="Cruise theme"></p>
+
+### Highway
+
+The motorway screen: what you need at a glance on a long drive, nothing else.
+
+- **Left:** the speed, huge, and the cruise control under it: a green ring with the set speed and CRUISE SET while it holds the speed, a grey ring and CRUISE PAUSED while it is set but not holding (after the brake), and nothing while it is off.
+- **Middle:** the Waze map (Map tab, "Show Waze map inside the theme"). Without the map the speed and the cruise control move to the middle and the drive mode shows on the left.
+- **Right:** the clock, the gear, the outside temperature from the car's own sensor (blue at 3 °C and under), and the range with a fuel bar (its last 15 % red).
+- **Bottom** (full screen): your average speed and this drive's distance. Everything above ends at BMW's strip, so "Leave BMW's bottom strip clear" changes only the strip.
+
+**The cruise control is not confirmed on a car yet.** It is read the way Zeiger reads it (BMW's own cluster display of it, `StatusDisplayXADAndSpeed`), but the names of its fields on these cars are not known, so the app recognises them by name and logs every value it gets ("cruise raw: ..."). Until the car sends something the theme simply shows no cruise control. Drive once with the cruise control on and send the log to get it working.
+
+<p align="center"><img src="../../docs/images/cluster-highway-map.png" width="900" alt="Highway theme with the Waze map"></p>
+<p align="center"><img src="../../docs/images/cluster-highway.png" width="900" alt="Highway theme without the map"></p>
 
 ### Dyno
 

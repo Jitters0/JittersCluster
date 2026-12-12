@@ -186,6 +186,20 @@ const THEMES = {
         bg: [0, 0, 0, 255], panel: [0, 0, 0, 255], line: [96, 110, 126, 255], head: [120, 212, 222, 255],
         ink: [12, 12, 14, 255], accent: [120, 212, 222, 255], well: [0, 0, 0, 255],
     },
+    // Highway (layout highway.json, Dec 12 2026): the motorway screen. White figures on black, grey labels, the cruise
+    // control's ring and set speed green / white while it holds the speed ("arc", "fg") and grey while paused ("paused"). track is see-through, so
+    // an arc whose signal is 0 draws nothing (the cruise ring is gone while the cruise control is off); the fuel bar's
+    // empty part is "rule", as are the thin lines between the clock, the gear and the fuel.
+    highway: {
+        name: 'Highway',
+        fg: [244, 244, 244, 255], dim: [125, 138, 150, 255], track: [0, 0, 0, 0], arc: [47, 211, 138, 255],
+        glow: 0, stripe: false,
+        bar: { low: [47, 211, 138], mid: [244, 244, 244], high: [255, 42, 42], midAt: 'shift' },
+        rev: { from: [47, 211, 138], to: [47, 211, 138] },
+        bg: [0, 0, 0, 255], panel: [0, 0, 0, 255], line: [40, 42, 46, 255], head: [125, 138, 150, 255],
+        ink: [244, 244, 244, 255], accent: [47, 211, 138, 255], well: [0, 0, 0, 255], rule: [40, 42, 46, 255],
+        hot: [255, 66, 54, 255], paused: [92, 100, 108, 255],
+    },
     // Dyno (layout dyno.json, Nov 8 2026): readout tiles in BMW M's colours: near-black tiles with an M light-blue
     // strip, bars light blue -> dark blue -> red (bar1, bar2, hot), a tile goes M red (warn) over its warning limit
     dyno: {
