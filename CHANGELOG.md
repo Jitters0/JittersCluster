@@ -2,9 +2,13 @@
 
 Newest first. Dates are when the build was pushed.
 
-## Dec 12 2026 (JittersCluster 1.3.3)
+## Dec 12 2026 (JittersCluster 1.3.4)
 
 - **Zeiger Dark Moon:** the outside temperature sat a little left of the gear letter's mirror (a car photo, "6°"): its box was centred with the ° in it. Now the digits centre on x 208, the gear letter's mirror, and the ° hangs to their right, so "6°" and "P" stand the same distance from their edges.
+
+## Dec 12 2026 (JittersCluster 1.3.3)
+
+- **Looking for the right time (a test).** On an X3 the head unit's own clock, which the themes' clock reads, said 10 Mar 22:08 while BMW's strip and the centre screen showed the right time, so the time zone setting can't fix it. No SOME/IP field for the car's time is known yet: once after each start (20 s in) `shared/timeprobe.js` reads the unit's SOME/IP catalog (`/etc/oap/someip/someip-interfaces.json`) and logs every interface or member whose name says time, date or clock, with what the unit's clock says, as `time: ...` lines. It reads a file and asks the car nothing. The Log screen has a **Time** filter for them. The theme's clock is unchanged until a source is found.
 
 ## Dec 12 2026 (JittersCluster 1.3.2)
 
