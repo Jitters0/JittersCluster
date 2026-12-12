@@ -379,8 +379,8 @@ const CONN_LAYERS = 64;          // cluster-render's limit a client connection (
 // theme whenever something covers that letter, and that a layer's box counts even where its pixels are see-through;
 // Zeiger 0.29.0 had only made the pixels see-through, which changed nothing. So every widget over it is cut in pieces
 // that go round it (above, left, right; _gearCut), a sheet's box never reaches over it (_plan, _steadySheets), and the
-// curtain is three pieces too. The window: x 1380-1460, y 660 down.
-const GEAR_LETTER = [1380, 660, 80, 60];
+// curtain is three pieces too. The window: x 1380-1500, y 660 down (1460 until Dec 12 2026).
+const GEAR_LETTER = [1380, 660, 120, 60];      // to x 1500 (JittersCluster 1.3.2): an X3 showed its P at about x 1450-1495
 // BMW's Auto Hold lamp, top right: 0.62.0 left it open as the gear letter (Lab "holdLamp"); the car (Nov 30 2026)
 // then showed BMW's black box there bigger, and gone with the window shut. 0.65.1 removed the test: the corner stays covered.
 const REBUILD_SOON_MS = 30;      // setting changes this close together make one rebuild (_rebuildSoon)
