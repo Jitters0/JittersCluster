@@ -2,6 +2,11 @@
 
 Newest first. Dates are when the build was pushed.
 
+## Dec 12 2026 (JittersCluster 1.3.1)
+
+- **Settings → Log:** a new row on the Settings tab opens a screen with the app's recent log (the last 48 KB of `data/jitters_cluster.log`, newest at the bottom, local time by the clock's time zone), so it can be read in the car without SSH. Filters: All, Cruise (the cruise control's `cruise: ...` and `cruise raw: ...` lines) and Warnings; the controller or a finger scrolls it, and Older / Newer / Newest buttons sit under it. While scrolled to the bottom it follows new lines (read again at most once a second). Back with the Settings button top left. `tools/preview/page_preview.js` draws it too (`PREVIEW_LOG_DIR`).
+- README: what the Waze map inside a theme needs (cluster-render 0.8.2+, waze-on-cluster 0.14.5+; 0.10.9 and older by the old "start panel"; 0.10.10 to 0.14.4 not at all), in the install steps; Highway added to the themes with a map window.
+
 ## Dec 12 2026 (JittersCluster 1.3.0)
 
 - **New theme: Highway**, the motorway screen: the speed huge on the left with the cruise control under it, the Waze map in the middle, the clock, gear, outside temperature (the car's sensor, blue at 3 °C and under) and fuel on the right. Without the map the speed and cruise control move to the middle and the drive mode takes the left. Everything ends at y 660 and BMW's gear letter stays uncovered, as in GT3; full screen adds the average speed and this drive's distance along the bottom. Layout written by `tools/gen_highway.py`, theme `highway` in `shared/hud_themes.js`, five new fonts (`hw_*`, Barlow Condensed, `tools/bake_fonts.py`).

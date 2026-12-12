@@ -18,6 +18,8 @@
  * Theme pictures: previews.js (shot on the bench by tools/previews.py; the centre screen can't draw our
  * cluster-render themes live). Plain Node 8 (the car's 8.16.2).
  */
+const fs = require('fs');
+const path = require('path');
 const G = require('./kit/gauges');
 const themes = require('./kit/themes');
 const previews = require('./previews');
@@ -91,13 +93,14 @@ class Page {
         this.picker = null;              // { key, title, off, max } while a list of choices is open over the page (off: how far it is scrolled)
         this.galleryPage = 0;            // Themes tab: which page of the theme gallery shows
         this.favOnly = false;            // Themes tab: the gallery shows only the starred themes
-        if (ctx.onScroll) ctx.onScroll((dy) => this.scrollPicker(dy));
+        if (ctx.onScroll) ctx.onScroll((dy) => (this.tab === 'log' && !this.picker ? this.scrollLog(dy) : this.scrollPicker(dy)));
         this.loop = null;
         this.slotLayout = null;          // Readouts: the layout whose slots are edited (null: the one showing)
         this.slot = null;                // Readouts: the slot picked (its id)
         this.cat = sensors.CATS[0];      // Readouts: the sensor group shown
         this.series = null;              // Badge: the series shown (null: the picked model's)
         this.confirm = null;             // { title, lines, yes, run } while a question is open over the page
+        this.logView = { off: 0, max: 0, filter: 'all', read: 0, key: '', lines: [], rows: [], rowsKey: '', note: '' };   // Settings > Log
     }
 
     start() {
@@ -219,7 +222,7 @@ class Page {
         const target = cv.target;
         if (this.picker || this.confirm) cv.target = function () { return this; };
         this.rail(cv, bottom);
-        const body = { look: this.lookTab, readouts: this.readoutsTab, position: this.positionTab, map: this.mapTab, colours: this.coloursTab, badge: this.badgeTab, alerts: this.alertsTab, gmeter: this.gmeterTab, settings: this.settingsTab, zeiger: this.zeigerTab }[this.tab];
+        const body = { look: this.lookTab, readouts: this.readoutsTab, position: this.positionTab, map: this.mapTab, colours: this.coloursTab, badge: this.badgeTab, alerts: this.alertsTab, gmeter: this.gmeterTab, settings: this.settingsTab, zeiger: this.zeigerTab, log: this.logTab }[this.tab];
         if (body) body.call(this, cv, bottom);
         this.demoButton(cv);
         cv.target = target;
@@ -257,7 +260,7 @@ class Page {
         cv.fillRect(RAIL.x + RAIL.w + 15, 50, 1, bottom - 56, C.line);
         const R = this.cfg.tabs.length > 6 ? RAIL7 : RAIL, dy = (66 - R.h) / 2;
         this.cfg.tabs.forEach((id, i) => {
-            const x = R.x, y = R.y + i * (R.h + R.gap), w = R.w, h = R.h, sel = id === this.tab;
+            const x = R.x, y = R.y + i * (R.h + R.gap), w = R.w, h = R.h, sel = id === this.tab || (id === 'settings' && this.tab === 'log');
             if (sel) {
                 cv.card(x, y, w, h, 12, [[0, A(C.blue, 0.30)], [1, A(C.blueDeep, 0.10)]]);
                 cv.strokeRoundRect(x, y, w, h, 12, 1, A(C.blueHi, 0.35));
@@ -713,6 +716,7 @@ class Page {
     settingsTab(cv, bottom) {
         label(cv, CX, 70, 'Settings');
         const keys = this.cfg.settings.filter((k) => this.item(k));
+        keys.push('@log');                                      // opens the Log screen (logTab)
         if (this.hud.restartCluster) keys.push('@restart');      // an action, not a setting: the last row
         const colW = (CW - 24) / 2, half = Math.ceil(keys.length / 2);
         // issue #8: the drive mode check (raw signal values, only the signals this app listens to: cfg.modeCheck)
@@ -730,6 +734,7 @@ class Page {
             const x = CX + (i < per ? 0 : colW + 24), y = 84 + (i % per) * pitch;
             if (y + h > bottom) return;
             if (k === '@restart') { this.restartRow(cv, x, y, colW, h); return; }
+            if (k === '@log') { this.logRow(cv, x, y, colW, h); return; }
             const s = this.item(k);
             if (s.type === 'bool') this.toggleRow(cv, x, y, colW, s.label, k, h);
             else if (s.type === 'number') this.stepRow(cv, x, y, colW, s.label, k, null, h);
@@ -744,6 +749,130 @@ class Page {
             while (t.length > 8 && cv.textWidth(t, 15, { literal: true }) > colW) t = t.slice(0, -1);
             cv.text(t, CX + colW + 24, dy + 20 * i, 15, C.label, { literal: true });
         });
+    }
+
+    /** Settings' "Log" row: opens the Log screen. */
+    logRow(cv, x, y, w, h) {
+        const base = this.rowBox(cv, x, y, w, 'Log', h);
+        cv.text('The app\'s recent lines', x + w - 40, base, 19, C.blueHi, { align: 'right', font: 'bold', literal: true });
+        chevron(cv, x + w - 24, y + h / 2, C.dim);
+        cv.target(x, y, w, h, () => { this.tab = 'log'; this.logView.off = 0; this.logView.read = 0; this.kick(); }, 'log:open', 14);
+    }
+
+    /* ---------- Log (from Settings) ---------- */
+    /**
+     * The app's own log file (kit/runtime/mgu.js writes data/<app id>.log, rotated at 256 KB to .log.1): its last
+     * LOG_TAIL bytes, read again at most once a second while this screen shows. Newest at the bottom; it follows new
+     * lines while scrolled to the bottom. Filters: everything, the cruise control's lines (cruise.js: "cruise: ...",
+     * "cruise raw: ..."), or the
+     * warnings and errors. For checking on the car without SSH.
+     */
+    logFile() { return path.join(this.ctx.dataDir || '.', ((this.ctx.spec && this.ctx.spec.id) || 'app') + '.log'); }
+    readLog() {
+        const L = this.logView, now = Date.now();
+        if (now - L.read < 1000) return;
+        L.read = now;
+        const file = this.logFile();
+        let st = null;
+        try { st = fs.statSync(file); } catch (e) { L.lines = []; L.key = ''; L.note = 'No log yet (' + file + ')'; return; }
+        const key = st.size + ':' + st.mtime.getTime();
+        if (key === L.key) return;
+        L.key = key;
+        let text = '';
+        try {
+            const n = Math.min(st.size, LOG_TAIL), buf = Buffer.alloc(n), fd = fs.openSync(file, 'r');
+            try { fs.readSync(fd, buf, 0, n, st.size - n); } finally { fs.closeSync(fd); }
+            text = buf.toString('utf8');
+        } catch (e) { L.lines = []; L.note = 'Can\'t read ' + file + ': ' + e.message; return; }
+        const all = text.split('\n');
+        if (st.size > LOG_TAIL) all.shift();       // cut in the middle of a line
+        L.lines = all.filter((t) => t.trim()).map(parseLogLine);
+        L.note = file + ' · ' + Math.round(st.size / 1024) + ' KB';
+    }
+    /** minutes from UTC for the log's times: the clock's own time zone (hud._now) */
+    logOffset() {
+        const z = this.ctx.settings.item('timeZone') ? tz.offset(this.get('timeZone')) : null;
+        if (typeof z === 'number') return z;
+        const c = this.hud.config && this.hud.config.utcOffsetMinutes;
+        return typeof c === 'number' ? c : 0;
+    }
+    logTab(cv, bottom) {
+        const L = this.logView;
+        this.readLog();
+        // back to Settings, the title, the filters
+        const bw = 132, bh = 36, by = 44;
+        cv.roundRect(CX, by, bw, bh, bh / 2, '#ffffff14');
+        chevron(cv, CX + 22, by + bh / 2, C.text, 'left');
+        cv.text('Settings', CX + 38, by + 24, 16, C.text, { font: 'bold', literal: true });
+        cv.target(CX, by, bw, bh, () => { this.tab = 'settings'; this.kick(); }, 'log:back', bh / 2);
+        label(cv, CX + bw + 20, 68, 'Log');
+        const filters = [['all', 'All'], ['cruise', 'Cruise'], ['warn', 'Warnings']];
+        let fx = CX + bw + 80;
+        filters.forEach((f) => {
+            const sel = L.filter === f[0], fw = cv.textWidth(f[1], 15, { font: 'bold', literal: true }) + 32;
+            cv.roundRect(fx, by + 2, fw, bh - 4, (bh - 4) / 2, sel ? C.blue : '#ffffff12');
+            cv.text(f[1], fx + fw / 2, by + 23, 15, sel ? '#ffffff' : C.dim, { align: 'center', font: 'bold', literal: true });
+            cv.target(fx, by + 2, fw, bh - 4, () => { L.filter = f[0]; L.off = 0; this.kick(); }, 'log:filter:' + f[0], (bh - 4) / 2);
+            fx += fw + 8;
+        });
+        // the lines, wrapped to the card; rows made again only when the lines or the filter change
+        const x = CX, y = 90, w = CW, h = bottom - 30 - y, rh = 20, tx = x + 16, tw = w - 48;
+        glass(cv, x, y, w, h, false);
+        const rowsKey = L.key + '|' + L.filter + '|' + L.lines.length;
+        if (rowsKey !== L.rowsKey) {
+            L.rowsKey = rowsKey;
+            const off = this.logOffset() * 60000;
+            const keep = L.filter === 'cruise' ? (l) => /^cruise\b/.test(l.text)
+                : L.filter === 'warn' ? (l) => /WARN|ERROR|FATAL/.test(l.level) : () => true;
+            L.rows = [];
+            L.lines.filter(keep).forEach((l) => {
+                const t = l.t ? stamp(l.t + off) + '  ' : '';
+                wrapText(cv, t + l.text, tw, 14).forEach((s, i) => L.rows.push({ s, color: logColor(l), first: i === 0 }));
+            });
+        }
+        const vTop = y + 10, vh = h - 20, listH = L.rows.length * rh, max = Math.max(0, listH - vh);
+        L.max = max;
+        L.off = Math.min(max, Math.max(0, L.off));
+        const clip = typeof cv.clip === 'function';
+        if (clip) cv.clip(x + 4, vTop, w - 8, vh);
+        // off: px scrolled up from the newest line (0 = the bottom, following new lines)
+        const top = vTop + vh - listH + L.off;
+        const i0 = Math.max(0, Math.floor((vTop - top) / rh)), i1 = Math.min(L.rows.length, Math.ceil((vTop + vh - top) / rh));
+        for (let i = i0; i < i1; i++) {
+            const r = L.rows[i], ry = top + i * rh;
+            if (!clip && (ry < vTop || ry + rh > vTop + vh)) continue;
+            cv.text(r.s, r.first ? tx : tx + 24, ry + 15, 14, r.color, { literal: true });
+        }
+        if (clip) cv.noclip();
+        if (!L.rows.length) cv.text(L.lines.length ? 'No ' + (L.filter === 'cruise' ? 'cruise control' : 'warning') + ' lines in the recent log' : (L.note || 'No log yet'),
+            x + w / 2, y + h / 2, 17, C.dim, { align: 'center', literal: true });
+        if (max > 0) {
+            const bh2 = Math.max(40, Math.round(vh * vh / listH)), sy = vTop + Math.round((vh - bh2) * (max - L.off) / max);
+            cv.roundRect(x + w - 14, vTop, 5, vh, 2.5, '#ffffff14');
+            cv.roundRect(x + w - 14, sy, 5, bh2, 2.5, A(C.blueHi, 0.8));
+            cv.scroll = { y: vTop, bar: { x: x + w - 14, y: sy, w: 5, h: bh2 } };
+        }
+        // under the card: where the file is, and the buttons a finger can use (the controller turns it too)
+        cv.text(L.rows.length ? L.note + (L.off > 0 ? '' : ' · newest at the bottom') : '', CX, bottom - 6, 14, C.label, { literal: true });
+        const btn = (text, bx, on, run, id) => {
+            const fw = cv.textWidth(text, 15, { font: 'bold', literal: true }) + 32, yy = bottom - 28;
+            cv.roundRect(bx - fw, yy, fw, 26, 13, on ? '#ffffff1a' : '#ffffff0a');
+            cv.text(text, bx - fw / 2, yy + 18, 15, on ? C.text : '#ffffff40', { align: 'center', font: 'bold', literal: true });
+            if (on) cv.target(bx - fw, yy, fw, 26, run, id, 13);
+            return bx - fw - 8;
+        };
+        let bx = CR;
+        bx = btn('Newest', bx, L.off > 0, () => { L.off = 0; this.kick(); }, 'log:end');
+        bx = btn('Newer', bx, L.off > 0, () => this.scrollLog(vh - rh * 2), 'log:down');
+        btn('Older', bx, L.off < max, () => this.scrollLog(-(vh - rh * 2)), 'log:up');
+    }
+    /** The log scrolled by dy px (+ = further down, towards the newest); false at its end. */
+    scrollLog(dy) {
+        const L = this.logView, o = Math.min(L.max, Math.max(0, L.off - dy));
+        if (o === L.off) return false;
+        L.off = o;
+        this.kick();
+        return true;
     }
 
     /** The Zeiger theme the Zeiger tab is about: the one showing, else the one chosen, else the last one seen here. */
@@ -951,6 +1080,40 @@ function warnText(k, v, us) {
 /** a "timeZone" setting value as the row shows it (shared/tz.js) */
 function tzText(v) { return tz.name(v); }
 function fmtInt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+const LOG_TAIL = 48 * 1024;      // how much of the log file the Log screen reads
+/** "2026-12-12T08:01:02.345Z INFO text" (mgu.js fileLog) as { t (ms), level, text } */
+function parseLogLine(s) {
+    const m = /^(\d{4}-\d\d-\d\dT[\d:.]+Z) (\S+) ([\s\S]*)$/.exec(s);
+    if (!m) return { t: 0, level: '', text: s };
+    return { t: Date.parse(m[1]) || 0, level: m[2], text: m[3] };
+}
+function logColor(l) {
+    if (/ERROR|FATAL/.test(l.level)) return '#ff6b5e';
+    if (/WARN/.test(l.level)) return '#f2c14e';
+    if (/^cruise\b/.test(l.text)) return C.blueHi;
+    return /DEBUG|SDK_INFO/.test(l.level) ? C.dim : C.off;
+}
+/** a local time in ms (already shifted to the zone) as "12 Dec 08:01:02" */
+function stamp(ms) {
+    const d = new Date(ms), p = (n) => (n < 10 ? '0' : '') + n;
+    return d.getUTCDate() + ' ' + 'JanFebMarAprMayJunJulAugSepOctNovDec'.substr(d.getUTCMonth() * 3, 3) + ' ' +
+        p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()) + ':' + p(d.getUTCSeconds());
+}
+/** s cut into pieces no wider than w at size px (the rest of a long line goes on the next rows, at most 12) */
+function wrapText(cv, s, w, size) {
+    const out = [], wide = (t) => cv.textWidth(t, size, { literal: true }) > w;
+    while (s.length && out.length < 12) {
+        if (!wide(s)) { out.push(s); break; }
+        let lo = 1, hi = s.length;
+        while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (wide(s.slice(0, mid))) hi = mid - 1; else lo = mid; }
+        let cut = lo;
+        const sp = s.lastIndexOf(' ', lo);
+        if (sp > lo * 0.6) cut = sp + 1;
+        out.push(s.slice(0, cut));
+        s = s.slice(cut);
+    }
+    return out;
+}
 function label(cv, x, y, s) { cv.text(s.toUpperCase(), x, y, 14, C.label, { font: 'bold', spacing: 2.4, literal: true }); }
 function note(cv, x, y, lines) { lines.forEach((s, i) => cv.text(s, x, y + i * 26, 17, C.dim, { literal: true })); }
 function glass(cv, x, y, w, h, sel) {
