@@ -5,9 +5,8 @@
  "copyright": "Copyright (c) 2026 vucko-adv. Zeiger theme artwork.",
  "packWaste": 1.5,
  "theme": "dark_moon",
- "wantsWeather": true,
  "noNightDim": true,
- "_about": "Dark Moon: a sunrise seen from orbit drawn in code (cluster-design/darkmoon/orbit_scene.js, its pixels moved with Theme position: space and stars, the sun behind the top of a dark moon rising over the Earth's limb; BMW's black box on black space), the speed and km/h in the middle in the moon's disc, the selector letter and the drive mode on the right, on the left the weather, mirroring them: an icon for the day, the outside temperature from the car, the day's weather in words and its high / low / chance of rain (shared/weather.js: Open-Meteo, for where the internet connection is, through the Store's Internet uplink; setting \"weather\"); range with a fuel bar and the coolant temperature with its bar at the bottom, mirrored. Barlow Medium (OFL); speed and selector in the Map theme's fonts. Widget reference: shared/hud.js header. Zeiger 0.51.0 (cluster-design/dmphotos/build.html): Mist and Underpass are its photos (darkMoonPhoto, each in its own palette), the speed and the selector letter in one of four fonts (darkMoonFont: barlow, clean, retro, motor), the bottom middle the clock or the M badge (darkMoonMid), and the speed limit the camera reads with the next limit and no overtaking right of the speed, as Ember shows them.",
+ "_about": "Dark Moon: a sunrise seen from orbit drawn in code (cluster-design/darkmoon/orbit_scene.js, its pixels moved with Theme position: space and stars, the sun behind the top of a dark moon rising over the Earth's limb; BMW's black box on black space), the speed and km/h in the middle in the moon's disc, the selector letter and the drive mode on the right, on the left the outside temperature from the car, mirroring the selector letter (JittersCluster Dec 12 2026: no weather from the internet, so no icon or forecast lines; the temperature in s_temp, Barlow Medium at the letter's size); range with a fuel bar and the coolant temperature with its bar at the bottom, mirrored. Barlow Medium (OFL); speed and selector in the Map theme's fonts. Widget reference: shared/hud.js header. Zeiger 0.51.0 (cluster-design/dmphotos/build.html): Mist and Underpass are its photos (darkMoonPhoto, each in its own palette), the speed and the selector letter in one of four fonts (darkMoonFont: barlow, clean, retro, motor), the bottom middle the clock or the M badge (darkMoonMid), and the speed limit the camera reads with the next limit and no overtaking right of the speed, as Ember shows them.",
  "widgets": [
   {
    "id": "bg",
@@ -968,64 +967,19 @@
    "h": 38
   },
   {
-   "id": "wx_icon",
-   "type": "text",
-   "class": "content",
-   "z": 4,
-   "conn": 1,
-   "text": "{{wxIcon}}",
-   "font": "s_icon",
-   "color": "fg",
-   "align": "left",
-   "x": 74,
-   "y": 236,
-   "w": 112,
-   "h": 92
-  },
-  {
    "id": "outside",
    "type": "text",
    "class": "content",
    "z": 4,
    "conn": 1,
    "text": "{{ambientN}}°",
-   "font": "s_mid",
-   "color": "fg",
-   "align": "left",
-   "x": 190,
-   "y": 229,
-   "w": 250,
-   "h": 106
-  },
-  {
-   "id": "wx_text",
-   "type": "text",
-   "class": "content",
-   "z": 4,
-   "conn": 1,
-   "text": "{{wxText}}",
-   "font": "s_small",
+   "font": "s_temp",
    "color": "fg",
    "align": "center",
    "x": 8,
-   "y": 350,
+   "y": 244,
    "w": 400,
-   "h": 38
-  },
-  {
-   "id": "wx_line",
-   "type": "text",
-   "class": "content",
-   "z": 4,
-   "conn": 1,
-   "text": "{{wxLine}}",
-   "font": "s_small",
-   "color": "dim",
-   "align": "center",
-   "x": 8,
-   "y": 386,
-   "w": 400,
-   "h": 38
+   "h": 125
   },
   {
    "id": "range",

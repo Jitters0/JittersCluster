@@ -64,10 +64,8 @@
     "z_tz.js",
     "z_visible.js",
     "z_waze.js",
-    "z_weather.js",
     "e36.js"
   ],
-  "internet": true,
   "signals": {
     "de.bmw.infotainment.vehicle.CDS": {
       "statusEngineSpeed2": "rs",
@@ -2428,13 +2426,6 @@
           "Off"
         ]
       ]
-    },
-    {
-      "key": "weather",
-      "label": "Zeiger: today's weather in Dark Moon, Underpass and Mist (Open-Meteo, for where the internet connection is; needs the Store's Internet uplink)",
-      "type": "bool",
-      "default": true,
-      "hidden": true
     },
     {
       "key": "engine",
