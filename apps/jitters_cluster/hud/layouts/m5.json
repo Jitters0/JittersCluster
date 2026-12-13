@@ -96,11 +96,12 @@
       ],
       "m5": [
         1,
-        0.45,
+        0,
         14,
         0
       ],
-      "conn": 1
+      "conn": 1,
+      "path": true
     },
     {
       "id": "oilg",
@@ -181,11 +182,12 @@
       ],
       "m5": [
         1,
-        0.45,
+        0,
         14,
         0
       ],
-      "conn": 2
+      "conn": 2,
+      "path": true
     },
     {
       "id": "spd",
@@ -278,10 +280,11 @@
       ],
       "m5": [
         1,
-        0.45,
+        0,
         14,
         0
-      ]
+      ],
+      "path": true
     },
     {
       "id": "rev",
@@ -367,578 +370,429 @@
       ],
       "m5": [
         1,
-        0.45,
+        0,
         14,
         0
-      ]
+      ],
+      "path": true
     },
     {
       "id": "mph20",
       "type": "text",
       "z": 5,
-      "x": 270,
-      "y": 468,
-      "w": 53,
-      "h": 26,
+      "x": 269,
+      "y": 464,
+      "w": 62,
+      "h": 30,
       "text": "20",
       "font": "m5_num",
       "color": "fg",
       "align": "center",
-      "toggle": "units=us",
-      "near": [
-        "speedStep",
-        1
-      ],
-      "nearColor": "arc"
+      "toggle": "units=us"
     },
     {
       "id": "mph40",
       "type": "text",
       "z": 5,
-      "x": 234,
-      "y": 379,
-      "w": 55,
-      "h": 26,
+      "x": 233,
+      "y": 376,
+      "w": 65,
+      "h": 30,
       "text": "40",
       "font": "m5_num",
       "color": "fg",
       "align": "center",
-      "toggle": "units=us",
-      "near": [
-        "speedStep",
-        2
-      ],
-      "nearColor": "arc"
+      "toggle": "units=us"
     },
     {
       "id": "mph60",
       "type": "text",
       "z": 5,
       "x": 238,
-      "y": 283,
-      "w": 54,
-      "h": 26,
+      "y": 282,
+      "w": 64,
+      "h": 30,
       "text": "60",
       "font": "m5_num",
       "color": "fg",
       "align": "center",
-      "toggle": "units=us",
-      "near": [
-        "speedStep",
-        3
-      ],
-      "nearColor": "arc"
+      "toggle": "units=us"
     },
     {
       "id": "mph80",
       "type": "text",
       "z": 5,
-      "x": 279,
-      "y": 197,
-      "w": 56,
-      "h": 26,
+      "x": 278,
+      "y": 198,
+      "w": 66,
+      "h": 30,
       "text": "80",
       "font": "m5_num",
       "color": "fg",
       "align": "center",
-      "toggle": "units=us",
-      "near": [
-        "speedStep",
-        4
-      ],
-      "nearColor": "arc"
+      "toggle": "units=us"
     },
     {
       "id": "mph100",
       "type": "text",
       "z": 5,
-      "x": 345,
-      "y": 135,
-      "w": 71,
-      "h": 26,
+      "x": 341,
+      "y": 137,
+      "w": 84,
+      "h": 30,
       "text": "100",
       "font": "m5_num",
       "color": "fg",
       "align": "center",
-      "toggle": "units=us",
-      "near": [
-        "speedStep",
-        5
-      ],
-      "nearColor": "arc"
+      "toggle": "units=us"
     },
     {
       "id": "mph120",
       "type": "text",
       "z": 5,
-      "x": 438,
-      "y": 107,
-      "w": 68,
-      "h": 26,
+      "x": 433,
+      "y": 110,
+      "w": 80,
+      "h": 30,
       "text": "120",
       "font": "m5_num",
       "color": "fg",
       "align": "center",
-      "toggle": "units=us",
-      "near": [
-        "speedStep",
-        6
-      ],
-      "nearColor": "arc"
+      "toggle": "units=us"
     },
     {
       "id": "mph140",
       "type": "text",
       "z": 5,
-      "x": 533,
-      "y": 119,
-      "w": 70,
-      "h": 26,
+      "x": 525,
+      "y": 121,
+      "w": 83,
+      "h": 30,
       "text": "140",
       "font": "m5_num",
       "color": "fg",
       "align": "center",
-      "toggle": "units=us",
-      "near": [
-        "speedStep",
-        7
-      ],
-      "nearColor": "arc"
+      "toggle": "units=us"
     },
     {
       "id": "mph160",
       "type": "text",
       "z": 5,
-      "x": 616,
-      "y": 168,
-      "w": 69,
-      "h": 26,
+      "x": 606,
+      "y": 169,
+      "w": 82,
+      "h": 30,
       "text": "160",
       "font": "m5_num",
       "color": "fg",
       "align": "center",
-      "toggle": "units=us",
-      "near": [
-        "speedStep",
-        8
-      ],
-      "nearColor": "arc"
+      "toggle": "units=us"
     },
     {
       "id": "mph180",
       "type": "text",
       "z": 5,
-      "x": 670,
+      "x": 660,
       "y": 246,
-      "w": 71,
-      "h": 26,
+      "w": 84,
+      "h": 30,
       "text": "180",
       "font": "m5_num",
       "color": "fg",
       "align": "center",
-      "toggle": "units=us",
-      "near": [
-        "speedStep",
-        9
-      ],
-      "nearColor": "arc"
+      "toggle": "units=us"
     },
     {
       "id": "mph200",
       "type": "text",
       "z": 5,
-      "x": 687,
-      "y": 340,
-      "w": 78,
-      "h": 26,
+      "x": 675,
+      "y": 338,
+      "w": 92,
+      "h": 30,
       "text": "200",
       "font": "m5_num",
       "color": "fg",
       "align": "center",
-      "toggle": "units=us",
-      "near": [
-        "speedStep",
-        10
-      ],
-      "nearColor": "arc"
+      "toggle": "units=us"
     },
     {
       "id": "kmh30",
       "type": "text",
       "z": 5,
-      "x": 275,
-      "y": 476,
-      "w": 54,
-      "h": 26,
+      "x": 274,
+      "y": 471,
+      "w": 63,
+      "h": 30,
       "text": "30",
       "font": "m5_num",
       "color": "fg",
       "align": "center",
-      "toggle": "!units=us",
-      "near": [
-        "speedStep",
-        1
-      ],
-      "nearColor": "arc"
+      "toggle": "!units=us"
     },
     {
       "id": "kmh60",
       "type": "text",
       "z": 5,
       "x": 238,
-      "y": 396,
-      "w": 54,
-      "h": 26,
+      "y": 393,
+      "w": 64,
+      "h": 30,
       "text": "60",
       "font": "m5_num",
       "color": "fg",
       "align": "center",
-      "toggle": "!units=us",
-      "near": [
-        "speedStep",
-        2
-      ],
-      "nearColor": "arc"
+      "toggle": "!units=us"
     },
     {
       "id": "kmh90",
       "type": "text",
       "z": 5,
       "x": 233,
-      "y": 309,
-      "w": 54,
-      "h": 26,
+      "y": 308,
+      "w": 64,
+      "h": 30,
       "text": "90",
       "font": "m5_num",
       "color": "fg",
       "align": "center",
-      "toggle": "!units=us",
-      "near": [
-        "speedStep",
-        3
-      ],
-      "nearColor": "arc"
+      "toggle": "!units=us"
     },
     {
       "id": "kmh120",
       "type": "text",
       "z": 5,
-      "x": 254,
+      "x": 252,
       "y": 226,
-      "w": 68,
-      "h": 26,
+      "w": 80,
+      "h": 30,
       "text": "120",
       "font": "m5_num",
       "color": "fg",
       "align": "center",
-      "toggle": "!units=us",
-      "near": [
-        "speedStep",
-        4
-      ],
-      "nearColor": "arc"
+      "toggle": "!units=us"
     },
     {
       "id": "kmh150",
       "type": "text",
       "z": 5,
-      "x": 310,
-      "y": 159,
-      "w": 68,
-      "h": 26,
+      "x": 306,
+      "y": 161,
+      "w": 81,
+      "h": 30,
       "text": "150",
       "font": "m5_num",
       "color": "fg",
       "align": "center",
-      "toggle": "!units=us",
-      "near": [
-        "speedStep",
-        5
-      ],
-      "nearColor": "arc"
+      "toggle": "!units=us"
     },
     {
       "id": "kmh180",
       "type": "text",
       "z": 5,
-      "x": 385,
-      "y": 117,
-      "w": 71,
-      "h": 26,
+      "x": 380,
+      "y": 120,
+      "w": 84,
+      "h": 30,
       "text": "180",
       "font": "m5_num",
       "color": "fg",
       "align": "center",
-      "toggle": "!units=us",
-      "near": [
-        "speedStep",
-        6
-      ],
-      "nearColor": "arc"
+      "toggle": "!units=us"
     },
     {
       "id": "kmh210",
       "type": "text",
       "z": 5,
-      "x": 474,
-      "y": 107,
-      "w": 68,
-      "h": 26,
+      "x": 467,
+      "y": 109,
+      "w": 80,
+      "h": 30,
       "text": "210",
       "font": "m5_num",
       "color": "fg",
       "align": "center",
-      "toggle": "!units=us",
-      "near": [
-        "speedStep",
-        7
-      ],
-      "nearColor": "arc"
+      "toggle": "!units=us"
     },
     {
       "id": "kmh240",
       "type": "text",
       "z": 5,
-      "x": 554,
-      "y": 129,
-      "w": 77,
-      "h": 26,
+      "x": 545,
+      "y": 131,
+      "w": 91,
+      "h": 30,
       "text": "240",
       "font": "m5_num",
       "color": "fg",
       "align": "center",
-      "toggle": "!units=us",
-      "near": [
-        "speedStep",
-        8
-      ],
-      "nearColor": "arc"
+      "toggle": "!units=us"
     },
     {
       "id": "kmh270",
       "type": "text",
       "z": 5,
-      "x": 626,
-      "y": 180,
-      "w": 74,
-      "h": 26,
+      "x": 616,
+      "y": 181,
+      "w": 87,
+      "h": 30,
       "text": "270",
       "font": "m5_num",
       "color": "fg",
       "align": "center",
-      "toggle": "!units=us",
-      "near": [
-        "speedStep",
-        9
-      ],
-      "nearColor": "arc"
+      "toggle": "!units=us"
     },
     {
       "id": "kmh300",
       "type": "text",
       "z": 5,
-      "x": 670,
+      "x": 659,
       "y": 254,
-      "w": 79,
-      "h": 26,
+      "w": 93,
+      "h": 30,
       "text": "300",
       "font": "m5_num",
       "color": "fg",
       "align": "center",
-      "toggle": "!units=us",
-      "near": [
-        "speedStep",
-        10
-      ],
-      "nearColor": "arc"
+      "toggle": "!units=us"
     },
     {
       "id": "kmh330",
       "type": "text",
       "z": 5,
-      "x": 687,
-      "y": 340,
-      "w": 77,
-      "h": 26,
+      "x": 676,
+      "y": 338,
+      "w": 90,
+      "h": 30,
       "text": "330",
       "font": "m5_num",
       "color": "fg",
       "align": "center",
-      "toggle": "!units=us",
-      "near": [
-        "speedStep",
-        11
-      ],
-      "nearColor": "arc"
+      "toggle": "!units=us"
     },
     {
       "id": "kmh0",
       "type": "text",
       "z": 5,
       "x": 349,
-      "y": 536,
-      "w": 31,
-      "h": 26,
+      "y": 530,
+      "w": 36,
+      "h": 30,
       "text": "0",
       "font": "m5_num",
       "color": "fg",
-      "align": "center",
-      "near": [
-        "speedStep",
-        0
-      ],
-      "nearColor": "arc"
+      "align": "center"
     },
     {
       "id": "rpm1",
       "type": "text",
       "z": 5,
       "x": 1208,
-      "y": 249,
-      "w": 28,
-      "h": 33,
+      "y": 245,
+      "w": 29,
+      "h": 41,
       "text": "1",
       "font": "m5_rnum",
       "color": "fg",
-      "align": "center",
-      "near": [
-        "rpm",
-        1
-      ],
-      "nearColor": "arc"
+      "align": "center"
     },
     {
       "id": "rpm2",
       "type": "text",
       "z": 5,
-      "x": 1281,
-      "y": 162,
-      "w": 36,
-      "h": 33,
+      "x": 1279,
+      "y": 158,
+      "w": 40,
+      "h": 41,
       "text": "2",
       "font": "m5_rnum",
       "color": "fg",
-      "align": "center",
-      "near": [
-        "rpm",
-        2
-      ],
-      "nearColor": "arc"
+      "align": "center"
     },
     {
       "id": "rpm3",
       "type": "text",
       "z": 5,
-      "x": 1389,
-      "y": 124,
-      "w": 37,
-      "h": 33,
+      "x": 1387,
+      "y": 120,
+      "w": 41,
+      "h": 41,
       "text": "3",
       "font": "m5_rnum",
       "color": "fg",
-      "align": "center",
-      "near": [
-        "rpm",
-        3
-      ],
-      "nearColor": "arc"
+      "align": "center"
     },
     {
       "id": "rpm4",
       "type": "text",
       "z": 5,
-      "x": 1502,
-      "y": 143,
-      "w": 39,
-      "h": 33,
+      "x": 1500,
+      "y": 139,
+      "w": 43,
+      "h": 41,
       "text": "4",
       "font": "m5_rnum",
       "color": "fg",
-      "align": "center",
-      "near": [
-        "rpm",
-        4
-      ],
-      "nearColor": "arc"
+      "align": "center"
     },
     {
       "id": "rpm5",
       "type": "text",
       "z": 5,
-      "x": 1594,
-      "y": 215,
-      "w": 37,
-      "h": 33,
+      "x": 1592,
+      "y": 211,
+      "w": 40,
+      "h": 41,
       "text": "5",
       "font": "m5_rnum",
       "color": "fg",
-      "align": "center",
-      "near": [
-        "rpm",
-        5
-      ],
-      "nearColor": "arc"
+      "align": "center"
     },
     {
       "id": "rpm6",
       "type": "text",
       "z": 5,
-      "x": 1637,
-      "y": 321,
-      "w": 38,
-      "h": 33,
+      "x": 1635,
+      "y": 317,
+      "w": 42,
+      "h": 41,
       "text": "6",
       "font": "m5_rnum",
       "color": "fg",
-      "align": "center",
-      "near": [
-        "rpm",
-        6
-      ],
-      "nearColor": "arc"
+      "align": "center"
     },
     {
       "id": "rpm7",
       "type": "text",
       "z": 5,
-      "x": 1626,
-      "y": 436,
-      "w": 35,
-      "h": 33,
+      "x": 1624,
+      "y": 432,
+      "w": 38,
+      "h": 41,
       "text": "7",
       "font": "m5_rnum",
       "color": "fg",
-      "align": "center",
-      "near": [
-        "rpm",
-        7
-      ],
-      "nearColor": "arc"
+      "align": "center"
     },
     {
       "id": "rpm8",
       "type": "text",
       "z": 5,
-      "x": 1556,
-      "y": 530,
-      "w": 40,
-      "h": 33,
+      "x": 1554,
+      "y": 526,
+      "w": 45,
+      "h": 41,
       "text": "8",
       "font": "m5_rnum",
       "color": "fg",
-      "align": "center",
-      "near": [
-        "rpm",
-        8
-      ],
-      "nearColor": "arc"
+      "align": "center"
     },
     {
       "id": "spd_u",
       "type": "text",
       "z": 5,
       "x": 432,
-      "y": 214,
+      "y": 204,
       "w": 120,
       "h": 25,
       "text": "{{u:speedLc}}",
@@ -973,10 +827,10 @@
       "id": "speed",
       "type": "text",
       "z": 5,
-      "x": 412,
-      "y": 236,
-      "w": 160,
-      "h": 37,
+      "x": 392,
+      "y": 231,
+      "w": 200,
+      "h": 45,
       "text": "{{speed}}",
       "font": "m5_speed",
       "color": "fg",
@@ -1023,10 +877,10 @@
       "type": "neon",
       "class": "content",
       "z": 1,
-      "x": 0,
-      "y": 0,
-      "w": 1920,
-      "h": 660,
+      "x": 538,
+      "y": 115,
+      "w": 844,
+      "h": 523,
       "conn": 3,
       "lines": [
         {
@@ -1045,17 +899,17 @@
         },
         {
           "seg": [
-            904,
-            434,
-            1016,
-            434
+            896,
+            430,
+            1024,
+            430
           ],
           "color": [
-            12,
-            14,
-            22
+            70,
+            8,
+            14
           ],
-          "half": 6
+          "half": 7
         },
         {
           "seg": [
@@ -1093,11 +947,11 @@
             585
           ],
           "color": [
-            150,
-            16,
-            26
+            120,
+            10,
+            20
           ],
-          "half": 2.2
+          "half": 4.5
         },
         {
           "seg": [
@@ -1107,11 +961,11 @@
             585
           ],
           "color": [
-            150,
-            16,
-            26
+            120,
+            10,
+            20
           ],
-          "half": 2.2
+          "half": 4.5
         },
         {
           "seg": [
@@ -1363,9 +1217,9 @@
       "icon": "stack",
       "z": 5,
       "x": 1000,
-      "y": 308,
-      "w": 40,
-      "h": 40,
+      "y": 304,
+      "w": 46,
+      "h": 46,
       "color": "fg"
     },
     {
@@ -1562,12 +1416,12 @@
       "id": "strip_total_l",
       "type": "text",
       "z": 5,
-      "x": 718,
-      "y": 612,
-      "w": 75,
-      "h": 29,
+      "x": 738,
+      "y": 615,
+      "w": 61,
+      "h": 25,
       "text": "TOTAL",
-      "font": "m5_lab",
+      "font": "m5_small",
       "color": "fg",
       "align": "left",
       "stripRow": "l"
@@ -1576,7 +1430,7 @@
       "id": "strip_total",
       "type": "text",
       "z": 5,
-      "x": 799,
+      "x": 804,
       "y": 604,
       "w": 107,
       "h": 32,
@@ -1590,12 +1444,12 @@
       "id": "strip_total_u",
       "type": "text",
       "z": 5,
-      "x": 909,
-      "y": 612,
-      "w": 47,
-      "h": 29,
+      "x": 913,
+      "y": 615,
+      "w": 41,
+      "h": 25,
       "text": "{{u:distLc}}",
-      "font": "m5_lab",
+      "font": "m5_small",
       "color": "fg",
       "align": "left",
       "stripRow": "l"
@@ -1604,12 +1458,12 @@
       "id": "strip_trip_l",
       "type": "text",
       "z": 5,
-      "x": 988,
-      "y": 612,
-      "w": 54,
-      "h": 29,
+      "x": 986,
+      "y": 615,
+      "w": 44,
+      "h": 25,
       "text": "TRIP",
-      "font": "m5_lab",
+      "font": "m5_small",
       "color": "fg",
       "align": "left",
       "stripRow": "l"
@@ -1618,26 +1472,26 @@
       "id": "strip_trip",
       "type": "text",
       "z": 5,
-      "x": 1048,
+      "x": 1035,
       "y": 604,
       "w": 117,
       "h": 32,
       "text": "{{tripPad}}",
       "font": "m5_val",
       "color": "fg",
-      "align": "right",
+      "align": "left",
       "stripRow": "l"
     },
     {
       "id": "strip_trip_u",
       "type": "text",
       "z": 5,
-      "x": 1168,
-      "y": 612,
-      "w": 47,
-      "h": 29,
+      "x": 1154,
+      "y": 615,
+      "w": 41,
+      "h": 25,
       "text": "{{u:distLc}}",
-      "font": "m5_lab",
+      "font": "m5_small",
       "color": "fg",
       "align": "left",
       "stripRow": "l"
@@ -1661,11 +1515,11 @@
       "type": "text",
       "z": 5,
       "x": 1358,
-      "y": 612,
+      "y": 615,
       "w": 40,
-      "h": 29,
+      "h": 25,
       "text": "{{u:temp}}",
-      "font": "m5_lab",
+      "font": "m5_small",
       "color": "fg",
       "align": "left",
       "stripRow": "l"

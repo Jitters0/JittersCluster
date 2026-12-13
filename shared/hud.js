@@ -1018,7 +1018,7 @@ class HudApp {
     _wireClientEvents(c, ci) {
         const tag = ci ? ' [connection ' + (ci + 1) + ']' : '';
         c.on('ready', () => {
-            this.log.info('cluster-render ready' + tag + ' (backend=' + c.backend + (c.hostLayers ? ', hosts from layers' : '') + ')');
+            this.log.info('cluster-render ready' + tag + ' (backend=' + c.backend + (c.hostLayers ? ', hosts from layers' : '') + (c.curves ? ', curves' : ', no curves') + ')');
             if (ci === 0 && this.waze && this.target === 'panel') this.waze.hosting(c.hostLayers === true);
             // every (re)connect draws the layout again: the map host (_mapHost) is only set up by a rebuild
             if (ci === 0) this._rebuild(this.everReady ? 'cluster-render came back' : 'start'); else this._status();
@@ -1048,7 +1048,7 @@ class HudApp {
             const name = () => { const w = this._widgetOf(ci, ref); return 'layer ' + ref + tag + (w ? ' (' + w + ')' : ''); };
             if (state === 'error' || (state === 'waiting' && !same)) this.log.warn(name() + ' ' + state + (reason ? ': ' + reason : ''));
             // a layer with u_time: its clock starts (again) as it is attached, about when it shows: paths start over
-            if (state === 'shown' && !same) this.widgets.forEach((x) => { if (x.ci === ci && x.ref === ref && x.w.type === 'e36needles') { x.t0 = mono(); x.path = null; } });
+            if (state === 'shown' && !same) this.widgets.forEach((x) => { if (x.ci === ci && x.ref === ref && (x.w.type === 'e36needles' || (x.w.type === 'adial' && x.w.path))) { x.t0 = mono(); x.path = null; x.last = null; } });
             if (state === 'stalled' && !same) {
                 // normal for a moment after a rebuild (pixels on their way); a problem only if it lasts
                 clearTimeout(this.stallTimers.get(key));
@@ -2934,7 +2934,7 @@ class HudApp {
             if (isNum(w.rotate) && w.rotate) base.rotate = w.rotate;
             if (IMAGE_TYPES[w.type]) ref = c.image(Object.assign({ iw: w.w, ih: w.h }, w.type === 'nav' ? this._navImage(w) : null, base));
             // the E36's needles read the renderer's clock (u_time): they are sent as paths in it
-            else ref = c.effect(Object.assign({ fs: w.type === 'swatch' ? calibration.SWATCH : shaders[w.type] }, w.type === 'e36needles' ? { time: true } : null, base));
+            else ref = c.effect(Object.assign({ fs: w.type === 'swatch' ? calibration.SWATCH : shaders[w.type] }, w.type === 'e36needles' || (w.type === 'adial' && w.path) ? { time: true } : null, base));
             if (!ref) { this.log.warn('widget "' + w.id + '": layer refused'); return; }
             this.placed.push({ c, ref, x: w.x, y: w.y, w: w.w, h: w.h });
         }
@@ -3197,6 +3197,9 @@ class HudApp {
             c.uniform(ref, 'u_sh', w.shadow ? [w.shadow[0], w.shadow[1], w.shadow[2], w.shadow[3] || 0] : [0, 0, 6, 0]);
             c.uniform(ref, 'u_id', w.innerDisc ? [w.innerDisc[0]].concat(rgb(w.innerDisc.slice(1))) : [0, 0, 0, 0]);
             c.uniform(ref, 'u_gl', w.finish || [0, 0, 0, 0]);
+            // "path": true: the needle moves by the renderer's own clock along paths we send (as the E36's), on every display frame;
+            // else u_a's value as sent
+            c.uniform(ref, 'u_p', [-1, 0, 0, 0, 0, 0, 0, 0], { type: 'vec4' });
             // "m5" [minor ticks red (1), trail strength, trail fade (degrees), -] (JittersCluster's M Dials): default none
             c.uniform(ref, 'u_m5', w.m5 || [0, 0, 0, 0]);
         } else if (w.type === 'apanel') {
@@ -4588,6 +4591,17 @@ class HudApp {
             const raw = this._raw(w.signal), mn = pick(w.min), mx = pick(w.max);
             const v = this._welcome(isNum(raw) ? Math.min(1, Math.max(0, (raw - mn) / (mx - mn))) : 0);
             const q = Math.round(v * 500) / 500;
+            if (w.path) {
+                // as the E36's needles (e36.nextPath): a path in the renderer's clock, played on every display frame, whatever the
+                // renderer's version (the M Dials' needles stepped at our 12 updates a second on the car, Dec 13 2026)
+                const tm = mono();
+                if (!isNum(x.t0)) x.t0 = tm;
+                const P = e36.nextPath(x.path, (tm - x.t0) / 1000, PATH_KEEP, PATH_AHEAD, q);
+                if (!force && q === x.last && x.path && x.path.a.every((a) => a === q)) return;
+                x.last = q; x.path = P;
+                x.c.uniform(x.ref, 'u_p', [P.t[0] % 3600, P.t[1], P.t[2], P.t[3]].map((t) => Math.round(t * 1e4) / 1e4).concat(P.a.map((a) => Math.round(a * 1e4) / 1e4)), { type: 'vec4' });
+                return;
+            }
             if (!force && q === x.last) return;
             x.last = q;
             this._su(x, 'u_a', [w.start, pick(w.sweep), q, w.redFrom === undefined || w.redFrom === null ? 2 : w.redFrom]);

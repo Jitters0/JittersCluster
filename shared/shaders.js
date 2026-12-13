@@ -2646,9 +2646,22 @@ uniform vec4 u_gl;         // finish (0 = the plain dial): glass highlight, glow
 uniform vec4 u_id;         // an inner disc: its radius (fraction of the outer one; 0 = none) and colour (rgb)
 uniform vec4 u_m5;         // the M5 look (JittersCluster): minor ticks in the red colour (1), the lit trail behind the needle (strength 0..1), its
                            // fade (degrees back from the needle), the numbers' ring glow (0..1)
+uniform vec4 u_p[2];       // the value as a path in the renderer's clock (layer "time" 1; shared/e36.js nextPath): its keys' times, then
+                           // their values 0..1; u_p[0].x below 0: none, val as sent
+uniform float u_time;      // the renderer's clock: seconds since the layer was attached, 0 .. 3600 and again
 const float PI = 3.14159265359;
+// the path's value now (shared/e36.js pathAt; the E36's needles' ang())
+float pathVal(vec4 T, vec4 A) {
+    float s = u_time - T.x;
+    s -= 3600.0 * floor((s + 1800.0) / 3600.0);
+    if (s < -0.25) return A.x;
+    if (s < T.y) return A.x + (A.y - A.x) * s / max(T.y, 0.0001);
+    if (s < T.z) return A.y + (A.z - A.y) * (s - T.y) / max(T.z - T.y, 0.0001);
+    return A.z + (A.w - A.z) * min(1.0, (s - T.z) / max(T.w - T.z, 0.0001));
+}
 float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
 void main() {
+    float val = u_p[0].x < -0.5 ? u_a.z : pathVal(u_p[0], u_p[1]);
     vec2 q = v_uv * u_size - u_c.xy;
     float r = length(q);
     float R = u_c.z;
@@ -2671,7 +2684,7 @@ void main() {
     float disc = cov(r - R) * arcMask;
     // the shadow: everything between the start of the scale and the needle is dark (the photo's dark wedge under the needle)
     if (u_sh.x > 0.0) {
-        float nv = u_a.y * clamp(u_a.z, 0.0, 1.0);
+        float nv = u_a.y * clamp(val, 0.0, 1.0);
         float inSh = (rel0 <= u_a.y) ? 1.0 - smoothstep(nv - u_sh.z, nv + u_sh.z, rel0) : 0.0;        // only the scale's own sector: nothing at 0, growing with the value
         face = mix(face, vec3(0.0, 0.0, 0.015), u_sh.x * inSh);
         float eg = exp(-abs(rel0 - nv) / max(u_sh.z * 1.8, 1.0)) * step(rel0, u_a.y) * (1.0 - inSh) * u_gl.y;
@@ -2726,7 +2739,7 @@ void main() {
     // the M5's lit trail: the band between the inner ring and the ticks glows in the needle's red from the start of the scale to the
     // needle, brightest just behind it (the light the stock cluster's needle drags along)
     if (u_m5.y > 0.0) {
-        float nv = u_a.y * clamp(u_a.z, 0.0, 1.0);
+        float nv = u_a.y * clamp(val, 0.0, 1.0);
         float behind = nv - rel0;
         float inT = step(0.0, behind) * step(rel0, u_a.y) * smoothstep(ir - 2.0, ir + 6.0, r) * (1.0 - smoothstep(R - bw - 10.0, R - bw - 2.0, r));
         float fade = exp(-behind / max(u_m5.z, 1.0));
@@ -2777,7 +2790,7 @@ void main() {
         col.rgb = mix(col.rgb, u_rc, inBand * 0.95);
     }
     // the needle: a tapered line from a tail behind the hub to the tip, with a glow
-    float th = radians(u_a.x + u_a.y * clamp(u_a.z, 0.0, 1.0));
+    float th = radians(u_a.x + u_a.y * clamp(val, 0.0, 1.0));
     vec2 dir = vec2(sin(th), -cos(th));
     float along = dot(q, dir);
     float across = abs(dot(q, vec2(-dir.y, dir.x)));
@@ -2824,10 +2837,10 @@ void main() {
         float inL = step(-tail, along) * (1.0 - smoothstep(tip - 1.0, tip, along));
         float body = cov(across - hwF) * inL;
         float edge = cov(abs(across - (hwF - 0.9)) - 0.9) * inL;
-        float redK = smoothstep(tip * 0.42, tip * 0.55, along);
-        vec3 glass = vec3(0.05, 0.06, 0.08) + vec3(0.10) * cov(abs(across) - 0.6) * step(0.0, -along + tip * 0.42);
+        float redK = smoothstep(tip * 0.30, tip * 0.40, along);          // the M5 F90: red from about a third out, inside white edges
+        vec3 glass = vec3(0.05, 0.06, 0.08) + vec3(0.10) * cov(abs(across) - 0.6) * step(0.0, -along + tip * 0.30);
         vec3 bodyC = mix(glass, vec3(0.95, 0.10, 0.12), redK);
-        vec3 edgeC = mix(vec3(0.88, 0.90, 0.94), vec3(1.0, 0.30, 0.30), redK);
+        vec3 edgeC = mix(vec3(0.88, 0.90, 0.94), vec3(1.0, 0.78, 0.78), redK);
         float nglow = exp(-max(across - hwF, 0.0) / 4.0) * inL * redK * 0.45;
         col.rgb = mix(col.rgb, vec3(1.0, 0.1, 0.12), nglow);
         col.a = max(col.a, nglow);
