@@ -2,6 +2,10 @@
 
 Newest first. Dates are when the build was pushed.
 
+## Dec 13 2026 (JittersCluster 1.3.9)
+
+- **Looking for the cruise control's real signal (a test).** With the cruise control on, no data reached the Highway theme: the car accepts the subscription to `StatusDisplayXADAndSpeed` instance 1, but the two fields we guessed (`statusDisplaySpeed`, `statusDisplayXAD`) never send anything, so their names are wrong for this car. 25 s after start, if the cruise control was never heard, `shared/timeprobe.js` `dump()` now reads the SOME/IP catalog and logs every driver-assistance interface (`de.bmw.dass.*` and the like) with its field and member names, as `cruise: ...` lines (Log > Cruise). It reads a file and asks the car nothing. From that list the real cruise fields can be wired next.
+
 ## Dec 13 2026 (JittersCluster 1.3.8)
 
 - **Needles back in M Dials and every theme with round dials** (M Dials, Classic, Classic map, Blue dials, Luxe, Night, ePower). 1.3.7 gave the dial shader a uniform named `u_p` (the needle's path), and `u_p` is the renderer's own projection matrix: RAMSES on the car refused the shader, so the dial layers were never made (the needles went, and the log filled with `refused uniform on 11 (rev): no such layer`). The path is now two vectors, `u_pt` and `u_pv`, and the dials are made again. The bench now refuses an array with a renderer's name too (it only caught `u_p;`, so it drew the dials).
@@ -23,10 +27,6 @@ Newest first. Dates are when the build was pushed.
 - **Smoother needles and bars.** The app sends a value 8 to 20 times a second and cluster-render used to jump to it; now each moving value of the gauge widgets goes as a short animation from where it is to the new value, which cluster-render plays on every frame the display draws. Needs a cluster-render with cheap animation replacement (0.8.5 or newer); older ones get the plain values as before. Settings > **Smooth needles** turns it off. The Zeiger themes already did this.
 - **BMW's Check Control pop-ups show through every theme** ("Press brake for drive-ready mode" and the like), as they did through the Zeiger themes: while the cluster lists a message, a window is cut through our layers where the KOMBI draws it (cluster-render 0.8.19 cut-outs). New manifest field: KombiIF `statusMenuCCMessage`.
 - **M Dials redone after the M5 F90's own cluster, checked against its photo piece by piece:** the numbers in Russo One (heavy and squared, the nearest open face to BMW's own, which can't be shipped) and the small print and the strip in Titillium Web; each number's tick a short white bar grown out of the bezel with two dim dashes between; a thin inner ring with a red mark at every number; km/h and 1/min x 1000 bent along the dials; the bottom as on the car: the road's white and red edges from the red bar at the horizon, the raised frame over TOTAL and TRIP (zero-padded like BMW's), the clock and the outside temperature on either side; bigger numbers and speed, the needle red from a third out inside white edges, a fuel gauge with the range and an oil temperature gauge, the setup in title case over its icons, the gear with the stack mark, and a welcome sweep of both needles when the theme comes up (Start animation, not while driving). M Dials' needles move on every frame the cluster draws (by the renderer's own clock, as the E36's), not in steps at our update rate, and its frame layer is a third of the size it was. No Waze map window in M Dials any more: it was drawn badly over the middle.
-
-## Dec 13 2026 (JittersCluster 1.3.6)
-
-- **Looking for the cruise control's real signal (a test).** With the cruise control on, no data reached the Highway theme: the car accepts the subscription to `StatusDisplayXADAndSpeed` instance 1, but the two fields we guessed (`statusDisplaySpeed`, `statusDisplayXAD`) never send anything, so their names are wrong for this car. 25 s after start, if the cruise control was never heard, `shared/timeprobe.js` `dump()` now reads the SOME/IP catalog and logs every driver-assistance interface (`de.bmw.dass.*` and the like) with its field and member names, as `cruise: ...` lines (Log > Cruise). It reads a file and asks the car nothing. From that list the real cruise fields can be wired next.
 
 ## Dec 12 2026 (JittersCluster 1.3.5)
 
