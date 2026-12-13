@@ -384,6 +384,8 @@ const CCM_LASTING = [275], CCM_LASTING_MS = 12000;     // messages that stay lis
 const CURTAIN_CONN = 4;          // the connection after the layout's own four (MAX_CONN; named <app id>_5)
 const CURTAIN_IN_MS = 180, CURTAIN_OUT_MS = 350, CURTAIN_SETTLE_MS = 250, CURTAIN_ZEIGER_MS = 1500, CURTAIN_MAX_MS = 5000;
 const CURTAIN_COLOR = [0.35, 0.62, 1.0];
+// _su: a needle or bar played by the renderer between our updates (smoothNeedles)
+const SMOOTH_MIN_MS = 40, SMOOTH_MAX_MS = 160, SMOOTH_LAG_MS = 16;
 const LAYER_BUDGET = 8;          // cluster-render's limit per client connection (CompositorLimits.per_client; confirmed on the car Nov 5 2026)
 const MAX_CONN = 4;              // connections a layout may ask for ("conn"): 32 layers service-wide / 8 per connection
 // The map (Waze on Cluster, 1088x480) where "start panel" put it on the panel, BMW's own map view (the calibration
@@ -4117,6 +4119,35 @@ class HudApp {
         if (!isNum(this.rpmShown) || Math.abs(this.rpmF - this.rpmShown) >= 40) this.rpmShown = Math.max(0, Math.round(this.rpmF / 50) * 50);
     }
 
+    /**
+     * A moving value (a needle's angle, a bar's fill) to an effect layer: not set at once but played by the renderer from where
+     * it is now to the new value over the time since the last one (SMOOTH_MIN_MS..SMOOTH_MAX_MS), so it moves on every frame
+     * the display draws (30 or 60 a second) however often we send (8 to 20 a second): animate() replaces the layer's one
+     * animation of that uniform (PROTOCOL.md "Animations"). "Where it is now" is worked out here, SMOOTH_LAG_MS behind (the
+     * renderer starts an animation at its next flush). Only to a service with cheap replacements (hello curves, cluster-render
+     * 0.8.5+: on iDrive 7 older ones made every animation of the target again each time) and only for 1, 3 or 4 numbers;
+     * otherwise, or with "smoothNeedles" off, a plain uniform as before. An unchanged value sends nothing.
+     */
+    _su(x, name, v) {
+        const c = x.c, a = Array.isArray(v) ? v : [v];
+        const S = x.su || (x.su = {}), s = S[name];
+        if (!c.curves || this.setting('smoothNeedles') === false || !(a.length === 1 || a.length === 3 || a.length === 4) || !a.every(isNum)) {
+            if (s) { if (s.anim) c.stop(x.ref, s.anim); delete S[name]; }
+            c.uniform(x.ref, name, v);
+            return;
+        }
+        const now = mono();
+        if (!s) { S[name] = { from: a, to: a, t0: now, dur: 1, last: now, anim: 0 }; c.uniform(x.ref, name, v); return; }
+        if (a.every((n, i) => n === s.to[i])) { s.last = now; return; }
+        const k = Math.max(0, Math.min(1, (now - s.t0 - SMOOTH_LAG_MS) / s.dur));
+        const cur = s.from.map((f, i) => f + (s.to[i] - f) * k);
+        const dur = Math.round(Math.max(SMOOTH_MIN_MS, Math.min(SMOOTH_MAX_MS, now - s.last)));
+        const num = (n) => +n.toFixed(5);
+        s.from = cur; s.to = a; s.t0 = now; s.dur = dur; s.last = now;
+        s.anim = c.animate(x.ref, { anim: s.anim, property: 'uniform', name, keys: '0:' + cur.map(num).join(',') + ' ' + dur + ':' + a.map(num).join(',') });
+        if (!s.anim) { delete S[name]; c.uniform(x.ref, name, v); }
+    }
+
     _update(x, now, force) {
         const w = x.w;
         if (w.type === 'atext') {
@@ -4262,7 +4293,7 @@ class HudApp {
             if (!force && key === x.last) return;
             x.last = key;
             const n = tr.length ? tr.length + 1 : 0;
-            x.c.uniform(x.ref, 'u_dot', [qx, qy, n, x.w.envelope === false ? 0 : 1]);
+            this._su(x, 'u_dot', [qx, qy, n, x.w.envelope === false ? 0 : 1]);
             if (force || x.gMax !== max) { x.gMax = max; x.c.uniform(x.ref, 'u_geo', [x.w.w, x.w.h, max, step]); }
             if ((force || x.gEnvKey !== envKey) && x.gEnv) {
                 // one byte a sector: its radius capped at the range, / the range (under 0.2 px off on a 210 px meter)
@@ -4286,7 +4317,7 @@ class HudApp {
             const key = q + (this.flash ? 'f' : '');
             if (!force && key === x.last) return;
             x.last = key;
-            x.c.uniform(x.ref, 'u_value', [q]);
+            this._su(x, 'u_value', [q]);
             x.c.uniform(x.ref, 'u_flash', [this.flash ? 1 : 0]);
         } else if (w.type === 'shiftbar' || w.type === 'revarc') {
             const rpm = this._raw('rpm');
@@ -4296,7 +4327,7 @@ class HudApp {
             const key = q + (this.flash ? 'f' : '');
             if (!force && key === x.last) return;
             x.last = key;
-            x.c.uniform(x.ref, 'u_value', [q]);
+            this._su(x, 'u_value', [q]);
             x.c.uniform(x.ref, 'u_flash', [this.flash ? 1 : 0]);
         } else if (w.type === 'arc' || w.type === 'meter') {
             // a meter with a "slot" (Dyno) shows the bar of whatever sensor that readout slot shows (TILE_BAR)
@@ -4323,7 +4354,7 @@ class HudApp {
             const key = q + '|' + pk;
             if (!force && key === x.last) return;
             x.last = key;
-            x.c.uniform(x.ref, 'u_value', [q]);
+            this._su(x, 'u_value', [q]);
             if (w.peak) x.c.uniform(x.ref, 'u_peak', [pk > q ? pk : -1]);
         } else if (w.type === 'sdash') {
             const us = this.setting('units') === 'us';
@@ -4346,10 +4377,10 @@ class HudApp {
             if (!force && key === x.last) return;
             x.last = key;
             if (w.road) x.c.uniform(x.ref, 'u_road', [w.road[0], w.road[1], vals[4], 1]);
-            x.c.uniform(x.ref, 'u_speed', [vals[0]]);
-            x.c.uniform(x.ref, 'u_rpm', [vals[1]]);
-            x.c.uniform(x.ref, 'u_fuel', [vals[2]]);
-            x.c.uniform(x.ref, 'u_oil', [vals[3]]);
+            this._su(x, 'u_speed', [vals[0]]);
+            this._su(x, 'u_rpm', [vals[1]]);
+            this._su(x, 'u_fuel', [vals[2]]);
+            this._su(x, 'u_oil', [vals[3]]);
         } else if (w.type === 'e36needles') {
             // the needles: each dial's value read off its traced scale ([value, angle] pairs); no data parks it on its pin.
             // Each follows its angle with inertia (e36.Needle), the rev needle from the unfiltered rpm: the follower is
@@ -4404,7 +4435,7 @@ class HudApp {
             const key = [isNum(rpm) ? q(rpm / VDASH_RPM) : 0].concat(rv, bv, [on, pv, this.setting('mapUp') ? 1 : 0]).join('|');
             if (!force && key === x.last) return;
             x.last = key;
-            x.c.uniform(x.ref, 'u_tachA', [T[4], T[5], T[6], isNum(rpm) ? q(rpm / VDASH_RPM) : 0]);
+            this._su(x, 'u_tachA', [T[4], T[5], T[6], isNum(rpm) ? q(rpm / VDASH_RPM) : 0]);
             const ru = [], bu = [];
             rings.forEach((g, i) => ru.push(g ? g.cx - w.x : 0, g ? g.cy - w.y : 0, g ? g.r : 0, rv[i]));
             // the bars sit under the map window: gone while the map shows
@@ -4423,10 +4454,10 @@ class HudApp {
             const key = vals.join('|');
             if (!force && key === x.last) return;
             x.last = key;
-            x.c.uniform(x.ref, 'u_speed', [vals[0]]);
-            x.c.uniform(x.ref, 'u_rpm', [vals[1]]);
-            x.c.uniform(x.ref, 'u_fuel', [vals[2]]);
-            x.c.uniform(x.ref, 'u_oil', [vals[3]]);
+            this._su(x, 'u_speed', [vals[0]]);
+            this._su(x, 'u_rpm', [vals[1]]);
+            this._su(x, 'u_fuel', [vals[2]]);
+            this._su(x, 'u_oil', [vals[3]]);
         } else if (w.type === 'aview') {
             const us = this.setting('units') === 'us';
             const sp = this._raw('speed'), rpm = this._raw('rpm');
@@ -4459,7 +4490,7 @@ class HudApp {
             };
             const svL = arcAt(vals[0], w.ticksL), svR = arcAt(vals[1], w.ticksR), npL = pathAt(svL), npR = pathAt(svR);
             x.c.uniform(x.ref, 'u_sv', [svL, svR]);
-            x.c.uniform(x.ref, 'u_np', [npL[0], npL[1], npR[0], npR[1]]);
+            this._su(x, 'u_np', [npL[0], npL[1], npR[0], npR[1]]);
             x.c.uniform(x.ref, 'u_sred', [arcAt(vals[2], w.ticksR)]);
         } else if (w.type === 'cview') {
             // the gauge's value -> an arc length of its line through the numbers' own positions (not evenly spaced in value)
@@ -4483,7 +4514,7 @@ class HudApp {
             const key = vals.join('|');
             if (!force && key === x.last) return;
             x.last = key;
-            x.c.uniform(x.ref, 'u_val', [vals[0], vals[1], 0, 0]);
+            this._su(x, 'u_val', [vals[0], vals[1], 0, 0]);
         } else if (w.type === 'lgauge') {
             // the band's cut: the value -> a row through the numbers' own positions (not evenly spaced in value); the bar's lit part
             const rows = (tbl, v) => {
@@ -4515,7 +4546,7 @@ class HudApp {
             const q = Math.round(v * 500) / 500;
             if (!force && q === x.last) return;
             x.last = q;
-            x.c.uniform(x.ref, 'u_a', [w.start, pick(w.sweep), q, w.redFrom === undefined || w.redFrom === null ? 2 : w.redFrom]);
+            this._su(x, 'u_a', [w.start, pick(w.sweep), q, w.redFrom === undefined || w.redFrom === null ? 2 : w.redFrom]);
         } else if (w.type === 'mband') {
             const rpm = this._raw('rpm');
             const v = isNum(rpm) ? Math.min(1, Math.max(0, rpm / 8000)) : 0;
@@ -4557,7 +4588,7 @@ class HudApp {
             const q = Math.round(v * 200) / 200, key = q + '|' + pk;
             if (!force && key === x.last) return;
             x.last = key;
-            x.c.uniform(x.ref, 'u_s2', [s.cells, s.slant, s.gap, q]);
+            this._su(x, 'u_s2', [s.cells, s.slant, s.gap, q]);
             x.c.uniform(x.ref, 'u_s3', [s.orange, s.magenta, pk > q ? pk : 0, 0]);
         } else if (w.type === 'gaugemask') {
             const raw = this._raw(w.signal), mn = w.min === undefined ? 0 : w.min, mx = w.max === undefined ? 100 : w.max;
@@ -4589,7 +4620,7 @@ class HudApp {
             if (!force && q === x.last) return;
             x.last = q;
             const d = w.dial;
-            x.c.uniform(x.ref, 'u_s', [d.start, d.sweep, q, d.red === undefined ? 2 : d.red]);
+            this._su(x, 'u_s', [d.start, d.sweep, q, d.red === undefined ? 2 : d.red]);
         } else if (w.type === 'neonlamp') {
             // the glow breathes: seconds in steps of 1 / "fps" (6), wrapping every 20 minutes
             const q = Math.floor(now / 1000 * (w.fps || 4)) / (w.fps || 4) % 1200;
@@ -4601,13 +4632,13 @@ class HudApp {
             const q = Math.round((isNum(raw) ? Math.min(1, Math.max(0, (raw - mn) / (mx - mn))) : 0) * 200) / 200;
             if (!force && q === x.last) return;
             x.last = q;
-            x.c.uniform(x.ref, 'u_n', [Math.min(32, w.poly.length), q, 0, 0]);
+            this._su(x, 'u_n', [Math.min(32, w.poly.length), q, 0, 0]);
         } else if (w.type === 'musiccard') {
             const pr = this._raw('mediaPct'), v = Math.round(Math.min(1, Math.max(0, isNum(pr) ? pr / 100 : 0)) * 300) / 300;
             if (!force && v === x.last) return;
             x.last = v;
             const k = w.card;
-            x.c.uniform(x.ref, 'u_bar', [k.bar[0] - w.x, k.bar[1] - w.x, k.bar[2] - w.y, v]);
+            this._su(x, 'u_bar', [k.bar[0] - w.x, k.bar[1] - w.x, k.bar[2] - w.y, v]);
         } else if (w.type === 'speedarc') {
             const us = this.setting('units') === 'us', pick = (v) => (v && typeof v === 'object' ? (us ? v.us : v.metric) : v);
             let raw = this._raw(w.signal);
@@ -4619,7 +4650,7 @@ class HudApp {
             const q = Math.round(x.glide * 400) / 400, tt = Math.floor(now / 1000 * 6) / 6 % 1200, key = q + '|' + tt;
             if (!force && key === x.last) return;
             x.last = key;
-            x.c.uniform(x.ref, 'u_a', [w.arc.start, w.arc.sweep, q, tt]);
+            this._su(x, 'u_a', [w.arc.start, w.arc.sweep, q, tt]);
         } else if (w.type === 'radar') {
             const rpm = this._raw('rpm'), pw = this._raw('powerPct');
             const v = Math.round(Math.min(1, Math.max(0, isNum(rpm) ? rpm / (w.rpmMax || 10000) : 0)) * 400) / 400, ld = Math.round(Math.min(1, Math.max(0, isNum(pw) ? pw / 100 : 0)) * 100) / 100;
@@ -4650,12 +4681,12 @@ class HudApp {
             const ex = Math.round((a[1] + (b[1] - a[1]) * f) * 2) / 2;
             if (!force && ex === x.last) return;
             x.last = ex;
-            x.c.uniform(x.ref, 'u_a', [ex, w.rail - w.y, w.edge[0] - w.y, w.edge[1] - w.y]);
+            this._su(x, 'u_a', [ex, w.rail - w.y, w.edge[0] - w.y, w.edge[1] - w.y]);
         } else if (w.type === 'segarc') {
             const rpm = this._raw('rpm'), q = Math.round((isNum(rpm) ? Math.max(0, rpm) / 1000 : 0) * 100) / 100;
             if (!force && q === x.last) return;
             x.last = q;
-            x.c.uniform(x.ref, 'u_rv', [q]);
+            this._su(x, 'u_rv', [q]);
         } else if (w.type === 'gdial') {
             const us = this.setting('units') === 'us';
             const pick = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? (us ? v.us : v.metric) : v);
@@ -4668,8 +4699,8 @@ class HudApp {
             if (!force && key === x.last) return;
             x.last = key;
             const rb = w.redBand || [0, 0];
-            x.c.uniform(x.ref, 'u_a', [w.start, w.sweep, q, w.tail]);
-            x.c.uniform(x.ref, 'u_gv', [ql, rb[0], rb[1], w.needle.length]);
+            this._su(x, 'u_a', [w.start, w.sweep, q, w.tail]);
+            this._su(x, 'u_gv', [ql, rb[0], rb[1], w.needle.length]);
         } else if (w.type === 'wdial') {
             const us = this.setting('units') === 'us';
             const pick = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? (us ? v.us : v.metric) : v);
@@ -4678,7 +4709,7 @@ class HudApp {
             const q = Math.round(v * 500) / 500;
             if (!force && q === x.last) return;
             x.last = q;
-            x.c.uniform(x.ref, 'u_a', [w.start, w.sweep, q, w.needleLength]);
+            this._su(x, 'u_a', [w.start, w.sweep, q, w.needleLength]);
         } else if (w.type === 'wgauge') {
             const nd = w.needle, raw = this._raw(nd.signal);
             const v = isNum(raw) ? Math.min(1, Math.max(0, (raw - nd.min) / (nd.max - nd.min))) : 0;
@@ -4692,7 +4723,7 @@ class HudApp {
             const q = Math.round(v * 300) / 300;
             if (!force && q === x.last) return;
             x.last = q;
-            x.c.uniform(x.ref, 'u_a', [w.start, w.sweep, q, w.needle.outer]);
+            this._su(x, 'u_a', [w.start, w.sweep, q, w.needle.outer]);
         } else if (w.type === 'mdash') {
             const vals = x.gauges.map(([u, G]) => {
                 const v = G.signal ? this._raw(G.signal) : null;
@@ -4715,7 +4746,7 @@ class HudApp {
             const key = Math.round(v * 600) + '|' + sp.now;
             if (!force && key === x.last) return;
             x.last = key;
-            x.c.uniform(x.ref, 'u_value', [v]);
+            this._su(x, 'u_value', [v]);
             x.c.uniform(x.ref, 'u_shiftNow', [sp.now ? 1 : 0]);
         } else if (w.type === 'segbar') {
             const v = this._raw(w.signal);
@@ -4730,7 +4761,7 @@ class HudApp {
             const key = v + '|' + sp.rpm + '|' + peak + '|' + sp.now;
             if (!force && key === x.last) return;
             x.last = key;
-            x.c.uniform(x.ref, 'u_value', [v]);
+            this._su(x, 'u_value', [v]);
             x.c.uniform(x.ref, 'u_shift', [sp.rpm]);
             x.c.uniform(x.ref, 'u_peak', [peak]);
             x.c.uniform(x.ref, 'u_shiftNow', [sp.now ? 1 : 0]);

@@ -2832,6 +2832,13 @@
       "hidden": true
     },
     {
+      "key": "smoothNeedles",
+      "label": "Smooth needles (the cluster moves them between updates)",
+      "type": "bool",
+      "default": true,
+      "hidden": true
+    },
+    {
       "key": "batteryKwh",
       "label": "Battery size (usable, for the charging estimate)",
       "type": "choice",
