@@ -384,6 +384,7 @@ const CCM_LASTING = [275], CCM_LASTING_MS = 12000;     // messages that stay lis
 const CURTAIN_CONN = 4;          // the connection after the layout's own four (MAX_CONN; named <app id>_5)
 const CURTAIN_IN_MS = 180, CURTAIN_OUT_MS = 350, CURTAIN_SETTLE_MS = 250, CURTAIN_ZEIGER_MS = 1500, CURTAIN_MAX_MS = 5000;
 const CURTAIN_COLOR = [0.35, 0.62, 1.0];
+const CURTAIN_H = 660;            // px from the top: above BMW's bottom strip
 // _su: a needle or bar played by the renderer between our updates (smoothNeedles)
 const WELCOME_MS = [700, 150, 800];       // _welcome: up, at the end, back down (ms)
 const SMOOTH_MIN_MS = 40, SMOOTH_MAX_MS = 160, SMOOTH_LAG_MS = 16;
@@ -2430,7 +2431,9 @@ class HudApp {
     _curtainUp() {
         const old = this.curtain;
         if (old) { clearTimeout(old.dropT); clearTimeout(old.checkT); if (old.ref) old.c.drop(old.ref); }
-        const c = this._clientAt(CURTAIN_CONN), [w, h] = this.size;
+        // it ends above BMW's strip (as Zeiger's curtain since 1.3.2): covering BMW's gear letter makes the KOMBI draw its black
+        // boxes, which then stay
+        const c = this._clientAt(CURTAIN_CONN), w = this.size[0], h = Math.min(this.size[1], CURTAIN_H);
         const ref = c.effect({ target: this.target, klass: 'alert', z: 99, x: 0, y: 0, w, h, fs: shaders.loader, time: true });
         this.curtain = { c, ref, at: Date.now(), pending: null, built: 0, checkT: null, dropT: null, leaving: false };
         if (!ref) { this.curtain = null; return; }
