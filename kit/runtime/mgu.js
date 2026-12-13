@@ -583,7 +583,7 @@ async function runInner(impl) {
          * when the GPU renderer shows it, else about `fps` times a second.
          */
         loop(stateName, fps, fn) {
-            let timer = null, on = false, running = false, frames = 0, spent = 0;
+            let timer = null, on = false, running = false, frames = 0, spent = 0, holdUntil = 0;
             const gpuOn = () => display.active(stateName);
             const tick = async () => {
                 timer = null;
@@ -607,15 +607,25 @@ async function runInner(impl) {
             const schedule = (dt) => {
                 if (!on || timer !== null || running) return;
                 if (gpuOn()) {
-                    // the renderer sends a tick when it can take the next frame; if this frame was
-                    // not sent (unchanged), look again shortly
-                    // (a tick normally follows a sent frame; 250 ms is the safety net if none comes)
-                    timer = setTimeout(tick, display.gpu.waiting ? 250 : 16);
+                    // the renderer sends a tick when it can take the next frame (a tick normally follows a sent
+                    // frame; 250 ms is the safety net if none comes). The app's other work (a cluster theme's
+                    // updates) runs on this thread too: on the car a page frame took 184 ms, and drawn back to back
+                    // they left the cluster 5 updates a second of the 12.5 asked (Dec 13 2026). So the next frame
+                    // waits at least twice what this one took (the page gets a third of the thread at most), and a
+                    // frame that came out the same as the last (nothing on the page moved, not sent) waits at least
+                    // the loop's own rate and eight times what it took, up to 2 s (the renderer gets the last frame again each second meanwhile). A tap or a change (kick)
+                    // still draws at once.
+                    const hold = display.unchanged ? Math.min(2000, Math.max(1000 / fps, 8 * (dt || 0))) : 2 * (dt || 0);
+                    holdUntil = Date.now() + hold;
+                    timer = setTimeout(tick, display.unchanged ? hold : Math.max(hold, display.gpu.waiting ? 250 : 16));
                 } else timer = setTimeout(tick, Math.max(15, 1000 / fps - (dt || 0)));
             };
             display.onTick(() => {
-                // a tick from the renderer, or the renderer went away (then back to the timer)
+                // a tick from the renderer, or the renderer went away (then back to the timer); within the
+                // pause after the last frame (schedule) the frame waits for its end
                 if (!on || running) return;
+                const wait = holdUntil - Date.now();
+                if (wait > 0 && gpuOn()) { if (timer !== null) clearTimeout(timer); timer = setTimeout(tick, wait); return; }
                 if (timer !== null) { clearTimeout(timer); timer = null; }
                 if (gpuOn()) tick(); else schedule(0);
             });

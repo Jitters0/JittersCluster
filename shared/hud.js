@@ -387,7 +387,7 @@ const CURTAIN_COLOR = [0.35, 0.62, 1.0];
 const CURTAIN_H = 660;            // px from the top: above BMW's bottom strip
 // _su: a needle or bar played by the renderer between our updates (smoothNeedles)
 const WELCOME_MS = [700, 150, 800];       // _welcome: up, at the end, back down (ms)
-const SMOOTH_MIN_MS = 40, SMOOTH_MAX_MS = 160, SMOOTH_LAG_MS = 16;
+const SMOOTH_MIN_MS = 40, SMOOTH_MAX_MS = 320, SMOOTH_LAG_MS = 16;   // max: an update late by a page frame (on the car 184 ms) still lands on a needle that is moving
 const LAYER_BUDGET = 8;          // cluster-render's limit per client connection (CompositorLimits.per_client; confirmed on the car Nov 5 2026)
 const MAX_CONN = 4;              // connections a layout may ask for ("conn"): 32 layers service-wide / 8 per connection
 // The map (Waze on Cluster, 1088x480) where "start panel" put it on the panel, BMW's own map view (the calibration
@@ -422,6 +422,7 @@ const HEAVY_TICK = { alpina: 125, concept: 125, live: 125, e46: 100, glass: 100,
 const NEEDLE_W = 28;             // 1/s: a steady sweep trails the value by 2 / 28 s (71 ms)
 const PATH_KEEP = 0.06;          // s
 const PATH_AHEAD = 0.07;         // s: then on to where the needle will be by then
+const PATH_COAST = 0.25, PATH_COAST_K = 0.5;   // s, and of its speed: then on a little further, for an update that comes late (e36.nextPath)
 function mono() { const t = process.hrtime(); return t[0] * 1000 + t[1] / 1e6; }
 const TEXT_MS = 200;             // text re-draws at most 5 times a second (what BMW's own readouts do)
 const TARGET_SIZES = { hud: [800, 480], panel: [1920, 720] };
@@ -1123,7 +1124,12 @@ class HudApp {
             const w0 = mono();
             this._guard('tick', () => this._tick());
             if (this.tickStats) { const wd = mono() - w0; this.tickStats.work += wd; this.tickStats.workMax = Math.max(this.tickStats.workMax, wd); }
-            this.tickTimer = setTimeout(tickLoop, Math.max(TICK_RATES[this.setting('updateRate')] || TICK_MS, HEAVY_TICK[this.activeName] || 0));
+            // on a fixed beat (each update planned one period after the last plan, not after the last update ended), so
+            // the update's own time and a late timer don't add up: 11.8 a second came of 12.5 asked that way. Behind by
+            // more than a period (the thread was held up), the beat starts again from now.
+            const period = Math.max(TICK_RATES[this.setting('updateRate')] || TICK_MS, HEAVY_TICK[this.activeName] || 0), now = mono();
+            this.tickPlan = this.tickPlan && now - this.tickPlan < period ? this.tickPlan + period : now + period;
+            this.tickTimer = setTimeout(tickLoop, Math.max(0, this.tickPlan - now));
         };
         this.tickTimer = setTimeout(tickLoop, TICK_MS);
         // Auto theme: check for sunrise / sunset once a minute; the status line too
@@ -4468,7 +4474,7 @@ class HudApp {
                 const a = d ? e36.frac(val(d.signal), i === R.dial && R.map ? R.map : d.map) : 0;
                 const to = d ? (a === null ? d.rest : a) : 0;
                 x.ndl[i].step(to, now);
-                return e36.nextPath(x.path && x.path[i], ts, PATH_KEEP, PATH_AHEAD, x.ndl[i].ahead(to, (PATH_KEEP + PATH_AHEAD) * 1000));
+                return e36.nextPath(x.path && x.path[i], ts, PATH_KEEP, PATH_AHEAD, x.ndl[i].ahead(to, (PATH_KEEP + PATH_AHEAD) * 1000), { coast: PATH_COAST, k: PATH_COAST_K });
             });
             // the economy needle: the M3's oil temperature (its scale in F on the mph face), or the economy estimated
             // from the engine's power (shared/e36.js): the car has no fuel-flow signal
@@ -4621,7 +4627,7 @@ class HudApp {
                 // renderer's version (the M Dials' needles stepped at our 12 updates a second on the car, Dec 13 2026)
                 const tm = mono();
                 if (!isNum(x.t0)) x.t0 = tm;
-                const P = e36.nextPath(x.path, (tm - x.t0) / 1000, PATH_KEEP, PATH_AHEAD, q);
+                const P = e36.nextPath(x.path, (tm - x.t0) / 1000, PATH_KEEP, PATH_AHEAD, q, { coast: PATH_COAST, k: PATH_COAST_K, lo: 0, hi: 1 });
                 if (!force && q === x.last && x.path && x.path.a.every((a) => a === q)) return;
                 x.last = q; x.path = P;
                 x.c.uniform(x.ref, 'u_pt', [P.t[0] % 3600, P.t[1], P.t[2], Math.max(1e-3, P.t[3])].map((t) => Math.round(t * 1e4) / 1e4));

@@ -118,8 +118,23 @@ function pathAt(P, t) {
 
 /** The next path, made at t (s): the one before (`prev`, the last sent) kept as it was for `keep` s, so whenever within
  *  that the renderer takes the new one up the needle goes on without a jump; then straight on to `to` in `ahead` s
- *  more. Without one before: still at `to` (the first, or after the layer was attached again). */
-function nextPath(prev, t, keep, ahead, to) {
+ *  more. Without one before: still at `to` (the first, or after the layer was attached again).
+ *  With opts.coast (s) the last key goes on past `to` for that long at opts.k (0..1) of the speed it arrived with
+ *  (clamped to opts.lo..opts.hi): when the next update comes late (the app's thread held up, a page frame on the car)
+ *  the needle is still moving, more slowly, instead of standing for the rest of the gap; a timely one takes over from
+ *  where it is. The kept stretch then goes straight to where the one before is at `keep` (no knot inside it), which
+ *  frees the key: in a model of the car's updates (80 ms, a 194 ms hold every 1.5 s, or 5 a second) no frame stood
+ *  still while the value moved, against 41 of 330 (and 262 at 5 a second) before, with less lag (Dec 13 2026). */
+function nextPath(prev, t, keep, ahead, to, opts) {
+    const coast = opts && opts.coast > 0 ? opts.coast : 0;
+    if (coast) {
+        if (!prev) return { t: [t, keep, keep + ahead, keep + ahead + coast], a: [to, to, to, to] };
+        const a0 = pathAt(prev, t), a1 = pathAt(prev, t + keep);
+        let end = to + (to - a1) / Math.max(ahead, 1e-3) * coast * (isNum(opts.k) ? opts.k : 0.5);
+        if (isNum(opts.lo)) end = Math.max(opts.lo, end);
+        if (isNum(opts.hi)) end = Math.min(opts.hi, end);
+        return { t: [t, keep, keep + ahead, keep + ahead + coast], a: [a0, a1, to, end] };
+    }
     if (!prev) return { t: [t, keep, keep + ahead, keep + ahead], a: [to, to, to, to] };
     const pts = [[0, pathAt(prev, t)]];
     let knot = null;          // the one before's own turn within the kept stretch, if any (the latest)
