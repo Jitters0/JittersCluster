@@ -2156,6 +2156,8 @@ class HudApp {
         switch (tok) {
             case 'u:pressure': return usP ? 'psi' : 'bar';
             case 'odo': { const v = this.odoKm; return isNum(v) ? fix(us ? v * 0.621371 : v, 0) : '--'; }        // the car's total distance, when something reads it (nothing does yet: --)
+            case 'odoPad': { const v = this.odoKm; return isNum(v) ? fix(us ? v * 0.621371 : v, 0).padStart(5, '0') : '-----'; }        // as the M5's strip: 02164
+            case 'tripPad': { const v = this.tripKm; return isNum(v) ? fix(us ? v * 0.621371 : v, 1).padStart(6, '0') : '0000.0'; }        // and 0016.1
             case 'tripDist': { const v = this.tripKm; return isNum(v) ? fix(us ? v * 0.621371 : v, 1) : '--'; }        // this drive's distance (since the app started)
             case 'tyreAvg': {        // the four tyres' mean pressure (the Live Cockpit's strip)
                 const vs = ['FL', 'FR', 'RL', 'RR'].map((c) => this._tyre('p', c)).filter(isNum);
@@ -3183,7 +3185,7 @@ class HudApp {
             const ac = Array.isArray(w.center) ? [w.center[0] - w.x, w.center[1] - w.y] : [w.w / 2, w.h / 2];
             c.uniform(ref, 'u_c', [ac[0], ac[1], w.radius, w.hub]);
             c.uniform(ref, 'u_a', [w.start, pick(w.sweep), 0, w.redFrom === undefined || w.redFrom === null ? 2 : w.redFrom]);
-            c.uniform(ref, 'u_t', [pick(w.majors), w.minors, w.tickLen[0], w.tickLen[1]]);
+            c.uniform(ref, 'u_t', [pick(w.majors), pick(w.minors), w.tickLen[0], w.tickLen[1]]);
             c.uniform(ref, 'u_n', w.needle);
             c.uniform(ref, 'u_tc', rgb(w.tickColor));
             c.uniform(ref, 'u_nc', rgb(w.needleColor));
@@ -4245,11 +4247,16 @@ class HudApp {
                 font = f;
             }
             if (w.vcenter) offsetY += Math.round((w.h - textRaster.loadFont(font).metrics.cellHeight) / 2);      // "vcenter": the text in the middle of a taller box (a number to turn about its centre)
-            const buf = textRaster.drawText(w.w, w.h, s, {
+            const topts = {
                 font, offsetY, color: color(this.theme, role), align: w.align, spacing: w.spacing,
                 color2: w.color2 && role !== 'hot' ? color(this.theme, w.color2) : null,
                 glow: w.glow ? this.theme.glow : 0,
-            });
+            };
+            // "bend" { center [x, y] (target px), radius, angle, w, h }: the text laid out flat in a w x h box, then bent round that
+            // circle into the widget's box, reading clockwise with the tops outward (the M Dials' km/h and 1/min x 1000)
+            const bd = w.bend;
+            const buf = bd ? textRaster.tint(textRaster.bend(textRaster.mask(bd.w, bd.h, s, { ...topts, align: 'center' }), bd.w, bd.h, w.w, w.h,
+                bd.center[0] - w.x, bd.center[1] - w.y, bd.radius, bd.angle), w.w, w.h, topts) : textRaster.drawText(w.w, w.h, s, topts);
             if (w.lead && s) this._leadIcon(buf, w, s, font, color(this.theme, role));
             this._blitDiff(x, w.angle ? textRaster.rotate(buf, w.w, w.h, w.angle) : buf);      // "angle": turned clockwise about the box's centre (a number on a dial)
         } else if (w.type === 'lamp') {

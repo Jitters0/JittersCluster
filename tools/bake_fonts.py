@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bake the HUD's bitmap font atlases from the TTFs in tools/fonts-src/ (Barlow, Michroma, Orbitron, DSEG7, Outfit, Saira).
+"""Bake the HUD's bitmap font atlases from the TTFs in tools/fonts-src/ (Barlow, Michroma, Orbitron, DSEG7, Outfit, Russo One, Titillium Web).
 
     UV_CACHE_DIR=... uv run --no-project --with pillow python tools/bake_fonts.py [app_id ...]
 
@@ -53,13 +53,15 @@ CLUSTER_FONTS = [
     ('head', 'BarlowCondensed-SemiBold.ttf', 24, UPPER + DIGITS + '/°%>·.: -'),
     ('scale', 'BarlowCondensed-SemiBold.ttf', 30, DIGITS),
     ('badge', 'BarlowCondensed-SemiBold.ttf', 30, UPPER + LOWER + DIGITS + ' -'),   # the model badge (shared/badges.js)
-    # M Dials (the M5 F90's cluster): Saira (SIL OFL) bold and a little wide, the nearest open face to BMW's own: its scale
-    # numbers, the speed in the middle of the left dial, the small print, the gear
-    ('m5_num', 'Saira[wdth,wght].ttf', 41, DIGITS, 0, [700, 100], None, '', True),
-    ('m5_speed', 'Saira[wdth,wght].ttf', 56, DIGITS + '-', 0, [700, 112]),
-    ('m5_lab', 'Saira[wdth,wght].ttf', 24, UPPER + LOWER + DIGITS + ' ./+-:°', 0, [600, 100]),
-    ('m5_gearb', 'Saira[wdth,wght].ttf', 100, 'PRNDSM-' + DIGITS, 0, [650, 112]),
-    ('m5_val', 'Saira[wdth,wght].ttf', 32, DIGITS + ' .:+-°C', 0, [700, 100]),
+    # M Dials (the M5 F90's cluster), both SIL OFL, the nearest open faces to BMW's own (which can't be shipped): Russo One,
+    # heavy and squared, for the scale numbers, the speed and the gear; Titillium Web Bold, narrow, for the small print and the strip
+    ('m5_num', 'RussoOne-Regular.ttf', 31, DIGITS, 0, None, None, '', True, 1.2),
+    ('m5_rnum', 'RussoOne-Regular.ttf', 42, '12345678', 0, None, None, '', True, 1.15),   # the rev dial's single digits are bigger
+    ('m5_speed', 'RussoOne-Regular.ttf', 46, DIGITS + '-', 0, None, None, '', False, 1.3),
+    ('m5_gearb', 'RussoOne-Regular.ttf', 78, 'PRNDSM-' + DIGITS),
+    ('m5_lab', 'TitilliumWeb-Bold.ttf', 26, UPPER + LOWER + DIGITS + ' ./+-:°'),
+    ('m5_small', 'TitilliumWeb-Bold.ttf', 21, LOWER + DIGITS + ' ./x'),          # km/h, mph and 1/min x 1000 along the dials
+    ('m5_val', 'TitilliumWeb-Bold.ttf', 38, DIGITS + ' .:+-°C'),
     # M: the wide squared numbers (Michroma, SIL OFL) and Barlow for the small print
     ('m_num', 'Orbitron[wght].ttf', 36, DIGITS, 0, 'Black', {'0': 'O'}),
     ('m_gear', 'Orbitron[wght].ttf', 125, 'PRNDSM-' + DIGITS, 3, 'Black', {'0': 'O'}),
@@ -128,14 +130,15 @@ PAD = 2
 ATLAS_W = 1024
 
 
-def bake(out, name, file, size, chars, stroke=0, weight=None, subs=None, tuck='', prop=False):
+def bake(out, name, file, size, chars, stroke=0, weight=None, subs=None, tuck='', prop=False, sx=1.0):
     """stroke: px of extra weight round every glyph (Michroma has one weight). weight: a named instance of a
     variable font (Orbitron: Regular .. Black), for the M theme's squared BMW-style gear, speed and numbers.
     subs: {char: glyph drawn for it} (Orbitron's zero is slashed; the M8's is plain, so its O stands in).
     tuck: characters added to a font after layouts were built on its cell height (° on value / y_val, Nov 7 2026):
-    they don't count towards the cell, and one that rises above it is drawn lower so its top meets the cell's."""
+    they don't count towards the cell, and one that rises above it is drawn lower so its top meets the cell's.
+    sx: the glyphs drawn this much wider than the face's own (the M5's numbers are wider than any open face's)."""
     font = ImageFont.truetype(os.path.join(SRC, file), size)
-    if isinstance(weight, (list, tuple)): font.set_variation_by_axes(list(weight))     # axes in the font's order (Saira: weight, width)
+    if isinstance(weight, (list, tuple)): font.set_variation_by_axes(list(weight))     # axes in the font's order (e.g. weight, width)
     elif weight: font.set_variation_by_name(weight)
     subs = subs or {}
     glyph = lambda c: subs.get(c, c)
@@ -146,18 +149,21 @@ def bake(out, name, file, size, chars, stroke=0, weight=None, subs=None, tuck=''
     drop = {c: max(0, top - boxes[c][1]) for c in tuck if c in boxes}
     height = bottom - top + 2 * PAD
     # prop: the digits keep their own widths (a scale's fixed numbers, the M5's "210"), not one shared advance
-    tab = 0 if prop else (max(font.getlength(glyph(d)) for d in DIGITS if d in chars) + 2 * stroke) if any(d in chars for d in DIGITS) else 0
+    tab = 0 if prop else (max(font.getlength(glyph(d)) for d in DIGITS if d in chars) + 2 * stroke) * sx if any(d in chars for d in DIGITS) else 0
 
     cells = []
     for c in chars:
         adv = font.getlength(glyph(c)) + (2 * stroke if c != ' ' else 0)
         if c == ' ':
-            cells.append((c, None, 0, round(adv if adv else size * 0.25)))
+            cells.append((c, None, 0, round((adv if adv else size * 0.25) * sx)))
             continue
         l, _, r, _ = boxes[c]
         w = r - l + 2 * PAD
         img = Image.new('L', (w, height), 0)
         ImageDraw.Draw(img).text((PAD - l, PAD - top + drop.get(c, 0)), glyph(c), font=font, fill=255, anchor='ls', stroke_width=stroke, stroke_fill=255)
+        if sx != 1.0:
+            img = img.resize((max(1, round(w * sx)), height), Image.LANCZOS)
+            l, adv = l * sx, adv * sx
         shift = (tab - adv) / 2 if c in DIGITS and tab else 0
         cells.append((c, img, round(l - PAD + shift), round(tab if c in DIGITS and tab else adv)))
 

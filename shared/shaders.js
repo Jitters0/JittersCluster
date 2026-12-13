@@ -2702,7 +2702,7 @@ void main() {
     float ringOn = u_sh.w > 0.5 ? step(rel0, u_a.y) : 1.0;           // an arc dial's inner ring only runs along the scale
     vec3 ringCol = u_tc * 0.55;
     float ringA = 0.6;
-    if (u_r.w > 0.5) {                                                // the M5's inner ring: a glossy grey band, cut by thin gaps at every number
+    if (u_r.w > 0.5 && u_m5.x < 0.5) {                               // the M5's inner ring (before Dec 13): a glossy grey band, cut by thin gaps at every number
         float segSpan = u_a.y / u_r.w;
         float fr = fract(rel0 / segSpan);
         float gapPx = min(fr, 1.0 - fr) * segSpan * 0.0174533 * r;
@@ -2710,6 +2710,17 @@ void main() {
         float lit = clamp(0.5 - q.y / (2.0 * ir), 0.0, 1.0);
         ringCol = vec3(0.58, 0.62, 0.66) * mix(0.22, 0.9, lit * lit);
         ringA = 0.95;
+    }
+    if (u_m5.x > 0.5 && u_r.w > 0.5) {                               // the M5 F90's inner ring: a thin bright line, a grey one just outside it, and a short
+        float ringEnd = smoothstep(u_a.y + 1.5, u_a.y, rel0);         // red mark across both at every number
+        col.rgb = mix(col.rgb, vec3(0.80, 0.86, 0.92), cov(abs(r - ir) - 0.8) * ringEnd);
+        col.rgb = mix(col.rgb, vec3(0.30, 0.33, 0.37), cov(abs(r - ir - 5.0) - 0.7) * ringEnd);
+        float seg = u_a.y / max(u_t.x, 1.0);
+        float k = floor(rel0 / seg + 0.5);
+        float dk = abs(rel0 - k * seg) * 0.0174533 * r;
+        float mark = cov(dk - 1.3) * step(ir - 1.5, r) * step(r, ir + 10.0) * step(k, u_t.x + 0.1) * step(rel0, u_a.y + 2.0);
+        col.rgb = mix(col.rgb, u_nc, mark);
+        ringOn = 0.0;
     }
     col.rgb = mix(col.rgb, ringCol, cov(abs(r - ir) - u_r.y) * ringA * ringOn);
     // the M5's lit trail: the band between the inner ring and the ticks glows in the needle's red from the start of the scale to the
@@ -2727,7 +2738,7 @@ void main() {
     float ang = degrees(atan(q.x, -q.y));
     float rel = mod(ang - u_a.x + 720.0, 360.0);
     float sweep = u_a.y;
-    if (rel <= sweep + 1.5 && r > R - bw - 4.0 - u_t.z && r < R - bw) {
+    if (rel <= sweep + 1.5 && r > R - bw - 6.0 - u_t.z && r < R - bw + 1.0) {
         float steps = u_t.x * (u_t.y + 1.0);
         float f = clamp(rel / sweep, 0.0, 1.0) * steps;
         float nearest = floor(f + 0.5);
@@ -2740,9 +2751,23 @@ void main() {
         float on = cov(dPx - (major ? 1.7 : 1.0)) * cov(inner - r) * cov(r - (R - bw - 2.0)) ;
         // the tick lies between inner and R - bw - 2
         float within = step(inner, r) * step(r, R - bw - 2.0);
-        vec3 tc = red || (!major && u_m5.x > 0.5) ? u_rc : u_tc;
+        vec3 tc = red ? u_rc : u_tc;
+        if (u_m5.x > 0.5) {
+            // the M5 F90: a number's tick is a short white bar grown out of the bezel, a little wider where it meets it; the ticks
+            // between are short dim dashes kept off the bezel
+            float outer = R - bw + 0.5;
+            float mi = major ? outer - len : outer - 5.0 - len;
+            float mo = major ? outer : outer - 5.0;
+            float k = clamp((r - mi) / max(mo - mi, 1.0), 0.0, 1.0);
+            float hw = major ? mix(1.5, 2.6, k) : 1.0;
+            within = step(mi, r) * step(r, mo);
+            tc = major ? tc : tc * (red ? 1.0 : 0.78);
+            col.rgb = mix(col.rgb, tc, cov(dPx - hw) * within);
+            col.a = max(col.a, cov(dPx - hw) * within);
+        } else {
         col.rgb = mix(col.rgb, tc, cov(dPx - (major ? 1.7 : 1.0)) * within);
         col.a = max(col.a, cov(dPx - 2.0) * within);
+        }
     }
     // the redline band along the scale's base
     if (u_a.w < 1.0) {
