@@ -27,6 +27,176 @@
       "holeRadius": 30
     },
     {
+      "id": "fuelg",
+      "type": "adial",
+      "class": "content",
+      "z": 2,
+      "x": 32,
+      "y": 382,
+      "w": 236,
+      "h": 236,
+      "signal": "fuel",
+      "min": 0,
+      "max": 1,
+      "radius": 112,
+      "hub": 12,
+      "start": 195,
+      "sweep": 120,
+      "majors": 2,
+      "minors": 1,
+      "tickLen": [
+        16,
+        8
+      ],
+      "needle": [
+        0.92,
+        22,
+        9,
+        4
+      ],
+      "redFrom": null,
+      "tickColor": [
+        244,
+        245,
+        250
+      ],
+      "needleColor": [
+        255,
+        28,
+        40
+      ],
+      "redColor": [
+        255,
+        40,
+        52
+      ],
+      "faceColor": [
+        0,
+        0,
+        0
+      ],
+      "faceEdge": [
+        0,
+        0,
+        0
+      ],
+      "ring": [
+        0.0,
+        0.0,
+        3.0,
+        1
+      ],
+      "bezelColor": [
+        250,
+        251,
+        255
+      ],
+      "finish": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shadow": [
+        0.0,
+        6.0,
+        5.0,
+        1.0
+      ],
+      "m5": [
+        1,
+        0.45,
+        14,
+        0
+      ],
+      "conn": 1
+    },
+    {
+      "id": "oilg",
+      "type": "adial",
+      "class": "content",
+      "z": 2,
+      "x": 1652,
+      "y": 382,
+      "w": 236,
+      "h": 236,
+      "signal": "oil",
+      "min": 150,
+      "max": 50,
+      "radius": 112,
+      "hub": 12,
+      "start": 45,
+      "sweep": 120,
+      "majors": 2,
+      "minors": 1,
+      "tickLen": [
+        16,
+        8
+      ],
+      "needle": [
+        0.92,
+        22,
+        9,
+        4
+      ],
+      "redFrom": null,
+      "tickColor": [
+        244,
+        245,
+        250
+      ],
+      "needleColor": [
+        255,
+        28,
+        40
+      ],
+      "redColor": [
+        255,
+        40,
+        52
+      ],
+      "faceColor": [
+        0,
+        0,
+        0
+      ],
+      "faceEdge": [
+        0,
+        0,
+        0
+      ],
+      "ring": [
+        0.0,
+        0.0,
+        3.0,
+        1
+      ],
+      "bezelColor": [
+        250,
+        251,
+        255
+      ],
+      "finish": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shadow": [
+        0.0,
+        6.0,
+        5.0,
+        1.0
+      ],
+      "m5": [
+        1,
+        0.45,
+        14,
+        0
+      ],
+      "conn": 2
+    },
+    {
       "id": "spd",
       "type": "adial",
       "class": "content",
@@ -49,7 +219,7 @@
         "us": 10,
         "metric": 11
       },
-      "minors": 2,
+      "minors": 1,
       "tickLen": [
         30,
         11
@@ -114,8 +284,8 @@
       ],
       "m5": [
         1,
-        0.9,
-        34,
+        0.45,
+        14,
         0
       ]
     },
@@ -136,7 +306,7 @@
       "start": 268.0,
       "sweep": 232.0,
       "majors": 8,
-      "minors": 4,
+      "minors": 1,
       "tickLen": [
         30,
         11
@@ -203,8 +373,8 @@
       ],
       "m5": [
         1,
-        0.9,
-        34,
+        0.45,
+        14,
         0
       ]
     },
@@ -212,9 +382,9 @@
       "id": "mph20",
       "type": "text",
       "z": 5,
-      "x": 274,
-      "y": 457,
-      "w": 64,
+      "x": 270,
+      "y": 458,
+      "w": 70,
       "h": 36,
       "text": "20",
       "font": "m5_num",
@@ -231,9 +401,9 @@
       "id": "mph40",
       "type": "text",
       "z": 5,
-      "x": 241,
+      "x": 236,
       "y": 372,
-      "w": 64,
+      "w": 70,
       "h": 36,
       "text": "40",
       "font": "m5_num",
@@ -250,9 +420,9 @@
       "id": "mph60",
       "type": "text",
       "z": 5,
-      "x": 245,
-      "y": 281,
-      "w": 64,
+      "x": 240,
+      "y": 280,
+      "w": 70,
       "h": 36,
       "text": "60",
       "font": "m5_num",
@@ -269,9 +439,9 @@
       "id": "mph80",
       "type": "text",
       "z": 5,
-      "x": 285,
-      "y": 199,
-      "w": 64,
+      "x": 280,
+      "y": 198,
+      "w": 70,
       "h": 36,
       "text": "80",
       "font": "m5_num",
@@ -288,9 +458,9 @@
       "id": "mph100",
       "type": "text",
       "z": 5,
-      "x": 341,
-      "y": 140,
-      "w": 90,
+      "x": 333,
+      "y": 138,
+      "w": 104,
       "h": 36,
       "text": "100",
       "font": "m5_num",
@@ -307,9 +477,9 @@
       "id": "mph120",
       "type": "text",
       "z": 5,
-      "x": 428,
-      "y": 114,
-      "w": 90,
+      "x": 421,
+      "y": 112,
+      "w": 104,
       "h": 36,
       "text": "120",
       "font": "m5_num",
@@ -326,9 +496,9 @@
       "id": "mph140",
       "type": "text",
       "z": 5,
-      "x": 519,
-      "y": 125,
-      "w": 90,
+      "x": 513,
+      "y": 123,
+      "w": 104,
       "h": 36,
       "text": "140",
       "font": "m5_num",
@@ -345,9 +515,9 @@
       "id": "mph160",
       "type": "text",
       "z": 5,
-      "x": 597,
-      "y": 172,
-      "w": 90,
+      "x": 592,
+      "y": 170,
+      "w": 104,
       "h": 36,
       "text": "160",
       "font": "m5_num",
@@ -364,9 +534,9 @@
       "id": "mph180",
       "type": "text",
       "z": 5,
-      "x": 650,
-      "y": 246,
-      "w": 90,
+      "x": 645,
+      "y": 245,
+      "w": 104,
       "h": 36,
       "text": "180",
       "font": "m5_num",
@@ -383,9 +553,9 @@
       "id": "mph200",
       "type": "text",
       "z": 5,
-      "x": 669,
+      "x": 664,
       "y": 335,
-      "w": 90,
+      "w": 104,
       "h": 36,
       "text": "200",
       "font": "m5_num",
@@ -402,9 +572,9 @@
       "id": "kmh30",
       "type": "text",
       "z": 5,
-      "x": 279,
-      "y": 464,
-      "w": 64,
+      "x": 275,
+      "y": 465,
+      "w": 70,
       "h": 36,
       "text": "30",
       "font": "m5_num",
@@ -421,9 +591,9 @@
       "id": "kmh60",
       "type": "text",
       "z": 5,
-      "x": 245,
-      "y": 388,
-      "w": 64,
+      "x": 240,
+      "y": 389,
+      "w": 70,
       "h": 36,
       "text": "60",
       "font": "m5_num",
@@ -440,9 +610,9 @@
       "id": "kmh90",
       "type": "text",
       "z": 5,
-      "x": 240,
+      "x": 235,
       "y": 305,
-      "w": 64,
+      "w": 70,
       "h": 36,
       "text": "90",
       "font": "m5_num",
@@ -459,9 +629,9 @@
       "id": "kmh120",
       "type": "text",
       "z": 5,
-      "x": 253,
-      "y": 227,
-      "w": 90,
+      "x": 244,
+      "y": 226,
+      "w": 104,
       "h": 36,
       "text": "120",
       "font": "m5_num",
@@ -478,9 +648,9 @@
       "id": "kmh150",
       "type": "text",
       "z": 5,
-      "x": 306,
-      "y": 163,
-      "w": 90,
+      "x": 298,
+      "y": 162,
+      "w": 104,
       "h": 36,
       "text": "150",
       "font": "m5_num",
@@ -497,9 +667,9 @@
       "id": "kmh180",
       "type": "text",
       "z": 5,
-      "x": 379,
-      "y": 124,
-      "w": 90,
+      "x": 371,
+      "y": 122,
+      "w": 104,
       "h": 36,
       "text": "180",
       "font": "m5_num",
@@ -516,9 +686,9 @@
       "id": "kmh210",
       "type": "text",
       "z": 5,
-      "x": 462,
-      "y": 113,
-      "w": 90,
+      "x": 455,
+      "y": 112,
+      "w": 104,
       "h": 36,
       "text": "210",
       "font": "m5_num",
@@ -535,9 +705,9 @@
       "id": "kmh240",
       "type": "text",
       "z": 5,
-      "x": 542,
-      "y": 134,
-      "w": 90,
+      "x": 536,
+      "y": 132,
+      "w": 104,
       "h": 36,
       "text": "240",
       "font": "m5_num",
@@ -554,9 +724,9 @@
       "id": "kmh270",
       "type": "text",
       "z": 5,
-      "x": 609,
-      "y": 183,
-      "w": 90,
+      "x": 603,
+      "y": 182,
+      "w": 104,
       "h": 36,
       "text": "270",
       "font": "m5_num",
@@ -573,9 +743,9 @@
       "id": "kmh300",
       "type": "text",
       "z": 5,
-      "x": 653,
-      "y": 253,
-      "w": 90,
+      "x": 648,
+      "y": 252,
+      "w": 104,
       "h": 36,
       "text": "300",
       "font": "m5_num",
@@ -592,9 +762,9 @@
       "id": "kmh330",
       "type": "text",
       "z": 5,
-      "x": 669,
+      "x": 664,
       "y": 335,
-      "w": 90,
+      "w": 104,
       "h": 36,
       "text": "330",
       "font": "m5_num",
@@ -611,8 +781,8 @@
       "id": "kmh0",
       "type": "text",
       "z": 5,
-      "x": 346,
-      "y": 521,
+      "x": 345,
+      "y": 523,
       "w": 50,
       "h": 36,
       "text": "0",
@@ -626,29 +796,11 @@
       "nearColor": "arc"
     },
     {
-      "id": "rpm0",
-      "type": "text",
-      "z": 5,
-      "x": 1181,
-      "y": 360,
-      "w": 50,
-      "h": 36,
-      "text": "0",
-      "font": "m5_num",
-      "color": "fg",
-      "align": "center",
-      "near": [
-        "rpm",
-        0
-      ],
-      "nearColor": "arc"
-    },
-    {
       "id": "rpm1",
       "type": "text",
       "z": 5,
-      "x": 1205,
-      "y": 251,
+      "x": 1203,
+      "y": 250,
       "w": 50,
       "h": 36,
       "text": "1",
@@ -665,8 +817,8 @@
       "id": "rpm2",
       "type": "text",
       "z": 5,
-      "x": 1279,
-      "y": 168,
+      "x": 1278,
+      "y": 166,
       "w": 50,
       "h": 36,
       "text": "2",
@@ -684,7 +836,7 @@
       "type": "text",
       "z": 5,
       "x": 1384,
-      "y": 131,
+      "y": 129,
       "w": 50,
       "h": 36,
       "text": "3",
@@ -701,8 +853,8 @@
       "id": "rpm4",
       "type": "text",
       "z": 5,
-      "x": 1493,
-      "y": 149,
+      "x": 1494,
+      "y": 147,
       "w": 50,
       "h": 36,
       "text": "4",
@@ -719,8 +871,8 @@
       "id": "rpm5",
       "type": "text",
       "z": 5,
-      "x": 1580,
-      "y": 218,
+      "x": 1582,
+      "y": 217,
       "w": 50,
       "h": 36,
       "text": "5",
@@ -737,7 +889,7 @@
       "id": "rpm6",
       "type": "text",
       "z": 5,
-      "x": 1623,
+      "x": 1625,
       "y": 321,
       "w": 50,
       "h": 36,
@@ -755,8 +907,8 @@
       "id": "rpm7",
       "type": "text",
       "z": 5,
-      "x": 1610,
-      "y": 432,
+      "x": 1612,
+      "y": 433,
       "w": 50,
       "h": 36,
       "text": "7",
@@ -773,8 +925,8 @@
       "id": "rpm8",
       "type": "text",
       "z": 5,
-      "x": 1546,
-      "y": 522,
+      "x": 1547,
+      "y": 523,
       "w": 50,
       "h": 36,
       "text": "8",
@@ -801,6 +953,21 @@
       "align": "center"
     },
     {
+      "id": "spd_side",
+      "type": "text",
+      "z": 5,
+      "x": 751,
+      "y": 218,
+      "w": 80,
+      "h": 28,
+      "text": "{{u:speedLc}}",
+      "font": "m5_lab",
+      "color": "fg",
+      "align": "center",
+      "own": true,
+      "rotate": 90
+    },
+    {
       "id": "speed",
       "type": "text",
       "z": 5,
@@ -817,27 +984,29 @@
       "id": "rpm_u",
       "type": "text",
       "z": 5,
-      "x": 1228,
-      "y": 376,
-      "w": 150,
+      "x": 1042,
+      "y": 268,
+      "w": 160,
       "h": 28,
       "text": "1/min x 1000",
       "font": "m5_lab",
-      "color": "dim",
-      "align": "center"
+      "color": "fg",
+      "align": "center",
+      "own": true,
+      "rotate": -90
     },
     {
       "id": "ready",
       "type": "text",
       "z": 5,
-      "x": 1232,
-      "y": 410,
-      "w": 120,
+      "x": 1172,
+      "y": 362,
+      "w": 110,
       "h": 28,
       "text": "{{ready}}",
       "font": "m5_lab",
       "color": "fg",
-      "align": "center"
+      "align": "left"
     },
     {
       "id": "frame",
@@ -858,9 +1027,9 @@
             192.0
           ],
           "color": [
-            120,
-            124,
-            134
+            200,
+            204,
+            214
           ],
           "half": 0.8
         },
@@ -872,11 +1041,11 @@
             409.7
           ],
           "color": [
-            255,
-            40,
-            52
+            170,
+            172,
+            182
           ],
-          "half": 1.0
+          "half": 0.9
         },
         {
           "seg": [
@@ -886,11 +1055,11 @@
             409.7
           ],
           "color": [
-            255,
-            40,
-            52
+            170,
+            172,
+            182
           ],
-          "half": 1.0
+          "half": 0.9
         },
         {
           "seg": [
@@ -900,11 +1069,11 @@
             411.4
           ],
           "color": [
-            150,
-            16,
-            24
+            110,
+            14,
+            20
           ],
-          "half": 2.4
+          "half": 2.6
         },
         {
           "seg": [
@@ -914,11 +1083,11 @@
             411.4
           ],
           "color": [
-            150,
-            16,
-            24
+            110,
+            14,
+            20
           ],
-          "half": 2.4
+          "half": 2.6
         },
         {
           "seg": [
@@ -1020,17 +1189,17 @@
         },
         {
           "seg": [
-            905.0,
+            880.0,
             402.0,
-            1015.0,
+            1040.0,
             402.0
           ],
           "color": [
             255,
-            40,
-            52
+            36,
+            48
           ],
-          "half": 1.6
+          "half": 2.2
         }
       ],
       "strip": {
@@ -1061,7 +1230,8 @@
       "font": "m5_lab",
       "color": "fg",
       "align": "center",
-      "toggle": "!mapUp"
+      "toggle": "!mapUp",
+      "titleCase": true
     },
     {
       "id": "ico_engine",
@@ -1087,7 +1257,8 @@
       "font": "m5_lab",
       "color": "fg",
       "align": "center",
-      "toggle": "!mapUp"
+      "toggle": "!mapUp",
+      "titleCase": true
     },
     {
       "id": "ico_chassis",
@@ -1113,7 +1284,8 @@
       "font": "m5_lab",
       "color": "fg",
       "align": "center",
-      "toggle": "!mapUp"
+      "toggle": "!mapUp",
+      "titleCase": true
     },
     {
       "id": "ico_steering",
@@ -1132,13 +1304,25 @@
       "type": "text",
       "z": 5,
       "x": 890,
-      "y": 248,
+      "y": 286,
       "w": 140,
       "h": 84,
       "text": "{{gearN}}",
       "font": "m5_gearb",
       "color": "fg",
       "align": "center",
+      "toggle": "!mapUp"
+    },
+    {
+      "id": "gear_prog",
+      "type": "icon",
+      "icon": "stack",
+      "z": 5,
+      "x": 1000,
+      "y": 316,
+      "w": 34,
+      "h": 34,
+      "color": "fg",
       "toggle": "!mapUp"
     },
     {
@@ -1153,33 +1337,134 @@
       "font": "m5_lab",
       "color": "fg",
       "align": "center",
-      "toggle": "!mapUp"
+      "toggle": "!mapUp",
+      "titleCase": true
+    },
+    {
+      "id": "fuelg_0",
+      "type": "text",
+      "z": 5,
+      "x": 100,
+      "y": 559,
+      "w": 60,
+      "h": 28,
+      "text": "0",
+      "font": "m5_lab",
+      "color": "fg",
+      "align": "center"
+    },
+    {
+      "id": "fuelg_h",
+      "type": "text",
+      "z": 5,
+      "x": 50,
+      "y": 505,
+      "w": 60,
+      "h": 28,
+      "text": "1/2",
+      "font": "m5_lab",
+      "color": "fg",
+      "align": "center"
+    },
+    {
+      "id": "fuelg_1",
+      "type": "text",
+      "z": 5,
+      "x": 66,
+      "y": 432,
+      "w": 60,
+      "h": 28,
+      "text": "1",
+      "font": "m5_lab",
+      "color": "fg",
+      "align": "center"
+    },
+    {
+      "id": "fuelg_ico",
+      "type": "icon",
+      "icon": "fuel",
+      "z": 5,
+      "x": 180,
+      "y": 426,
+      "w": 24,
+      "h": 27,
+      "color": "fg"
+    },
+    {
+      "id": "oilg_hi",
+      "type": "text",
+      "z": 5,
+      "x": 1783,
+      "y": 438,
+      "w": 70,
+      "h": 28,
+      "text": "{{temp:150}}",
+      "font": "m5_lab",
+      "color": "fg",
+      "align": "center"
+    },
+    {
+      "id": "oilg_lo",
+      "type": "text",
+      "z": 5,
+      "x": 1753,
+      "y": 552,
+      "w": 70,
+      "h": 28,
+      "text": "{{temp:50}}",
+      "font": "m5_lab",
+      "color": "fg",
+      "align": "center"
+    },
+    {
+      "id": "oilg_ico",
+      "type": "icon",
+      "icon": "oilcan",
+      "z": 5,
+      "x": 1712,
+      "y": 426,
+      "w": 30,
+      "h": 24,
+      "color": "fg"
+    },
+    {
+      "id": "oilg_u",
+      "type": "text",
+      "z": 5,
+      "x": 1708,
+      "y": 528,
+      "w": 50,
+      "h": 28,
+      "text": "{{u:temp}}",
+      "font": "m5_lab",
+      "color": "fg",
+      "align": "center"
     },
     {
       "id": "range",
       "type": "text",
       "z": 5,
-      "x": 99,
-      "y": 574,
-      "w": 110,
-      "h": 36,
+      "x": 166,
+      "y": 518,
+      "w": 100,
+      "h": 34,
       "text": "{{range}}",
-      "font": "m5_num",
+      "font": "m5_val",
       "color": "fg",
-      "align": "center"
+      "align": "left"
     },
     {
       "id": "range_u",
       "type": "text",
       "z": 5,
-      "x": 134,
-      "y": 612,
+      "x": 168,
+      "y": 550,
       "w": 60,
       "h": 28,
       "text": "{{u:distLc}}",
       "font": "m5_lab",
       "color": "dim",
-      "align": "center"
+      "align": "left"
     },
     {
       "id": "badgemark",
@@ -1222,11 +1507,11 @@
       "type": "text",
       "z": 5,
       "x": 508,
-      "y": 609,
+      "y": 606,
       "w": 130,
-      "h": 34,
+      "h": 40,
       "text": "{{time}}",
-      "font": "g_unit",
+      "font": "m5_val",
       "color": "fg",
       "align": "center",
       "stripRow": "l"
@@ -1240,8 +1525,8 @@
       "w": 90,
       "h": 32,
       "text": "TOTAL",
-      "font": "h_small",
-      "color": "dim",
+      "font": "m5_lab",
+      "color": "fg",
       "align": "left",
       "stripRow": "l"
     },
@@ -1250,11 +1535,11 @@
       "type": "text",
       "z": 5,
       "x": 782,
-      "y": 609,
+      "y": 606,
       "w": 140,
-      "h": 34,
+      "h": 40,
       "text": "{{odo}}",
-      "font": "g_unit",
+      "font": "m5_val",
       "color": "fg",
       "align": "right",
       "stripRow": "l"
@@ -1268,8 +1553,8 @@
       "w": 40,
       "h": 32,
       "text": "{{u:distLc}}",
-      "font": "h_small",
-      "color": "dim",
+      "font": "m5_lab",
+      "color": "fg",
       "align": "left",
       "stripRow": "l"
     },
@@ -1282,8 +1567,8 @@
       "w": 70,
       "h": 32,
       "text": "TRIP",
-      "font": "h_small",
-      "color": "dim",
+      "font": "m5_lab",
+      "color": "fg",
       "align": "left",
       "stripRow": "l"
     },
@@ -1292,11 +1577,11 @@
       "type": "text",
       "z": 5,
       "x": 1055,
-      "y": 609,
+      "y": 606,
       "w": 130,
-      "h": 34,
+      "h": 40,
       "text": "{{tripDist}}",
-      "font": "g_unit",
+      "font": "m5_val",
       "color": "fg",
       "align": "right",
       "stripRow": "l"
@@ -1310,8 +1595,8 @@
       "w": 40,
       "h": 32,
       "text": "{{u:distLc}}",
-      "font": "h_small",
-      "color": "dim",
+      "font": "m5_lab",
+      "color": "fg",
       "align": "left",
       "stripRow": "l"
     },
@@ -1320,11 +1605,11 @@
       "type": "text",
       "z": 5,
       "x": 1296,
-      "y": 609,
+      "y": 606,
       "w": 110,
-      "h": 34,
+      "h": 40,
       "text": "{{ambient}}",
-      "font": "g_unit",
+      "font": "m5_val",
       "color": "fg",
       "align": "left",
       "stripRow": "l"
@@ -1333,7 +1618,7 @@
       "id": "strip_out_u",
       "type": "text",
       "z": 5,
-      "x": 1353,
+      "x": 1375,
       "y": 610,
       "w": 40,
       "h": 32,

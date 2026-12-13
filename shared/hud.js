@@ -2928,6 +2928,8 @@ class HudApp {
         else {
             c = this._clientAt(this._connOf(w));
             const base = { target: this.target, klass: w.class || 'content', z: w.z || 0, x: w.x, y: w.y, w: w.w, h: w.h };
+            // "rotate" (degrees clockwise about the box's centre; an "own" layer): the M Dials' upright km/h and 1/min x 1000
+            if (isNum(w.rotate) && w.rotate) base.rotate = w.rotate;
             if (IMAGE_TYPES[w.type]) ref = c.image(Object.assign({ iw: w.w, ih: w.h }, w.type === 'nav' ? this._navImage(w) : null, base));
             // the E36's needles read the renderer's clock (u_time): they are sent as paths in it
             else ref = c.effect(Object.assign({ fs: w.type === 'swatch' ? calibration.SWATCH : shaders[w.type] }, w.type === 'e36needles' ? { time: true } : null, base));
@@ -4199,6 +4201,8 @@ class HudApp {
         else if (w.type === 'text') {
             if (!force && now - x.lastPaint < (w.rate || TEXT_MS)) return;
             let s = (w.navHide && this.navShown) || smartTemps.hidden(this, w) || !this._shownNow(w) ? '' : this._resolve(w.text);   // nav turn showing / "showWhen"
+            // "titleCase": SPORT PLUS -> Sport Plus (the M Dials' setup labels, as the M5's)
+            if (w.titleCase) s = s.toLowerCase().replace(/(^|[\s/])([a-z])/g, (m, a, b) => a + b.toUpperCase());
             let role = w.color || 'fg';
             if (w.colorBy === 'verdict' && this.score.last) role = VERDICT[this.score.last.verdict] || role;
             // the cruise control's set speed and word (Highway): their own colour while it holds the speed, "pausedColor"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bake the HUD's bitmap font atlases from the TTFs in tools/fonts-src/ (Barlow, Michroma, Orbitron, DSEG7, Outfit).
+"""Bake the HUD's bitmap font atlases from the TTFs in tools/fonts-src/ (Barlow, Michroma, Orbitron, DSEG7, Outfit, Saira).
 
     UV_CACHE_DIR=... uv run --no-project --with pillow python tools/bake_fonts.py [app_id ...]
 
@@ -53,11 +53,13 @@ CLUSTER_FONTS = [
     ('head', 'BarlowCondensed-SemiBold.ttf', 24, UPPER + DIGITS + '/°%>·.: -'),
     ('scale', 'BarlowCondensed-SemiBold.ttf', 30, DIGITS),
     ('badge', 'BarlowCondensed-SemiBold.ttf', 30, UPPER + LOWER + DIGITS + ' -'),   # the model badge (shared/badges.js)
-    # M Dials (the M5 F90's cluster): its scale numbers, the speed in the middle of the left dial, the small print in the middle
-    ('m5_num', 'BarlowCondensed-SemiBold.ttf', 46, DIGITS),
-    ('m5_speed', 'BarlowCondensed-SemiBold.ttf', 60, DIGITS + '-'),
-    ('m5_lab', 'BarlowCondensed-SemiBold.ttf', 25, UPPER + LOWER + DIGITS + ' ./+-'),
-    ('m5_gearb', 'BarlowCondensed-SemiBold.ttf', 104, 'PRNDSM-' + DIGITS),
+    # M Dials (the M5 F90's cluster): Saira (SIL OFL) bold and a little wide, the nearest open face to BMW's own: its scale
+    # numbers, the speed in the middle of the left dial, the small print, the gear
+    ('m5_num', 'Saira[wdth,wght].ttf', 41, DIGITS, 0, [700, 100], None, '', True),
+    ('m5_speed', 'Saira[wdth,wght].ttf', 56, DIGITS + '-', 0, [700, 112]),
+    ('m5_lab', 'Saira[wdth,wght].ttf', 24, UPPER + LOWER + DIGITS + ' ./+-:°', 0, [600, 100]),
+    ('m5_gearb', 'Saira[wdth,wght].ttf', 100, 'PRNDSM-' + DIGITS, 0, [650, 112]),
+    ('m5_val', 'Saira[wdth,wght].ttf', 32, DIGITS + ' .:+-°C', 0, [700, 100]),
     # M: the wide squared numbers (Michroma, SIL OFL) and Barlow for the small print
     ('m_num', 'Orbitron[wght].ttf', 36, DIGITS, 0, 'Black', {'0': 'O'}),
     ('m_gear', 'Orbitron[wght].ttf', 125, 'PRNDSM-' + DIGITS, 3, 'Black', {'0': 'O'}),
@@ -126,14 +128,15 @@ PAD = 2
 ATLAS_W = 1024
 
 
-def bake(out, name, file, size, chars, stroke=0, weight=None, subs=None, tuck=''):
+def bake(out, name, file, size, chars, stroke=0, weight=None, subs=None, tuck='', prop=False):
     """stroke: px of extra weight round every glyph (Michroma has one weight). weight: a named instance of a
     variable font (Orbitron: Regular .. Black), for the M theme's squared BMW-style gear, speed and numbers.
     subs: {char: glyph drawn for it} (Orbitron's zero is slashed; the M8's is plain, so its O stands in).
     tuck: characters added to a font after layouts were built on its cell height (° on value / y_val, Nov 7 2026):
     they don't count towards the cell, and one that rises above it is drawn lower so its top meets the cell's."""
     font = ImageFont.truetype(os.path.join(SRC, file), size)
-    if weight: font.set_variation_by_name(weight)
+    if isinstance(weight, (list, tuple)): font.set_variation_by_axes(list(weight))     # axes in the font's order (Saira: weight, width)
+    elif weight: font.set_variation_by_name(weight)
     subs = subs or {}
     glyph = lambda c: subs.get(c, c)
     ink = [c for c in chars if c != ' ']
@@ -142,7 +145,8 @@ def bake(out, name, file, size, chars, stroke=0, weight=None, subs=None, tuck=''
     bottom = max(b[3] for c, b in boxes.items() if c not in tuck)
     drop = {c: max(0, top - boxes[c][1]) for c in tuck if c in boxes}
     height = bottom - top + 2 * PAD
-    tab = (max(font.getlength(glyph(d)) for d in DIGITS if d in chars) + 2 * stroke) if any(d in chars for d in DIGITS) else 0
+    # prop: the digits keep their own widths (a scale's fixed numbers, the M5's "210"), not one shared advance
+    tab = 0 if prop else (max(font.getlength(glyph(d)) for d in DIGITS if d in chars) + 2 * stroke) if any(d in chars for d in DIGITS) else 0
 
     cells = []
     for c in chars:
@@ -154,8 +158,8 @@ def bake(out, name, file, size, chars, stroke=0, weight=None, subs=None, tuck=''
         w = r - l + 2 * PAD
         img = Image.new('L', (w, height), 0)
         ImageDraw.Draw(img).text((PAD - l, PAD - top + drop.get(c, 0)), glyph(c), font=font, fill=255, anchor='ls', stroke_width=stroke, stroke_fill=255)
-        shift = (tab - adv) / 2 if c in DIGITS else 0
-        cells.append((c, img, round(l - PAD + shift), round(tab if c in DIGITS else adv)))
+        shift = (tab - adv) / 2 if c in DIGITS and tab else 0
+        cells.append((c, img, round(l - PAD + shift), round(tab if c in DIGITS and tab else adv)))
 
     # simple row packing
     x = y = 0
