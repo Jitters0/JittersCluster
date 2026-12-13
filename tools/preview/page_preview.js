@@ -62,7 +62,9 @@ const ctx = {
     log: { info() {}, warn() {}, error() {} },
 };
 const hud = quiet({
-    activeName: 'apex', playDemo() {}, demoPlaying: () => false, demoBlocked: () => null, mapLayout: true,
+    // PREVIEW_DRIVE=sport[:plus|:individual]: the drive mode the car is in (byMode cells, the list's tabs)
+    driveMode: (process.env.PREVIEW_DRIVE || '').split(':')[0] || null, driveVariant: (process.env.PREVIEW_DRIVE || '').split(':')[1] || null, drivePhev: null, phevSeen: false,
+    activeName: 'apex', favorites: () => [], isFavorite: () => false, playDemo() {}, demoPlaying: () => false, demoBlocked: () => null, mapLayout: true,
     setting: (k) => store[k], car: { data: () => ({ demo: false, speed: 0 }) }, isRestarting: () => false,
     // PREVIEW_LOCKED=1: the first start's locked themes (safe_start.js)
     themeLocked: (n) => !!process.env.PREVIEW_LOCKED && ['alpina', 'live', 'concept'].indexOf(n) >= 0,

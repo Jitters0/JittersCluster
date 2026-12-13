@@ -42,6 +42,11 @@ const MODES = [['inComfort', 'Comfort'], ['inSport', 'Sport'], ['inEco', 'Eco Pr
 const PHEV_MODES = [['inHybrid', 'Hybrid'], ['inElectric', 'Electric']];
 const PHEV_KEY = { hybrid: 'inHybrid', electric: 'inElectric' };
 const MODE_KEY = { comfort: 'inComfort', sport: 'inSport', eco: 'inEco' };
+// each mode's + and Individual (hud.js variantKey): their own theme, or "same" as the mode's; picked from tabs in the mode's list
+const VARIANT_SUFFIX = { plus: 'Plus', individual: 'Ind' };
+const VARIANT_TABS = { inComfort: ['Comfort', 'Comfort+', 'Individual'], inSport: ['Sport', 'Sport+', 'Individual'], inEco: ['Eco Pro', 'Eco Pro+', 'Individual'] };
+/** the mode key a key belongs to (inSportPlus -> inSport), or null */
+function modeOfKey(k) { const m = /^(inComfort|inSport|inEco)(Plus|Ind)?$/.exec(k || ''); return m ? m[1] : null; }
 const TAB = {
     look: { icon: 'screen' },
     readouts: { name: 'Readouts', icon: 'lines' },
@@ -131,7 +136,19 @@ class Page {
     /** The key of the cell the car is in now: Hybrid / Electric when that has its own theme, else the drive mode's. */
     nowKey() {
         const pk = PHEV_KEY[this.hud.drivePhev];
-        return pk && this.item(pk) && this.get(pk) !== 'same' ? pk : MODE_KEY[this.hud.driveMode];
+        if (pk && this.item(pk) && this.get(pk) !== 'same') return pk;
+        const vk = this.variantKeyNow();
+        return vk && this.get(vk) !== 'same' ? vk : MODE_KEY[this.hud.driveMode];
+    }
+    /** the key of the car's + or Individual now (inSportPlus ...) when this app has it, else null */
+    variantKeyNow() {
+        const mk = MODE_KEY[this.hud.driveMode], suf = VARIANT_SUFFIX[this.hud.driveVariant];
+        return mk && suf && this.item(mk + suf) ? mk + suf : null;
+    }
+    /** the drive mode's name as the car is in it now: "Sport+", "Sport Individual", else the mode's own */
+    nowModeName(mk) {
+        const t = VARIANT_TABS[mk], v = this.hud.driveVariant;
+        return !t ? null : v === 'plus' ? t[1] : v === 'individual' ? t[0] + ' Individual' : t[0];
     }
     valueText(k) {
         const s = this.item(k), v = this.get(k);
@@ -313,7 +330,12 @@ class Page {
         if (this.get('byMode') === true) {
             // five cells on a plug-in hybrid: narrower, the one the car is in lit instead of "· now"
             const now = this.nowKey(), modes = this.modes(), cw = (rw - 12 * (modes.length - 1)) / modes.length, five = modes.length > 3;
-            modes.forEach((m, i) => this.modeCell(cv, rx + i * (cw + 12), y, cw, m[1] + (m[0] === now && !five ? '  ·  now' : ''), m[0], five && m[0] === now));
+            const nowMode = MODE_KEY[this.hud.driveMode];
+            modes.forEach((m, i) => {
+                const here = m[0] === nowMode || m[0] === now, vk = here && m[0] === nowMode ? this.variantKeyNow() : null;
+                const name = here && m[0] === nowMode ? this.nowModeName(m[0]) : m[1];
+                this.modeCell(cv, rx + i * (cw + 12), y, cw, name + (here && !five ? '  ·  now' : ''), vk && this.get(vk) !== 'same' ? vk : m[0], five && here, vk || m[0]);
+            });
         } else this.pickRow(cv, rx, y, rw, 'Theme', 'hudLayout', (v) => this.layoutName(v), 52);
         // the gallery, two rows of GALLERY_COLS, in pages (JittersCluster has too many themes for one): a tap shows that theme
         // (in the drive mode the car is in, when it changes with it); the arrows at the right end turn the page
@@ -362,7 +384,7 @@ class Page {
     }
 
     /** A drive mode's theme as a small two-line cell (name over value), a tap opens the list. */
-    modeCell(cv, x, y, w, name, key, lit) {
+    modeCell(cv, x, y, w, name, key, lit, open) {
         const h = 52;
         glass(cv, x, y, w, h, !!lit);
         cv.text(name, x + 14, y + 20, 14, C.dim, { literal: true });
@@ -371,7 +393,9 @@ class Page {
         if (cv.textWidth) while (v.length > 3 && cv.textWidth(v, 18, { font: 'bold', literal: true }) > w - 40) v = v.slice(0, -2) + '…';
         cv.text(v, x + 14, y + 42, 18, C.blueHi, { font: 'bold', literal: true });
         chevron(cv, x + w - 18, y + h / 2, C.dim);
-        cv.target(x, y, w, h, () => { this.picker = { key, title: name, fmt: (v) => this.layoutName(v) }; this.kick(); }, 'set:' + key, 14);
+        // the list opens on the mode the car is in now (Sport+ while in Sport+), its tabs switch to the others
+        const pk = open || key;
+        cv.target(x, y, w, h, () => { this.picker = { key: pk, title: name.replace(/\s+·.*$/, ''), fmt: (v) => this.layoutName(v) }; this.kick(); }, 'set:' + pk, 14);
     }
 
     /** HUD: a card per layout with its picture and the drive modes that show it, in two rows. */
@@ -994,7 +1018,17 @@ class Page {
         p.off = Math.min(max, Math.max(0, p.off));
         cv.card(x, y, w, ch, 18, [[0, '#18233a'], [1, '#0c111b']]);
         cv.strokeRoundRect(x, y, w, ch, 18, 1, A(C.blueHi, 0.3));
-        cv.text(p.title.toUpperCase(), x + 26, y + 42, 15, C.label, { font: 'bold', spacing: 2.4, literal: true });
+        const fam = modeOfKey(p.key), tabs = fam && VARIANT_TABS[fam] && this.item(fam + 'Plus') ? VARIANT_TABS[fam] : null;
+        if (tabs) {
+            // Sport | Sport+ | Individual: each its own list; + and Individual start as "Same as Sport"
+            const keys = [fam, fam + 'Plus', fam + 'Ind'], tw = (w - 52) / 3;
+            keys.forEach((k, i) => {
+                const tx = x + 26 + i * tw, sel = k === p.key, own = i > 0 && this.get(k) !== 'same';
+                cv.roundRect(tx, y + 14, tw - 8, 38, 19, sel ? A(C.blue, 0.55) : '#ffffff10');
+                cv.text(tabs[i] + (own ? ' •' : ''), tx + (tw - 8) / 2, y + 39, 16, sel ? '#ffffff' : C.text, { align: 'center', font: 'bold', literal: true });
+                cv.target(tx, y + 14, tw - 8, 38, () => { this.picker = { key: k, title: tabs[i], fmt: p.fmt }; this.kick(); }, 'pickTab:' + k, 19);
+            });
+        } else cv.text(p.title.toUpperCase(), x + 26, y + 42, 15, C.label, { font: 'bold', spacing: 2.4, literal: true });
         const clip = max > 0 && typeof cv.clip === 'function';
         if (clip) cv.clip(x + 4, vTop, w - 8, vh);
         opts.forEach((o, i) => {
@@ -1004,7 +1038,7 @@ class Page {
             const sel = o[0] === v;
             if (sel) cv.roundRect(x + 12, ry, w - 24, rh - 6, 12, A(C.blue, 0.35));
             const lockedRow = LOOK_KEYS.indexOf(p.key) >= 0 && this.isLocked(o[0]);
-            const text = (p.fmt ? p.fmt(o[0]) : o[1] !== null ? o[1] : fmtInt(o[0]) + ' rpm') + (lockedRow ? '  (locked)' : '');
+            const text = (o[0] === 'same' && o[1] ? o[1] : p.fmt ? p.fmt(o[0]) : o[1] !== null ? o[1] : fmtInt(o[0]) + ' rpm') + (lockedRow ? '  (locked)' : '');
             const favRow = look && this.isFav(o[0]);
             if (favRow) star(cv, x + 40, ry + 27, 10, C.gold);
             cv.text(text, x + (favRow ? 60 : 30), ry + 34, 20, lockedRow ? C.dim : sel ? '#ffffff' : C.text, { font: sel ? 'bold' : 'label', literal: true });
@@ -1021,7 +1055,7 @@ class Page {
             const bh = Math.max(40, Math.round(vh * vh / listH)), by = vTop + Math.round((vh - bh) * p.off / max);
             cv.roundRect(x + w - 11, vTop, 5, vh, 2.5, '#ffffff14');
             cv.roundRect(x + w - 11, by, 5, bh, 2.5, A(C.blueHi, 0.8));
-            cv.text(p.off < max ? 'more below' : 'end', x + w - 26, y + 42, 13, C.dim, { align: 'right', literal: true });
+            if (!tabs) cv.text(p.off < max ? 'more below' : 'end', x + w - 26, y + 42, 13, C.dim, { align: 'right', literal: true });
             cv.scroll = { y: vTop, bar: { x: x + w - 11, y: by, w: 5, h: bh } };
         }
         cv.target(0, 36, W, bottom, () => { this.picker = null; this.kick(); }, 'pick:close');
@@ -1069,7 +1103,8 @@ function lockIcon(cv, x, y, c) {
     cv.line(x + 8.5, y - 4, x + 8.5, y + 1, 3, c);
     cv.roundRect(x - 13, y, 26, 19, 4, c);
 }
-const LOOK_KEYS = ['hudLayout', 'inComfort', 'inSport', 'inEco', 'inHybrid', 'inElectric'];
+const LOOK_KEYS = ['hudLayout', 'inComfort', 'inSport', 'inEco', 'inHybrid', 'inElectric',
+    'inComfortPlus', 'inComfortInd', 'inSportPlus', 'inSportInd', 'inEcoPlus', 'inEcoInd'];
 const WARN_KEYS = ['warnOil', 'warnCoolant', 'warnBoost'];
 /** A warning limit as the page shows it, in the display units: "266 °F", "1.2 bar", "Off". */
 function warnText(k, v, us) {

@@ -411,6 +411,12 @@ function mono() { const t = process.hrtime(); return t[0] * 1000 + t[1] / 1e6; }
 const TEXT_MS = 200;             // text re-draws at most 5 times a second (what BMW's own readouts do)
 const TARGET_SIZES = { hud: [800, 480], panel: [1920, 720] };
 const MODE_KEY = { comfort: 'inComfort', sport: 'inSport', eco: 'inEco' };
+// a mode's + and Individual (Sport+ / Sport Individual, Comfort+, Eco Pro+ ...): their own theme when the driver picked
+// one, else the mode's ("same"). Settings an app doesn't have (HUD Widgets) are skipped the same way.
+const VARIANT_SUFFIX = { plus: 'Plus', individual: 'Ind' };
+function variantKey(mode, variant) { return MODE_KEY[mode] && VARIANT_SUFFIX[variant] ? MODE_KEY[mode] + VARIANT_SUFFIX[variant] : null; }
+const THEME_KEYS_ALL = ['hudLayout', 'inComfort', 'inSport', 'inEco', 'inHybrid', 'inElectric',
+    'inComfortPlus', 'inComfortInd', 'inSportPlus', 'inSportInd', 'inEcoPlus', 'inEcoInd'];
 // a plug-in hybrid's eDrive mode (issue #31; the idea from FDX100's KurdBimmer Themes): its own theme when the driver
 // picked one ("In Hybrid" / "In Electric", Cluster Themes), else the drive mode's. JittersCluster keeps this, read from
 // the car's own PHEV mode signal, and leaves out KurdBimmer's guess from the engine speed (both used the same settings).
@@ -715,7 +721,7 @@ class HudApp {
         this.layouts.onChange(() => this._rebuild());
         ctx.settings.onChange((key) => {
             // a theme or layout picked anywhere (the page asks first, the kit's All settings list doesn't): no longer stepping aside
-            if (['hudLayout', 'inComfort', 'inSport', 'inEco', 'inHybrid', 'inElectric', 'byMode'].indexOf(key) >= 0 && this.screen.yielded) this.screen.release();
+            if ((THEME_KEYS_ALL.indexOf(key) >= 0 || key === 'byMode') && this.screen.yielded) this.screen.release();
             if (PLACE_KEYS.indexOf(key) >= 0) this._guard('place', () => this._place());
             else if (LIVE_KEYS.indexOf(key) >= 0) this.widgets.forEach((x) => { x.last = null; });
             else if (key === 'autoStart') { /* read by main.js at the next start only */ }
@@ -1415,6 +1421,8 @@ class HudApp {
             if (v && v !== 'same') return v;
         }
         if (this.setting('byMode') === true && this.driveMode && MODE_KEY[this.driveMode]) {
+            const vk = variantKey(this.driveMode, this.driveVariant), vv = vk ? this.setting(vk) : null;
+            if (vv && vv !== 'same') return vv;
             const v = this.setting(MODE_KEY[this.driveMode]);
             if (v) return v;
         }
@@ -1544,7 +1552,7 @@ class HudApp {
         }
         const byMode = this.setting('byMode') === true;
         const mode = byMode ? (this.driveRaw ? ' (drive mode not recognised: the car sends ' + this.driveRaw + ')'
-            : this.driveMode ? ' (' + MODE_NAME[this.driveMode] + (this.drivePhev ? ', ' + this.drivePhev : '') + ')' : ' (drive mode not seen yet)') : '';
+            : this.driveMode ? ' (' + MODE_NAME[this.driveMode] + (this.driveVariant === 'plus' ? '+' : this.driveVariant === 'individual' ? ' Individual' : '') + (this.drivePhev ? ', ' + this.drivePhev : '') + ')' : ' (drive mode not seen yet)') : '';
         const what = this.target === 'panel' ? 'cluster' : 'HUD';
         if (this.activeName === 'off' && this.vehHeld) return this.label + ' paused: the car is off or switching on / off (vehicle state ' + this.vstate.text() + '); it comes back when the car is on';
         if (this.activeName === 'off' && this.claimBy) return this.label + ' off: ' + this.claimBy.charAt(0).toUpperCase() + this.claimBy.slice(1) + ' has the HUD; it comes back when that app lets go';

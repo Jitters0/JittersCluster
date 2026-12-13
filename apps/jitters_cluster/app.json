@@ -429,7 +429,7 @@
     },
     {
       "key": "byMode",
-      "label": "Change with SPORT / COMFORT / ECO PRO",
+      "label": "Change with the drive mode",
       "type": "bool",
       "default": true
     },
@@ -863,6 +863,1308 @@
       "type": "choice",
       "default": "off",
       "options": [
+        [
+          "off",
+          "Off (BMW's own cluster)"
+        ],
+        [
+          "gt3",
+          "GT3"
+        ],
+        [
+          "m",
+          "M"
+        ],
+        [
+          "mview",
+          "M view"
+        ],
+        [
+          "vector",
+          "Vector"
+        ],
+        [
+          "sport",
+          "Sport"
+        ],
+        [
+          "minimal",
+          "Minimal"
+        ],
+        [
+          "track",
+          "Track"
+        ],
+        [
+          "drag",
+          "Drag"
+        ],
+        [
+          "rally",
+          "Rally"
+        ],
+        [
+          "retro80s",
+          "Retro 80s"
+        ],
+        [
+          "cruise",
+          "Cruise"
+        ],
+        [
+          "highway",
+          "Highway"
+        ],
+        [
+          "dyno",
+          "Dyno"
+        ],
+        [
+          "ribbon",
+          "Ribbon"
+        ],
+        [
+          "apex",
+          "Apex"
+        ],
+        [
+          "alpina",
+          "Alpina"
+        ],
+        [
+          "concept",
+          "Concept"
+        ],
+        [
+          "live",
+          "Live Cockpit"
+        ],
+        [
+          "eco",
+          "Eco"
+        ],
+        [
+          "classic",
+          "Classic"
+        ],
+        [
+          "classic_map",
+          "Classic Map"
+        ],
+        [
+          "night",
+          "Night Drive"
+        ],
+        [
+          "mdigital",
+          "M Digital"
+        ],
+        [
+          "bluedials",
+          "Blue Dials"
+        ],
+        [
+          "epower",
+          "ePower"
+        ],
+        [
+          "rain",
+          "Digital Rain"
+        ],
+        [
+          "neon",
+          "Neon City"
+        ],
+        [
+          "glass",
+          "Glass"
+        ],
+        [
+          "e46",
+          "E46 M3"
+        ],
+        [
+          "hybrid",
+          "Hybrid"
+        ],
+        [
+          "luxe",
+          "Luxe"
+        ],
+        [
+          "arcd",
+          "Arc Digital"
+        ],
+        [
+          "starlight",
+          "Starlight"
+        ],
+        [
+          "dewdrop",
+          "Dewdrop"
+        ],
+        [
+          "cream",
+          "Cream"
+        ],
+        [
+          "radar",
+          "Radar"
+        ],
+        [
+          "radarred",
+          "Radar Red"
+        ],
+        [
+          "navi",
+          "Navi"
+        ],
+        [
+          "m5",
+          "M Dials"
+        ],
+        [
+          "s58_race",
+          "S58 Race"
+        ],
+        [
+          "e36",
+          "E36"
+        ],
+        [
+          "mtpms",
+          "M + TPMS"
+        ],
+        [
+          "z_vintage",
+          "Zeiger Vintage"
+        ],
+        [
+          "z_vfd",
+          "Zeiger VFD"
+        ],
+        [
+          "z_apex",
+          "Zeiger Apex"
+        ],
+        [
+          "z_dark_moon",
+          "Zeiger Dark Moon"
+        ],
+        [
+          "z_ember",
+          "Zeiger Ember"
+        ],
+        [
+          "z_horizon",
+          "Zeiger Horizon"
+        ],
+        [
+          "z_corsa",
+          "Zeiger Corsa"
+        ],
+        [
+          "z_concours",
+          "Zeiger Concours"
+        ]
+      ]
+    },
+    {
+      "key": "inComfortPlus",
+      "label": "In Comfort+",
+      "type": "choice",
+      "default": "same",
+      "hidden": true,
+      "options": [
+        [
+          "same",
+          "Same as Comfort"
+        ],
+        [
+          "off",
+          "Off (BMW's own cluster)"
+        ],
+        [
+          "gt3",
+          "GT3"
+        ],
+        [
+          "m",
+          "M"
+        ],
+        [
+          "mview",
+          "M view"
+        ],
+        [
+          "vector",
+          "Vector"
+        ],
+        [
+          "sport",
+          "Sport"
+        ],
+        [
+          "minimal",
+          "Minimal"
+        ],
+        [
+          "track",
+          "Track"
+        ],
+        [
+          "drag",
+          "Drag"
+        ],
+        [
+          "rally",
+          "Rally"
+        ],
+        [
+          "retro80s",
+          "Retro 80s"
+        ],
+        [
+          "cruise",
+          "Cruise"
+        ],
+        [
+          "highway",
+          "Highway"
+        ],
+        [
+          "dyno",
+          "Dyno"
+        ],
+        [
+          "ribbon",
+          "Ribbon"
+        ],
+        [
+          "apex",
+          "Apex"
+        ],
+        [
+          "alpina",
+          "Alpina"
+        ],
+        [
+          "concept",
+          "Concept"
+        ],
+        [
+          "live",
+          "Live Cockpit"
+        ],
+        [
+          "eco",
+          "Eco"
+        ],
+        [
+          "classic",
+          "Classic"
+        ],
+        [
+          "classic_map",
+          "Classic Map"
+        ],
+        [
+          "night",
+          "Night Drive"
+        ],
+        [
+          "mdigital",
+          "M Digital"
+        ],
+        [
+          "bluedials",
+          "Blue Dials"
+        ],
+        [
+          "epower",
+          "ePower"
+        ],
+        [
+          "rain",
+          "Digital Rain"
+        ],
+        [
+          "neon",
+          "Neon City"
+        ],
+        [
+          "glass",
+          "Glass"
+        ],
+        [
+          "e46",
+          "E46 M3"
+        ],
+        [
+          "hybrid",
+          "Hybrid"
+        ],
+        [
+          "luxe",
+          "Luxe"
+        ],
+        [
+          "arcd",
+          "Arc Digital"
+        ],
+        [
+          "starlight",
+          "Starlight"
+        ],
+        [
+          "dewdrop",
+          "Dewdrop"
+        ],
+        [
+          "cream",
+          "Cream"
+        ],
+        [
+          "radar",
+          "Radar"
+        ],
+        [
+          "radarred",
+          "Radar Red"
+        ],
+        [
+          "navi",
+          "Navi"
+        ],
+        [
+          "m5",
+          "M Dials"
+        ],
+        [
+          "s58_race",
+          "S58 Race"
+        ],
+        [
+          "e36",
+          "E36"
+        ],
+        [
+          "mtpms",
+          "M + TPMS"
+        ],
+        [
+          "z_vintage",
+          "Zeiger Vintage"
+        ],
+        [
+          "z_vfd",
+          "Zeiger VFD"
+        ],
+        [
+          "z_apex",
+          "Zeiger Apex"
+        ],
+        [
+          "z_dark_moon",
+          "Zeiger Dark Moon"
+        ],
+        [
+          "z_ember",
+          "Zeiger Ember"
+        ],
+        [
+          "z_horizon",
+          "Zeiger Horizon"
+        ],
+        [
+          "z_corsa",
+          "Zeiger Corsa"
+        ],
+        [
+          "z_concours",
+          "Zeiger Concours"
+        ]
+      ]
+    },
+    {
+      "key": "inComfortInd",
+      "label": "In Comfort Individual",
+      "type": "choice",
+      "default": "same",
+      "hidden": true,
+      "options": [
+        [
+          "same",
+          "Same as Comfort"
+        ],
+        [
+          "off",
+          "Off (BMW's own cluster)"
+        ],
+        [
+          "gt3",
+          "GT3"
+        ],
+        [
+          "m",
+          "M"
+        ],
+        [
+          "mview",
+          "M view"
+        ],
+        [
+          "vector",
+          "Vector"
+        ],
+        [
+          "sport",
+          "Sport"
+        ],
+        [
+          "minimal",
+          "Minimal"
+        ],
+        [
+          "track",
+          "Track"
+        ],
+        [
+          "drag",
+          "Drag"
+        ],
+        [
+          "rally",
+          "Rally"
+        ],
+        [
+          "retro80s",
+          "Retro 80s"
+        ],
+        [
+          "cruise",
+          "Cruise"
+        ],
+        [
+          "highway",
+          "Highway"
+        ],
+        [
+          "dyno",
+          "Dyno"
+        ],
+        [
+          "ribbon",
+          "Ribbon"
+        ],
+        [
+          "apex",
+          "Apex"
+        ],
+        [
+          "alpina",
+          "Alpina"
+        ],
+        [
+          "concept",
+          "Concept"
+        ],
+        [
+          "live",
+          "Live Cockpit"
+        ],
+        [
+          "eco",
+          "Eco"
+        ],
+        [
+          "classic",
+          "Classic"
+        ],
+        [
+          "classic_map",
+          "Classic Map"
+        ],
+        [
+          "night",
+          "Night Drive"
+        ],
+        [
+          "mdigital",
+          "M Digital"
+        ],
+        [
+          "bluedials",
+          "Blue Dials"
+        ],
+        [
+          "epower",
+          "ePower"
+        ],
+        [
+          "rain",
+          "Digital Rain"
+        ],
+        [
+          "neon",
+          "Neon City"
+        ],
+        [
+          "glass",
+          "Glass"
+        ],
+        [
+          "e46",
+          "E46 M3"
+        ],
+        [
+          "hybrid",
+          "Hybrid"
+        ],
+        [
+          "luxe",
+          "Luxe"
+        ],
+        [
+          "arcd",
+          "Arc Digital"
+        ],
+        [
+          "starlight",
+          "Starlight"
+        ],
+        [
+          "dewdrop",
+          "Dewdrop"
+        ],
+        [
+          "cream",
+          "Cream"
+        ],
+        [
+          "radar",
+          "Radar"
+        ],
+        [
+          "radarred",
+          "Radar Red"
+        ],
+        [
+          "navi",
+          "Navi"
+        ],
+        [
+          "m5",
+          "M Dials"
+        ],
+        [
+          "s58_race",
+          "S58 Race"
+        ],
+        [
+          "e36",
+          "E36"
+        ],
+        [
+          "mtpms",
+          "M + TPMS"
+        ],
+        [
+          "z_vintage",
+          "Zeiger Vintage"
+        ],
+        [
+          "z_vfd",
+          "Zeiger VFD"
+        ],
+        [
+          "z_apex",
+          "Zeiger Apex"
+        ],
+        [
+          "z_dark_moon",
+          "Zeiger Dark Moon"
+        ],
+        [
+          "z_ember",
+          "Zeiger Ember"
+        ],
+        [
+          "z_horizon",
+          "Zeiger Horizon"
+        ],
+        [
+          "z_corsa",
+          "Zeiger Corsa"
+        ],
+        [
+          "z_concours",
+          "Zeiger Concours"
+        ]
+      ]
+    },
+    {
+      "key": "inSportPlus",
+      "label": "In Sport+",
+      "type": "choice",
+      "default": "same",
+      "hidden": true,
+      "options": [
+        [
+          "same",
+          "Same as Sport"
+        ],
+        [
+          "off",
+          "Off (BMW's own cluster)"
+        ],
+        [
+          "gt3",
+          "GT3"
+        ],
+        [
+          "m",
+          "M"
+        ],
+        [
+          "mview",
+          "M view"
+        ],
+        [
+          "vector",
+          "Vector"
+        ],
+        [
+          "sport",
+          "Sport"
+        ],
+        [
+          "minimal",
+          "Minimal"
+        ],
+        [
+          "track",
+          "Track"
+        ],
+        [
+          "drag",
+          "Drag"
+        ],
+        [
+          "rally",
+          "Rally"
+        ],
+        [
+          "retro80s",
+          "Retro 80s"
+        ],
+        [
+          "cruise",
+          "Cruise"
+        ],
+        [
+          "highway",
+          "Highway"
+        ],
+        [
+          "dyno",
+          "Dyno"
+        ],
+        [
+          "ribbon",
+          "Ribbon"
+        ],
+        [
+          "apex",
+          "Apex"
+        ],
+        [
+          "alpina",
+          "Alpina"
+        ],
+        [
+          "concept",
+          "Concept"
+        ],
+        [
+          "live",
+          "Live Cockpit"
+        ],
+        [
+          "eco",
+          "Eco"
+        ],
+        [
+          "classic",
+          "Classic"
+        ],
+        [
+          "classic_map",
+          "Classic Map"
+        ],
+        [
+          "night",
+          "Night Drive"
+        ],
+        [
+          "mdigital",
+          "M Digital"
+        ],
+        [
+          "bluedials",
+          "Blue Dials"
+        ],
+        [
+          "epower",
+          "ePower"
+        ],
+        [
+          "rain",
+          "Digital Rain"
+        ],
+        [
+          "neon",
+          "Neon City"
+        ],
+        [
+          "glass",
+          "Glass"
+        ],
+        [
+          "e46",
+          "E46 M3"
+        ],
+        [
+          "hybrid",
+          "Hybrid"
+        ],
+        [
+          "luxe",
+          "Luxe"
+        ],
+        [
+          "arcd",
+          "Arc Digital"
+        ],
+        [
+          "starlight",
+          "Starlight"
+        ],
+        [
+          "dewdrop",
+          "Dewdrop"
+        ],
+        [
+          "cream",
+          "Cream"
+        ],
+        [
+          "radar",
+          "Radar"
+        ],
+        [
+          "radarred",
+          "Radar Red"
+        ],
+        [
+          "navi",
+          "Navi"
+        ],
+        [
+          "m5",
+          "M Dials"
+        ],
+        [
+          "s58_race",
+          "S58 Race"
+        ],
+        [
+          "e36",
+          "E36"
+        ],
+        [
+          "mtpms",
+          "M + TPMS"
+        ],
+        [
+          "z_vintage",
+          "Zeiger Vintage"
+        ],
+        [
+          "z_vfd",
+          "Zeiger VFD"
+        ],
+        [
+          "z_apex",
+          "Zeiger Apex"
+        ],
+        [
+          "z_dark_moon",
+          "Zeiger Dark Moon"
+        ],
+        [
+          "z_ember",
+          "Zeiger Ember"
+        ],
+        [
+          "z_horizon",
+          "Zeiger Horizon"
+        ],
+        [
+          "z_corsa",
+          "Zeiger Corsa"
+        ],
+        [
+          "z_concours",
+          "Zeiger Concours"
+        ]
+      ]
+    },
+    {
+      "key": "inSportInd",
+      "label": "In Sport Individual",
+      "type": "choice",
+      "default": "same",
+      "hidden": true,
+      "options": [
+        [
+          "same",
+          "Same as Sport"
+        ],
+        [
+          "off",
+          "Off (BMW's own cluster)"
+        ],
+        [
+          "gt3",
+          "GT3"
+        ],
+        [
+          "m",
+          "M"
+        ],
+        [
+          "mview",
+          "M view"
+        ],
+        [
+          "vector",
+          "Vector"
+        ],
+        [
+          "sport",
+          "Sport"
+        ],
+        [
+          "minimal",
+          "Minimal"
+        ],
+        [
+          "track",
+          "Track"
+        ],
+        [
+          "drag",
+          "Drag"
+        ],
+        [
+          "rally",
+          "Rally"
+        ],
+        [
+          "retro80s",
+          "Retro 80s"
+        ],
+        [
+          "cruise",
+          "Cruise"
+        ],
+        [
+          "highway",
+          "Highway"
+        ],
+        [
+          "dyno",
+          "Dyno"
+        ],
+        [
+          "ribbon",
+          "Ribbon"
+        ],
+        [
+          "apex",
+          "Apex"
+        ],
+        [
+          "alpina",
+          "Alpina"
+        ],
+        [
+          "concept",
+          "Concept"
+        ],
+        [
+          "live",
+          "Live Cockpit"
+        ],
+        [
+          "eco",
+          "Eco"
+        ],
+        [
+          "classic",
+          "Classic"
+        ],
+        [
+          "classic_map",
+          "Classic Map"
+        ],
+        [
+          "night",
+          "Night Drive"
+        ],
+        [
+          "mdigital",
+          "M Digital"
+        ],
+        [
+          "bluedials",
+          "Blue Dials"
+        ],
+        [
+          "epower",
+          "ePower"
+        ],
+        [
+          "rain",
+          "Digital Rain"
+        ],
+        [
+          "neon",
+          "Neon City"
+        ],
+        [
+          "glass",
+          "Glass"
+        ],
+        [
+          "e46",
+          "E46 M3"
+        ],
+        [
+          "hybrid",
+          "Hybrid"
+        ],
+        [
+          "luxe",
+          "Luxe"
+        ],
+        [
+          "arcd",
+          "Arc Digital"
+        ],
+        [
+          "starlight",
+          "Starlight"
+        ],
+        [
+          "dewdrop",
+          "Dewdrop"
+        ],
+        [
+          "cream",
+          "Cream"
+        ],
+        [
+          "radar",
+          "Radar"
+        ],
+        [
+          "radarred",
+          "Radar Red"
+        ],
+        [
+          "navi",
+          "Navi"
+        ],
+        [
+          "m5",
+          "M Dials"
+        ],
+        [
+          "s58_race",
+          "S58 Race"
+        ],
+        [
+          "e36",
+          "E36"
+        ],
+        [
+          "mtpms",
+          "M + TPMS"
+        ],
+        [
+          "z_vintage",
+          "Zeiger Vintage"
+        ],
+        [
+          "z_vfd",
+          "Zeiger VFD"
+        ],
+        [
+          "z_apex",
+          "Zeiger Apex"
+        ],
+        [
+          "z_dark_moon",
+          "Zeiger Dark Moon"
+        ],
+        [
+          "z_ember",
+          "Zeiger Ember"
+        ],
+        [
+          "z_horizon",
+          "Zeiger Horizon"
+        ],
+        [
+          "z_corsa",
+          "Zeiger Corsa"
+        ],
+        [
+          "z_concours",
+          "Zeiger Concours"
+        ]
+      ]
+    },
+    {
+      "key": "inEcoPlus",
+      "label": "In Eco Pro+",
+      "type": "choice",
+      "default": "same",
+      "hidden": true,
+      "options": [
+        [
+          "same",
+          "Same as Eco Pro"
+        ],
+        [
+          "off",
+          "Off (BMW's own cluster)"
+        ],
+        [
+          "gt3",
+          "GT3"
+        ],
+        [
+          "m",
+          "M"
+        ],
+        [
+          "mview",
+          "M view"
+        ],
+        [
+          "vector",
+          "Vector"
+        ],
+        [
+          "sport",
+          "Sport"
+        ],
+        [
+          "minimal",
+          "Minimal"
+        ],
+        [
+          "track",
+          "Track"
+        ],
+        [
+          "drag",
+          "Drag"
+        ],
+        [
+          "rally",
+          "Rally"
+        ],
+        [
+          "retro80s",
+          "Retro 80s"
+        ],
+        [
+          "cruise",
+          "Cruise"
+        ],
+        [
+          "highway",
+          "Highway"
+        ],
+        [
+          "dyno",
+          "Dyno"
+        ],
+        [
+          "ribbon",
+          "Ribbon"
+        ],
+        [
+          "apex",
+          "Apex"
+        ],
+        [
+          "alpina",
+          "Alpina"
+        ],
+        [
+          "concept",
+          "Concept"
+        ],
+        [
+          "live",
+          "Live Cockpit"
+        ],
+        [
+          "eco",
+          "Eco"
+        ],
+        [
+          "classic",
+          "Classic"
+        ],
+        [
+          "classic_map",
+          "Classic Map"
+        ],
+        [
+          "night",
+          "Night Drive"
+        ],
+        [
+          "mdigital",
+          "M Digital"
+        ],
+        [
+          "bluedials",
+          "Blue Dials"
+        ],
+        [
+          "epower",
+          "ePower"
+        ],
+        [
+          "rain",
+          "Digital Rain"
+        ],
+        [
+          "neon",
+          "Neon City"
+        ],
+        [
+          "glass",
+          "Glass"
+        ],
+        [
+          "e46",
+          "E46 M3"
+        ],
+        [
+          "hybrid",
+          "Hybrid"
+        ],
+        [
+          "luxe",
+          "Luxe"
+        ],
+        [
+          "arcd",
+          "Arc Digital"
+        ],
+        [
+          "starlight",
+          "Starlight"
+        ],
+        [
+          "dewdrop",
+          "Dewdrop"
+        ],
+        [
+          "cream",
+          "Cream"
+        ],
+        [
+          "radar",
+          "Radar"
+        ],
+        [
+          "radarred",
+          "Radar Red"
+        ],
+        [
+          "navi",
+          "Navi"
+        ],
+        [
+          "m5",
+          "M Dials"
+        ],
+        [
+          "s58_race",
+          "S58 Race"
+        ],
+        [
+          "e36",
+          "E36"
+        ],
+        [
+          "mtpms",
+          "M + TPMS"
+        ],
+        [
+          "z_vintage",
+          "Zeiger Vintage"
+        ],
+        [
+          "z_vfd",
+          "Zeiger VFD"
+        ],
+        [
+          "z_apex",
+          "Zeiger Apex"
+        ],
+        [
+          "z_dark_moon",
+          "Zeiger Dark Moon"
+        ],
+        [
+          "z_ember",
+          "Zeiger Ember"
+        ],
+        [
+          "z_horizon",
+          "Zeiger Horizon"
+        ],
+        [
+          "z_corsa",
+          "Zeiger Corsa"
+        ],
+        [
+          "z_concours",
+          "Zeiger Concours"
+        ]
+      ]
+    },
+    {
+      "key": "inEcoInd",
+      "label": "In Eco Pro Individual",
+      "type": "choice",
+      "default": "same",
+      "hidden": true,
+      "options": [
+        [
+          "same",
+          "Same as Eco Pro"
+        ],
         [
           "off",
           "Off (BMW's own cluster)"
