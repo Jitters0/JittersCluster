@@ -2824,10 +2824,10 @@ void main() {
         float inL = step(-tail, along) * (1.0 - smoothstep(tip - 1.0, tip, along));
         float body = cov(across - hwF) * inL;
         float edge = cov(abs(across - (hwF - 0.9)) - 0.9) * inL;
-        float redK = smoothstep(tip * 0.42, tip * 0.55, along);
-        vec3 glass = vec3(0.05, 0.06, 0.08) + vec3(0.10) * cov(abs(across) - 0.6) * step(0.0, -along + tip * 0.42);
+        float redK = smoothstep(tip * 0.30, tip * 0.40, along);          // the M5 F90: red from about a third out, inside white edges
+        vec3 glass = vec3(0.05, 0.06, 0.08) + vec3(0.10) * cov(abs(across) - 0.6) * step(0.0, -along + tip * 0.30);
         vec3 bodyC = mix(glass, vec3(0.95, 0.10, 0.12), redK);
-        vec3 edgeC = mix(vec3(0.88, 0.90, 0.94), vec3(1.0, 0.30, 0.30), redK);
+        vec3 edgeC = mix(vec3(0.88, 0.90, 0.94), vec3(1.0, 0.78, 0.78), redK);
         float nglow = exp(-max(across - hwF, 0.0) / 4.0) * inL * redK * 0.45;
         col.rgb = mix(col.rgb, vec3(1.0, 0.1, 0.12), nglow);
         col.a = max(col.a, nglow);

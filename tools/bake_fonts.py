@@ -55,12 +55,12 @@ CLUSTER_FONTS = [
     ('badge', 'BarlowCondensed-SemiBold.ttf', 30, UPPER + LOWER + DIGITS + ' -'),   # the model badge (shared/badges.js)
     # M Dials (the M5 F90's cluster), both SIL OFL, the nearest open faces to BMW's own (which can't be shipped): Russo One,
     # heavy and squared, for the scale numbers, the speed and the gear; Titillium Web Bold, narrow, for the small print and the strip
-    ('m5_num', 'RussoOne-Regular.ttf', 31, DIGITS, 0, None, None, '', True, 1.2),
-    ('m5_rnum', 'RussoOne-Regular.ttf', 42, '12345678', 0, None, None, '', True, 1.15),   # the rev dial's single digits are bigger
-    ('m5_speed', 'RussoOne-Regular.ttf', 46, DIGITS + '-', 0, None, None, '', False, 1.3),
+    ('m5_num', 'RussoOne-Regular.ttf', 37, DIGITS, 0, None, None, '', True, 1.2),
+    ('m5_rnum', 'RussoOne-Regular.ttf', 50, '12345678', 0, None, None, '', True, 1.15),   # the rev dial's single digits are bigger
+    ('m5_speed', 'RussoOne-Regular.ttf', 56, DIGITS + '-', 0, None, None, '', False, 1.35),
     ('m5_gearb', 'RussoOne-Regular.ttf', 78, 'PRNDSM-' + DIGITS),
     ('m5_lab', 'TitilliumWeb-Bold.ttf', 26, UPPER + LOWER + DIGITS + ' ./+-:°'),
-    ('m5_small', 'TitilliumWeb-Bold.ttf', 21, LOWER + DIGITS + ' ./x'),          # km/h, mph and 1/min x 1000 along the dials
+    ('m5_small', 'TitilliumWeb-Bold.ttf', 21, UPPER + LOWER + DIGITS + ' ./x°'),          # km/h, mph and 1/min x 1000 along the dials
     ('m5_val', 'TitilliumWeb-Bold.ttf', 38, DIGITS + ' .:+-°C'),
     # M: the wide squared numbers (Michroma, SIL OFL) and Barlow for the small print
     ('m_num', 'Orbitron[wght].ttf', 36, DIGITS, 0, 'Black', {'0': 'O'}),
