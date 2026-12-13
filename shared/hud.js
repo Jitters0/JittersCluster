@@ -287,7 +287,7 @@
  * {{spd:<i>}} (speed scale label i of SPEED_SCALE: 0..200 mph, 0..320 km/h) {{range}} {{u:distLc}} (mi, km) {{u:dist}} (MI, KM) {{ambient}} (outside, signed: +75) {{u:speedLc}} (mph, km/h) {{speed2}} {{u:speed2Lc}} {{u:speed2}} (the speed in the other unit) {{gearN}} (P R N or the gear number) {{odo}} (the car's total distance; -- until a reading exists) {{rpmK}} (the revs in whole thousands) {{rpmH}} (in hundreds) {{mediaTitle}} {{mediaArtist}} {{mediaElapsed}} {{mediaLeft}} (now playing, HmiMediaState; empty without) {{ampmLc}} (am, pm) {{torque}} {{u:torque}} (lb-ft, Nm) {{torquePct}} {{powerPct}} (% of config.engine's peak) {{boostHi}} {{boostMid}}
  * (gauge labels for 1.4 / 0.7 bar in the display unit) {{stage}} (P R N, D / S / M by the shifter programme) {{gearInD}} (gear number while in D) {{mode}} (COMFORT, SPORT, SPORT PLUS, SPORT INDIVIDUAL, ECO PRO, ...)
  * {{trip}} (the E36 LCD's trip: 000.0 km or miles driven since the app started, rolling over at 1000)
- * {{temp:<deg C>}} (that temperature in the display unit, °F rounded to 10, for gauge labels) {{setup:engine|chassis|steering|gearbox}} (what that part is set to in the drive mode now)
+ * {{temp:<deg C>}} (that temperature in the display unit, °F rounded to 10, for gauge labels) {{setup:engine|chassis|steering|gearbox}} (what that part is set to in the drive mode now) {{modePop:0|1|2}} (Efficient, Sport, Sport Plus for 3 s after the drive mode changes, else ''; with "colorBy": "modePop" and "pick" the chosen one white, and "showWhen" modePop / !modePop, engineOff / !engineOff)
  * {{time}} {{ampm}} {{u:temp}} (°F / °C) {{gLat}} {{gLong}} (g, 2 decimals) {{gSide}} ("0.42 L", "0.42 R")
  * {{gFwd}} ("0.31 ACC", "0.31 BRK") {{gBest}} (the most g this drive) {{gMax}} (the G-meter's range, "1.2") {{signal:<car.data() key>}} (raw, 1 decimal).
  * Redline (shift_score.js): {{rpm10}} (rpm to 10) {{shiftAt}} {{lastShift}} {{lastGears}} (4 > 5)
@@ -583,6 +583,9 @@ const SETUP = {
     // the car reports only that an Individual setup is on, not what each part is set to (no signal found yet)
     individual: { engine: 'INDIVIDUAL', chassis: 'INDIVIDUAL', steering: 'INDIVIDUAL', gearbox: 'INDIVIDUAL' },
 };
+// M Dials: the engine's three settings listed in the middle for MODE_POP_MS after the drive mode changes (the M5 F90's own list)
+const MODE_POP = ['EFFICIENT', 'SPORT', 'SPORT PLUS'];
+const MODE_POP_MS = 3000;
 const SETUP_LEVEL = { EFFICIENT: 1, COMFORT: 1, SPORT: 2, 'SPORT PLUS': 3, INDIVIDUAL: 0 };
 
 function driveModeOf(raw) {
@@ -1629,6 +1632,7 @@ class HudApp {
         if (this.demoKeep) { this.demoKeep.mode = m; this.demoKeep.variant = variant; this.demoKeep.phev = phev; return; }   // the demo show has the mode; kept for after
         if (m === this.driveMode && variant === this.driveVariant && phev === this.drivePhev) return;
         this.log.info('drive mode ' + MODE_NAME[m] + (variant ? ' ' + variant : '') + (phev ? ' (' + phev + ')' : '') + ' (' + raw + ')');
+        if (this.driveMode) this.modePopAt = mono();          // a change, not the first word from the car: M Dials lists the settings a moment
         this.driveMode = m; this.driveVariant = variant; this.drivePhev = phev;
         if (this._layoutName() !== this.activeName) this._rebuild(); else this._status();
     }
@@ -2140,6 +2144,13 @@ class HudApp {
     }
 
     /** The setup rows for the drive mode now, or null before the car has said. */
+    /** While M Dials lists the engine's settings after a drive mode change: the one chosen (0..2), else -1. */
+    _modePop() {
+        if (!this.modePopAt || mono() - this.modePopAt > MODE_POP_MS) return -1;
+        const s = this._setup();
+        return s ? MODE_POP.indexOf(s.engine === 'COMFORT' ? 'EFFICIENT' : s.engine) : -1;
+    }
+
     _setup() {
         if (!this.driveMode) return null;
         if (this.driveVariant === 'individual') return SETUP.individual;
@@ -2214,6 +2225,12 @@ class HudApp {
                 if (!isNum(v)) return '--';
                 const n = Math.round(usT ? v * 9 / 5 + 32 : v);
                 return (n > 0 ? '+' : '') + n;
+            }
+            case 'ambient1': {          // the M5 F90's strip: "+ 17.5" (tenths of a degree in °C, whole degrees in °F, a space after the sign)
+                const v = this._raw('ambient');
+                if (!isNum(v)) return '--';
+                const n = usT ? Math.round(v * 9 / 5 + 32) : Math.round(v * 10) / 10;
+                return (n >= 0 ? '+ ' : '- ') + (usT ? String(Math.abs(n)) : Math.abs(n).toFixed(1));
             }
             case 'u:torque': return us ? 'lb-ft' : 'Nm';
             case 'power': {          // kW from the crank torque and rpm; hp in US units or with the Power setting on hp
@@ -2309,6 +2326,7 @@ class HudApp {
             default:
                 if (tok.indexOf('spd:') === 0) { const v = SPEED_SCALE[us ? 'us' : 'metric'][Number(tok.slice(4))]; return v === undefined ? '' : String(v); }   // speed scale labels
                 if (tok.indexOf('temp:') === 0) { const c = Number(tok.slice(5)); return isNum(c) ? String(usT ? Math.round((c * 9 / 5 + 32) / 10) * 10 : Math.round(c)) : '--'; }   // gauge labels: °F to the 10
+                if (tok.indexOf('modePop:') === 0) return this._modePop() >= 0 ? MODE_POP[+tok.slice(8)] || '' : '';
                 if (tok.indexOf('setup:') === 0) { const s = this._setup(); return s ? s[tok.slice(6)] || '' : '--'; }
                 if (tok.indexOf('signal:') === 0) { const v = this._raw(tok.slice(7)); return isNum(v) ? (Math.round(v * 10) / 10).toString() : '--'; }
                 return '{{' + tok + '}}';
@@ -3210,6 +3228,8 @@ class HudApp {
             // display frame; else (u_pt never set) u_a's value as sent
             // "m5" [minor ticks red (1), trail strength, trail fade (degrees), -] (JittersCluster's M Dials): default none
             c.uniform(ref, 'u_m5', w.m5 || [0, 0, 0, 0]);
+            // "rim" [radius (fraction of the scale's), from, to (degrees clockwise from 12 o'clock), brightness] (M Dials): the metal rim outside the scale
+            c.uniform(ref, 'u_rim', w.rim || [0, 0, 0, 0]);
         } else if (w.type === 'apanel') {
             // the Classic theme's lit display (shaders.js APANEL): "rect" [x, y, w, h] and "radius" in target px, "top" / "bottom" colours, "ribs" [count, strength, first, dark top]
             const rgb = (a) => a.map((v) => v / 255);
@@ -3284,6 +3304,25 @@ class HudApp {
             c.uniform(ref, 'u_s', [s.rect[0] - w.x, s.rect[1] - w.y, s.rect[2], s.rect[3]]);
             c.uniform(ref, 'u_s2', [s.cells, s.slant, s.gap, 0]);
             c.uniform(ref, 'u_s3', [s.orange, s.magenta, 0, 0]);
+        } else if (w.type === 'm5mid') {
+            // M Dials' middle (shaders.js M5MID): "lines" [{ seg [x0, y0, x1, y1], color, half, fade [at a, at b] (default 1, 1),
+            // glow [radius, strength] }] in target px, "ellipse" { center, radii, color } (the light under the road's red bar)
+            const lines = (w.lines || []).slice(0, 32), ln = [], lc = [], lf = [];
+            lines.forEach((l) => {
+                ln.push(l.seg[0] - w.x, l.seg[1] - w.y, l.seg[2] - w.x, l.seg[3] - w.y);
+                lc.push(l.color[0] / 255, l.color[1] / 255, l.color[2] / 255, l.half);
+                const f = l.fade || [1, 1], g = l.glow || [0, 0];
+                lf.push(f[0], f[1], g[0], g[1]);
+            });
+            [ln, lc, lf].forEach((a) => { while (a.length < 128) a.push(0); });
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_ln', ln, { type: 'vec4' });
+            c.uniform(ref, 'u_lc', lc, { type: 'vec4' });
+            c.uniform(ref, 'u_lf', lf, { type: 'vec4' });
+            c.uniform(ref, 'u_nl', [lines.length]);
+            const e = w.ellipse;
+            c.uniform(ref, 'u_el', e ? [e.center[0] - w.x, e.center[1] - w.y, e.radii[0], e.radii[1]] : [0, 0, 0, 0]);
+            c.uniform(ref, 'u_ec', e ? e.color.map((v) => v / 255) : [0, 0, 0]);
         } else if (w.type === 'artmask') {
             // a baked one-channel picture (shaders.js ARTMASK): "art" names hud/art/<art>.json, "color" its colour
             const a = this._art(w.art, x.ci);
@@ -4016,7 +4055,17 @@ class HudApp {
         if (sw === '!media') return !this._mediaOn();
         if (sw === 'mapUp') return this.setting('mapUp') === true;
         if (sw === '!mapUp') return this.setting('mapUp') !== true;
+        if (sw === 'modePop') return this._modePop() >= 0;
+        if (sw === '!modePop') return this._modePop() < 0;
+        if (sw === 'engineOff') return this._engineOff();
+        if (sw === '!engineOff') return !this._engineOff();
         return true;
+    }
+
+    /** The engine is off: no engine speed, or under 100 rpm (the ignition on, the M5's OFF on its rev dial). */
+    _engineOff() {
+        const rpm = this._raw('rpm');
+        return !(isNum(rpm) && rpm >= 100);
     }
 
     /**
@@ -4253,6 +4302,7 @@ class HudApp {
             if (w.colorBy === 'verdict' && this.score.last) role = VERDICT[this.score.last.verdict] || role;
             // the cruise control's set speed and word (Highway): their own colour while it holds the speed, "pausedColor"
             // (role paused) while it is set but not holding
+            if (w.colorBy === 'modePop') role = this._modePop() === w.pick ? 'fg' : w.pickOff || 'dim';     // the chosen setting white, the others grey
             if (w.colorBy === 'cruise') { const c = this._cruiseNow(); if (c && !c.active) role = w.pausedColor || 'paused'; }
             // a tyre that is fine keeps the widget's own white: only an out of band corner is coloured
             if (w.colorBy === 'tyre' && w.corner) {
@@ -4268,6 +4318,7 @@ class HudApp {
                 if (w.hotWhen && sp[w.hotWhen]) role = 'hot';
             }
             role = smartTemps.role(this, w, role);       // temperature bands (cold, warming, hot), outside ice
+            if (w.offColor && role === (w.color || 'fg') && this._engineOff()) role = w.offColor;        // "offColor": dimmer with the engine off (the M5's scale numbers)
             // over its warning limit: the value flashes in the shift red
             // ("warnFlash": false: not on a tile that turns red itself, the Dyno theme's)
             if (w.warnFlash !== false && this._warning(w) && Math.floor(now / WARN_FLASH_MS) % 2 === 0) role = 'hot';
@@ -4630,14 +4681,18 @@ class HudApp {
             const us = this.setting('units') === 'us';
             const pick = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? (us ? v.us : v.metric) : v);
             const raw = this._raw(w.signal), mn = pick(w.min), mx = pick(w.max);
-            const v = this._welcome(isNum(raw) ? Math.min(1, Math.max(0, (raw - mn) / (mx - mn))) : 0);
+            // "off" (degrees): with the engine off the needle rests that far below the scale's start, and the redline goes (the M5 F90's rev dial)
+            const off = isNum(w.off) && this._engineOff();
+            const red = off || w.redFrom === undefined || w.redFrom === null ? 2 : w.redFrom;
+            const v = off ? -w.off / pick(w.sweep) : this._welcome(isNum(raw) ? Math.min(1, Math.max(0, (raw - mn) / (mx - mn))) : 0);
             const q = Math.round(v * 500) / 500;
+            if (isNum(w.off) && x.red !== red) { x.red = red; this._su(x, 'u_a', [w.start, pick(w.sweep), q, red]); }
             if (w.path) {
                 // as the E36's needles (e36.nextPath): a path in the renderer's clock, played on every display frame, whatever the
                 // renderer's version (the M Dials' needles stepped at our 12 updates a second on the car, Dec 13 2026)
                 const tm = mono();
                 if (!isNum(x.t0)) x.t0 = tm;
-                const P = e36.nextPath(x.path, (tm - x.t0) / 1000, PATH_KEEP, PATH_AHEAD, q, { coast: PATH_COAST, k: PATH_COAST_K, lo: 0, hi: 1 });
+                const P = e36.nextPath(x.path, (tm - x.t0) / 1000, PATH_KEEP, PATH_AHEAD, q, { coast: PATH_COAST, k: PATH_COAST_K, lo: Math.min(0, q), hi: 1 });
                 if (!force && q === x.last && x.path && x.path.a.every((a) => a === q)) return;
                 x.last = q; x.path = P;
                 x.c.uniform(x.ref, 'u_pt', [P.t[0] % 3600, P.t[1], P.t[2], Math.max(1e-3, P.t[3])].map((t) => Math.round(t * 1e4) / 1e4));
@@ -4646,7 +4701,7 @@ class HudApp {
             }
             if (!force && q === x.last) return;
             x.last = q;
-            this._su(x, 'u_a', [w.start, pick(w.sweep), q, w.redFrom === undefined || w.redFrom === null ? 2 : w.redFrom]);
+            this._su(x, 'u_a', [w.start, pick(w.sweep), q, red]);
         } else if (w.type === 'mband') {
             const rpm = this._raw('rpm');
             const v = isNum(rpm) ? Math.min(1, Math.max(0, rpm / 8000)) : 0;

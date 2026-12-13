@@ -43,6 +43,27 @@ const ICONS = {
         for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; d = Math.min(d, seg(x, y, 0.5 + 0.3 * Math.sin(a), 0.5 - 0.3 * Math.cos(a), 0.5 + 0.42 * Math.sin(a), 0.5 - 0.42 * Math.cos(a)) - 0.06); }
         return d;
     },
+    // M Dials (the M5 F90's setup row and gear, traced off the cluster photo): an open dial with a needle to one o'clock and a short
+    // inner arc, a shock absorber with its spring running from the top left down to the bottom right, a three-spoke wheel, and
+    // Drivelogic's three thick bars close together, each one's right end cut on a short slope, the lower ones a little longer
+    m5gauge: (x, y) => Math.min(arc(x, y, 0.5, 0.54, 0.38, -0.78 * Math.PI, 0.78 * Math.PI) - 0.085, seg(x, y, 0.5 - 0.38 * Math.sin(0.78 * Math.PI), 0.54 - 0.38 * Math.cos(0.78 * Math.PI), 0.27, 0.74) - 0.075,
+        seg(x, y, 0.5 + 0.38 * Math.sin(0.78 * Math.PI), 0.54 - 0.38 * Math.cos(0.78 * Math.PI), 0.73, 0.74) - 0.075, arc(x, y, 0.5, 0.54, 0.2, -0.62 * Math.PI, -0.1 * Math.PI) - 0.063,
+        seg(x, y, 0.5, 0.54, 0.69, 0.3) - 0.06, disc(x, y, 0.5, 0.54, 0.085)),
+    m5shock: (x, y) => {
+        const ax = 0.16, ay = 0.06, bx = 0.86, by = 0.92, L = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L;
+        const t = (x - ax) * ux + (y - ay) * uy, n = -(x - ax) * uy + (y - ay) * ux;      // along the axis (0..L) and across it
+        const at = (k) => [ax + ux * k * L, ay + uy * k * L];
+        let d = seg(x, y, ...at(0.06), ...at(0.24)) - 0.12;                                 // the top: a fat rounded cylinder
+        for (let i = 0; i < 4; i++) d = Math.min(d, Math.max(Math.abs(t - L * (0.33 + i * 0.1)) - 0.042, Math.abs(n) - 0.165));   // the spring's turns
+        d = Math.min(d, seg(x, y, ...at(0.2), ...at(0.86)) - 0.05, ring(x, y, ...at(0.92), 0.06) - 0.045);                 // the rod, the eye at the foot
+        return d;
+    },
+    m5wheel: (x, y) => Math.min(ring(x, y, 0.5, 0.5, 0.38) - 0.09, disc(x, y, 0.5, 0.53, 0.14), seg(x, y, 0.13, 0.49, 0.45, 0.53) - 0.085,
+        seg(x, y, 0.55, 0.53, 0.87, 0.49) - 0.085, seg(x, y, 0.5, 0.62, 0.5, 0.88) - 0.085),
+    dlogic: (x, y) => {
+        const bar = (i, y0, y1) => poly(x, y, [[0.02, y0], [0.66 + 0.03 * i, y0], [0.92 + 0.03 * i, y1], [0.02, y1]]);       // the cut about as long as the bar is thick
+        return Math.min(bar(0, 0.02, 0.31), bar(1, 0.355, 0.645), bar(2, 0.69, 0.98));
+    },
     stack: (x, y) => Math.min(seg(x, y, 0.1, 0.22, 0.62, 0.22) - 0.055, seg(x, y, 0.1, 0.5, 0.78, 0.5) - 0.06, seg(x, y, 0.1, 0.8, 0.92, 0.8) - 0.075),
     therm: (x, y) => Math.min(seg(x, y, 0.42, 0.14, 0.42, 0.6) - 0.07, disc(x, y, 0.42, 0.74, 0.14), seg(x, y, 0.6, 0.24, 0.76, 0.24) - 0.035, seg(x, y, 0.6, 0.4, 0.76, 0.4) - 0.035),
     battery: (x, y) => Math.min(seg(x, y, 0.08, 0.3, 0.92, 0.3) - 0.045, seg(x, y, 0.08, 0.82, 0.92, 0.82) - 0.045, seg(x, y, 0.08, 0.3, 0.08, 0.82) - 0.045,
@@ -114,6 +135,20 @@ const LOGOS = {
             [[232, 52, 40], (x, y) => poly(x, y, mslant(21.5, 33))],        // red
             [[232, 232, 230], (x, y) => poly(x, y, [[34.5, 28], [49.5, 0], [59.5, 0], [59.5, 8.5],
                 [65.5, 0], [75.5, 0], [75.5, 28], [64, 28], [63.5, 21], [60, 28], [49, 28], [48.5, 21], [45, 28]])],   // the M
+        ],
+    },
+    // M Dials: the M5 F90 cluster's badge over the rev dial's hub (photo): the three M stripes, a wide slanted M and an upright 5
+    m5logo: {
+        w: 140, h: 28,
+        layers: [
+            [[132, 206, 255], (x, y) => poly(x, y, mslant(0, 13.5))],          // light blue
+            [[38, 78, 214], (x, y) => poly(x, y, mslant(14.5, 24))],           // dark blue
+            [[236, 44, 56], (x, y) => poly(x, y, mslant(25, 36.5))],           // red
+            [[246, 246, 248], (x, y) => poly(x, y, [[38, 28], [53, 0], [66, 0], [66, 9], [73, 0], [88, 0], [88, 28], [74, 28], [73.5, 20], [68, 28],
+                [52.5, 28], [52, 20], [48, 28]])],                                  // the M
+            [[246, 246, 248], (x, y) => { const box = (x0, y0, x1, y1) => poly(x, y, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+                return Math.min(box(96, 0, 140, 5.5), box(96, 0, 101.5, 16.5), box(96, 11, 136, 16.5), box(96, 22.5, 140, 28),
+                    poly(x, y, [[134.5, 11], [136, 11], [140, 15], [140, 28], [134.5, 28]])); }],                    // the 5
         ],
     },
 };
