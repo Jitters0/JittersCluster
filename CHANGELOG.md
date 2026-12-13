@@ -2,6 +2,10 @@
 
 Newest first. Dates are when the build was pushed.
 
+## Dec 13 2026 (JittersCluster 1.3.9)
+
+- **The speed and gear digits no longer freeze while the needles move.** On the car M Dials' speed in the middle of the left dial and the gear kept an old value for up to half a minute (8th gear in 2nd, 34 km/h at 110) while the needles were right. The car's clock is stepped back now and then by its time sync, and every text readout repaints at most every so many ms by that clock: after a step back its last paint lay in the clock's future, so it waited until the clock caught up. The needles run on a monotonic clock, so they went on. Now a step back of the clock is noticed on the next update, logged (`the car's clock went back N s: the readouts repaint now`), and every readout repaints at once; a readout whose last paint is in the clock's future repaints anyway (every theme, the Zeiger themes too). Reproduced on the bench with the app's clock stepped back 30 s: before, 34 km/h and gear 3 stayed up at 110 km/h in 5th; now 110 and 5 show at once.
+
 ## Dec 13 2026 (JittersCluster 1.3.8)
 
 - **Needles back in M Dials and every theme with round dials** (M Dials, Classic, Classic map, Blue dials, Luxe, Night, ePower). 1.3.7 gave the dial shader a uniform named `u_p` (the needle's path), and `u_p` is the renderer's own projection matrix: RAMSES on the car refused the shader, so the dial layers were never made (the needles went, and the log filled with `refused uniform on 11 (rev): no such layer`). The path is now two vectors, `u_pt` and `u_pv`, and the dials are made again. The bench now refuses an array with a renderer's name too (it only caught `u_p;`, so it drew the dials).
