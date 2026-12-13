@@ -3854,7 +3854,7 @@
     },
     {
       "key": "startAnim",
-      "label": "Zeiger: start animation: a short animation when the theme first shows, as an 80s dash at power-on (not while the car moves)",
+      "label": "Start animation: a short animation when the theme first shows (Zeiger themes, M Dials; not while the car moves)",
       "type": "bool",
       "default": true,
       "hidden": true

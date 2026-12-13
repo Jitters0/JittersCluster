@@ -2644,6 +2644,8 @@ uniform vec3 u_bc;         // the bezel's colour (its bright rim; the inside is 
 uniform vec4 u_sh;         // the shadow: its strength (0 = none), the margin kept past each end of the scale when the dial is an arc (degrees), its soft edge (degrees), 1 = an arc (0: a full circle)
 uniform vec4 u_gl;         // finish (0 = the plain dial): glass highlight, glow along the shadow's edge, depth of the face, shine of the bezel
 uniform vec4 u_id;         // an inner disc: its radius (fraction of the outer one; 0 = none) and colour (rgb)
+uniform vec4 u_m5;         // the M5 look (JittersCluster): minor ticks in the red colour (1), the lit trail behind the needle (strength 0..1), its
+                           // fade (degrees back from the needle), the numbers' ring glow (0..1)
 const float PI = 3.14159265359;
 float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
 void main() {
@@ -2710,6 +2712,17 @@ void main() {
         ringA = 0.95;
     }
     col.rgb = mix(col.rgb, ringCol, cov(abs(r - ir) - u_r.y) * ringA * ringOn);
+    // the M5's lit trail: the band between the inner ring and the ticks glows in the needle's red from the start of the scale to the
+    // needle, brightest just behind it (the light the stock cluster's needle drags along)
+    if (u_m5.y > 0.0) {
+        float nv = u_a.y * clamp(u_a.z, 0.0, 1.0);
+        float behind = nv - rel0;
+        float inT = step(0.0, behind) * step(rel0, u_a.y) * smoothstep(ir - 2.0, ir + 6.0, r) * (1.0 - smoothstep(R - bw - 10.0, R - bw - 2.0, r));
+        float fade = exp(-behind / max(u_m5.z, 1.0));
+        float lit = inT * u_m5.y * (0.16 + 0.84 * fade) * smoothstep(0.0, 1.5, nv);
+        float depth = smoothstep(ir, R - bw, r);                            // stronger towards the ticks
+        col.rgb = mix(col.rgb, u_nc * (0.55 + 0.45 * fade), clamp(lit * (0.45 + 0.55 * depth), 0.0, 1.0));
+    }
     // the scale: angle relative to the start
     float ang = degrees(atan(q.x, -q.y));
     float rel = mod(ang - u_a.x + 720.0, 360.0);
@@ -2727,7 +2740,7 @@ void main() {
         float on = cov(dPx - (major ? 1.7 : 1.0)) * cov(inner - r) * cov(r - (R - bw - 2.0)) ;
         // the tick lies between inner and R - bw - 2
         float within = step(inner, r) * step(r, R - bw - 2.0);
-        vec3 tc = red ? u_rc : u_tc;
+        vec3 tc = red || (!major && u_m5.x > 0.5) ? u_rc : u_tc;
         col.rgb = mix(col.rgb, tc, cov(dPx - (major ? 1.7 : 1.0)) * within);
         col.a = max(col.a, cov(dPx - 2.0) * within);
     }

@@ -53,6 +53,11 @@ CLUSTER_FONTS = [
     ('head', 'BarlowCondensed-SemiBold.ttf', 24, UPPER + DIGITS + '/°%>·.: -'),
     ('scale', 'BarlowCondensed-SemiBold.ttf', 30, DIGITS),
     ('badge', 'BarlowCondensed-SemiBold.ttf', 30, UPPER + LOWER + DIGITS + ' -'),   # the model badge (shared/badges.js)
+    # M Dials (the M5 F90's cluster): its scale numbers, the speed in the middle of the left dial, the small print in the middle
+    ('m5_num', 'BarlowCondensed-SemiBold.ttf', 46, DIGITS),
+    ('m5_speed', 'BarlowCondensed-SemiBold.ttf', 60, DIGITS + '-'),
+    ('m5_lab', 'BarlowCondensed-SemiBold.ttf', 25, UPPER + LOWER + DIGITS + ' ./+-'),
+    ('m5_gearb', 'BarlowCondensed-SemiBold.ttf', 104, 'PRNDSM-' + DIGITS),
     # M: the wide squared numbers (Michroma, SIL OFL) and Barlow for the small print
     ('m_num', 'Orbitron[wght].ttf', 36, DIGITS, 0, 'Black', {'0': 'O'}),
     ('m_gear', 'Orbitron[wght].ttf', 125, 'PRNDSM-' + DIGITS, 3, 'Black', {'0': 'O'}),

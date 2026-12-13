@@ -385,6 +385,7 @@ const CURTAIN_CONN = 4;          // the connection after the layout's own four (
 const CURTAIN_IN_MS = 180, CURTAIN_OUT_MS = 350, CURTAIN_SETTLE_MS = 250, CURTAIN_ZEIGER_MS = 1500, CURTAIN_MAX_MS = 5000;
 const CURTAIN_COLOR = [0.35, 0.62, 1.0];
 // _su: a needle or bar played by the renderer between our updates (smoothNeedles)
+const WELCOME_MS = [700, 150, 800];       // _welcome: up, at the end, back down (ms)
 const SMOOTH_MIN_MS = 40, SMOOTH_MAX_MS = 160, SMOOTH_LAG_MS = 16;
 const LAYER_BUDGET = 8;          // cluster-render's limit per client connection (CompositorLimits.per_client; confirmed on the car Nov 5 2026)
 const MAX_CONN = 4;              // connections a layout may ask for ("conn"): 32 layers service-wide / 8 per connection
@@ -2115,6 +2116,8 @@ class HudApp {
     /** The scale label nearest the value now: 'speed' (SPEED_SCALE index) or 'rpm' (thousands); null without data. */
     _nearMark(kind) {
         if (kind === 'rpm') { const r = this._raw('rpm'); return isNum(r) ? Math.round(r / 1000) : null; }
+        // "speedStep": the label every 30 km/h or 20 mph (the M Dials' scale)
+        if (kind === 'speedStep') { const s = this._raw('speed'); if (!isNum(s)) return null; const us = this.setting('units') === 'us'; return Math.round((us ? s * 0.621371 : s) / (us ? 20 : 30)); }
         const v = this._raw('speed');
         if (!isNum(v)) return null;
         const us = this.setting('units') === 'us';
@@ -2465,6 +2468,7 @@ class HudApp {
         if (!cur || cur.leaving) return;
         cur.leaving = true;
         clearTimeout(cur.checkT); clearTimeout(cur.pending);
+        if (this.welcomeAt === -1) this.welcomeAt = mono() + CURTAIN_OUT_MS * 0.5;       // the welcome sweep as the theme shows
         cur.c.animate(cur.ref, { anim: cur.anim, property: 'uniform', name: 'u_a', keys: '0:1 ' + CURTAIN_OUT_MS + ':0' });
         cur.dropT = setTimeout(() => this._guard('curtain drop', () => {
             if (this.curtain === cur) this.curtain = null;
@@ -2547,6 +2551,7 @@ class HudApp {
         // a theme's "night": with "nightOnly" (E36) its own night roles replace it as a whole (aidac/apps); else its whites and greys
         // dim and its night roles replace those (Cream's backlit numerals)
         if (this.nightOn) { if (this.theme.night && this.theme.nightOnly) this.theme = nightTheme(this.theme, NIGHT_DIM); else { this.theme = dimTheme(this.theme, NIGHT_DIM); if (this.theme.night) Object.assign(this.theme, this.theme.night); } }
+        this._welcomeStart(layout);
         this.log.info('layout "' + layout.name + '", theme ' + this.theme.name + (this.layoutTheme ? '' : ' (' + this.setting('hudTheme') + ')'));
         // full screen (Nov 14 2026): the layout's strip widgets (design/genlib.py full_screen) cover BMW's strip except a
         // window over its gear letter, and the theme's own strip row ("stripRow" l / r) shows the clock, range and outside
@@ -3185,6 +3190,8 @@ class HudApp {
             c.uniform(ref, 'u_sh', w.shadow ? [w.shadow[0], w.shadow[1], w.shadow[2], w.shadow[3] || 0] : [0, 0, 6, 0]);
             c.uniform(ref, 'u_id', w.innerDisc ? [w.innerDisc[0]].concat(rgb(w.innerDisc.slice(1))) : [0, 0, 0, 0]);
             c.uniform(ref, 'u_gl', w.finish || [0, 0, 0, 0]);
+            // "m5" [minor ticks red (1), trail strength, trail fade (degrees), -] (JittersCluster's M Dials): default none
+            c.uniform(ref, 'u_m5', w.m5 || [0, 0, 0, 0]);
         } else if (w.type === 'apanel') {
             // the Classic theme's lit display (shaders.js APANEL): "rect" [x, y, w, h] and "radius" in target px, "top" / "bottom" colours, "ribs" [count, strength, first, dark top]
             const rgb = (a) => a.map((v) => v / 255);
@@ -4148,6 +4155,29 @@ class HudApp {
         if (!s.anim) { delete S[name]; c.uniform(x.ref, name, v); }
     }
 
+    /**
+     * The welcome sweep of a layout with "welcome": true (M Dials, as the M5's own cluster when the car starts): its dials' needles
+     * run to the end of the scale and back to their value (WELCOME_MS), once each time the theme comes up (after the loading
+     * screen), not while the car moves, not with "startAnim" off. v: the dial's own value 0..1; returns the one to draw.
+     */
+    _welcome(v) {
+        const t0 = this.welcomeAt;
+        if (!t0) return v;
+        if (t0 === -1) return 0;                 // waiting for the loading screen to go: at rest
+        const t = mono() - t0, [up, hold, down] = WELCOME_MS;
+        if (t < 0) return 0;
+        if (t >= up + hold + down) { this.welcomeAt = 0; return v; }
+        if (t < up) { const k = t / up; return 1 - (1 - k) * (1 - k) * (1 - k); }          // out fast, slowing at the end
+        if (t < up + hold) return 1;
+        const k = (t - up - hold) / down;
+        return 1 + (v - 1) * (k * k * (3 - 2 * k));
+    }
+    _welcomeStart(layout) {
+        const d = this.car.data();
+        this.welcomeAt = layout && layout.welcome === true && this.setting('startAnim') !== false && !(isNum(d.speed) && d.speed > 5 && !d.demo) ? -1 : 0;
+        if (this.welcomeAt && !this.curtain) this.welcomeAt = mono();       // else when the loading screen goes (_curtainDown)
+    }
+
     _update(x, now, force) {
         const w = x.w;
         if (w.type === 'atext') {
@@ -4542,7 +4572,7 @@ class HudApp {
             const us = this.setting('units') === 'us';
             const pick = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? (us ? v.us : v.metric) : v);
             const raw = this._raw(w.signal), mn = pick(w.min), mx = pick(w.max);
-            const v = isNum(raw) ? Math.min(1, Math.max(0, (raw - mn) / (mx - mn))) : 0;
+            const v = this._welcome(isNum(raw) ? Math.min(1, Math.max(0, (raw - mn) / (mx - mn))) : 0);
             const q = Math.round(v * 500) / 500;
             if (!force && q === x.last) return;
             x.last = q;
