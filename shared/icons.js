@@ -46,9 +46,9 @@ const ICONS = {
     // M Dials (the M5 F90's setup row and gear, traced off the cluster photo): an open dial with a needle to one o'clock and a short
     // inner arc, a shock absorber with its spring running from the top left down to the bottom right, a three-spoke wheel, and
     // Drivelogic's three thick bars close together, each one's right end cut on a short slope, the lower ones a little longer
-    m5gauge: (x, y) => Math.min(arc(x, y, 0.5, 0.54, 0.38, -0.78 * Math.PI, 0.78 * Math.PI) - 0.07, seg(x, y, 0.5 - 0.38 * Math.sin(0.78 * Math.PI), 0.54 - 0.38 * Math.cos(0.78 * Math.PI), 0.27, 0.74) - 0.06,
-        seg(x, y, 0.5 + 0.38 * Math.sin(0.78 * Math.PI), 0.54 - 0.38 * Math.cos(0.78 * Math.PI), 0.73, 0.74) - 0.06, arc(x, y, 0.5, 0.54, 0.2, -0.62 * Math.PI, -0.1 * Math.PI) - 0.05,
-        seg(x, y, 0.5, 0.54, 0.69, 0.3) - 0.048, disc(x, y, 0.5, 0.54, 0.072)),
+    m5gauge: (x, y) => Math.min(arc(x, y, 0.5, 0.54, 0.38, -0.78 * Math.PI, 0.78 * Math.PI) - 0.048, seg(x, y, 0.5 - 0.38 * Math.sin(0.78 * Math.PI), 0.54 - 0.38 * Math.cos(0.78 * Math.PI), 0.27, 0.74) - 0.045,
+        seg(x, y, 0.5 + 0.38 * Math.sin(0.78 * Math.PI), 0.54 - 0.38 * Math.cos(0.78 * Math.PI), 0.73, 0.74) - 0.045, arc(x, y, 0.5, 0.54, 0.2, -0.62 * Math.PI, -0.1 * Math.PI) - 0.03,
+        seg(x, y, 0.5, 0.54, 0.69, 0.3) - 0.032, disc(x, y, 0.5, 0.54, 0.06)),
     m5shock: (x, y) => {
         const ax = 0.16, ay = 0.06, bx = 0.86, by = 0.92, L = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L;
         const t = (x - ax) * ux + (y - ay) * uy, n = -(x - ax) * uy + (y - ay) * ux;      // along the axis (0..L) and across it

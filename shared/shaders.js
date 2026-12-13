@@ -2760,7 +2760,7 @@ void main() {
         float k = floor(rel0 / seg + 0.5);
         float dk = abs(rel0 - k * seg) * 0.0174533 * r;
         float mark = step(0.001, u_r.x) * cov(dk - 1.0) * smoothstep(ir - 0.5, ir + 0.5, r) * (1.0 - smoothstep(ir + 10.0, ir + 11.5, r)) * step(k, u_t.x + 0.1) * step(rel0, u_a.y + 2.0) * step(0.5, k + (u_sh.w > 0.5 ? 0.0 : 1.0));
-        col.rgb = mix(col.rgb, vec3(0.95, 0.12, 0.16), mark);
+        col.rgb = mix(col.rgb, u_m5.x > 1.5 ? vec3(0.52, 0.55, 0.6) : vec3(0.95, 0.12, 0.16), mark);      // grey with the engine off (hud.js offGrey)
         ringOn = 0.0;
     }
     col.rgb = mix(col.rgb, ringCol, cov(abs(r - ir) - u_r.y) * ringA * ringOn);

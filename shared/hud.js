@@ -4687,6 +4687,8 @@ class HudApp {
             const v = off ? -w.off / pick(w.sweep) : this._welcome(isNum(raw) ? Math.min(1, Math.max(0, (raw - mn) / (mx - mn))) : 0);
             const q = Math.round(v * 500) / 500;
             if (isNum(w.off) && x.red !== red) { x.red = red; this._su(x, 'u_a', [w.start, pick(w.sweep), q, red]); }
+            // "offGrey": the inner ring's marks grey with the engine off (u_m5.x 2), red with it running (the M5 F90)
+            if (w.offGrey && w.m5) { const k = this._engineOff() ? 2 : 1; if (x.m5k !== k) { x.m5k = k; x.c.uniform(x.ref, 'u_m5', [k].concat(w.m5.slice(1))); } }
             if (w.path) {
                 // as the E36's needles (e36.nextPath): a path in the renderer's clock, played on every display frame, whatever the
                 // renderer's version (the M Dials' needles stepped at our 12 updates a second on the car, Dec 13 2026)
