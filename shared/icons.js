@@ -59,8 +59,14 @@ const ICONS = {
         d = Math.min(d, seg(x, y, ...at(0.2), ...at(0.86)) - 0.05, ring(x, y, ...at(0.92), 0.06) - 0.045);                 // the rod, the eye at the foot
         return d;
     },
-    m5wheel: (x, y) => Math.min(ring(x, y, 0.5, 0.5, 0.39) - 0.0395, disc(x, y, 0.5, 0.53, 0.086), seg(x, y, 0.13, 0.49, 0.45, 0.53) - 0.033,
-        seg(x, y, 0.55, 0.53, 0.87, 0.49) - 0.033, seg(x, y, 0.5, 0.62, 0.5, 0.88) - 0.033),
+    // the wheel (R8, x6 off the photo): a thick rim (0.12 of its width), a shield-shaped hub 0.4 wide that narrows downwards with a dark
+    // dot in it, short thick spokes left, right and down
+    m5wheel: (x, y) => {
+        let d = Math.min(ring(x, y, 0.5, 0.5, 0.3675) - 0.0525,
+            poly(x, y, [[0.3, 0.42], [0.7, 0.42], [0.67, 0.6], [0.5, 0.8], [0.33, 0.6]]),
+            seg(x, y, 0.12, 0.5, 0.88, 0.5) - 0.055, seg(x, y, 0.5, 0.62, 0.5, 0.88) - 0.065);
+        return Math.max(d, -(Math.hypot(x - 0.5, y - 0.52) - 0.045));
+    },
     dlogic: (x, y) => {
         const bar = (i, y0, y1) => poly(x, y, [[0.02, y0], [0.66 + 0.03 * i, y0], [0.92 + 0.03 * i, y1], [0.02, y1]]);       // the cut about as long as the bar is thick
         return Math.min(bar(0, 0.02, 0.31), bar(1, 0.355, 0.645), bar(2, 0.69, 0.98));
