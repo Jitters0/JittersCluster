@@ -15,16 +15,7 @@
       "y": 0,
       "w": 1920,
       "h": 660,
-      "color": "bg",
-      "hole": [
-        745,
-        140,
-        430,
-        440
-      ],
-      "holeWhen": "mapUp",
-      "holeInset": 0,
-      "holeRadius": 30
+      "color": "bg"
     },
     {
       "id": "fuelg",
@@ -1276,8 +1267,7 @@
         "orange": 1,
         "magenta": 1,
         "max": 8000
-      },
-      "toggle": "!mapUp"
+      }
     },
     {
       "id": "set_engine",
@@ -1291,7 +1281,6 @@
       "font": "m5_lab",
       "color": "fg",
       "align": "center",
-      "toggle": "!mapUp",
       "titleCase": true
     },
     {
@@ -1303,8 +1292,7 @@
       "y": 100,
       "w": 31,
       "h": 29,
-      "color": "fg",
-      "toggle": "!mapUp"
+      "color": "fg"
     },
     {
       "id": "set_chassis",
@@ -1318,7 +1306,6 @@
       "font": "m5_lab",
       "color": "fg",
       "align": "center",
-      "toggle": "!mapUp",
       "titleCase": true
     },
     {
@@ -1330,8 +1317,7 @@
       "y": 100,
       "w": 31,
       "h": 29,
-      "color": "fg",
-      "toggle": "!mapUp"
+      "color": "fg"
     },
     {
       "id": "set_steering",
@@ -1345,7 +1331,6 @@
       "font": "m5_lab",
       "color": "fg",
       "align": "center",
-      "toggle": "!mapUp",
       "titleCase": true
     },
     {
@@ -1357,8 +1342,7 @@
       "y": 100,
       "w": 31,
       "h": 29,
-      "color": "fg",
-      "toggle": "!mapUp"
+      "color": "fg"
     },
     {
       "id": "gear",
@@ -1371,8 +1355,7 @@
       "text": "{{gearN}}",
       "font": "m5_gearb",
       "color": "fg",
-      "align": "center",
-      "toggle": "!mapUp"
+      "align": "center"
     },
     {
       "id": "gear_prog",
@@ -1383,8 +1366,7 @@
       "y": 308,
       "w": 40,
       "h": 40,
-      "color": "fg",
-      "toggle": "!mapUp"
+      "color": "fg"
     },
     {
       "id": "mode_w",
@@ -1398,7 +1380,6 @@
       "font": "m5_lab",
       "color": "fg",
       "align": "center",
-      "toggle": "!mapUp",
       "titleCase": true
     },
     {

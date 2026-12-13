@@ -299,7 +299,7 @@ After the BMW M5 cluster: two big round dials on black with a thin white bezel, 
 
 **First start after the install:** Alpina, Live Cockpit and Concept, the heaviest themes for the cluster's GPU, are locked (greyed out with a padlock) until the app or the car starts the next time, so the first thing you see is a light theme. An update over saved settings is not locked.
 
-With "Show Waze map inside the theme" on, Classic Map, Concept, Glass, Navi, M Dials and the other themes with a window open it in the middle.
+With "Show Waze map inside the theme" on, Classic Map, Concept, Glass, Navi and the other themes with a window open it in the middle. M Dials keeps its own middle (no map window), as the M5 F90.
 
 ## Themes from forks
 
