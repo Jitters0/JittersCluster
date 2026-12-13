@@ -64,8 +64,8 @@ const ICONS = {
     m5wheel: (x, y) => {
         let d = Math.min(ring(x, y, 0.5, 0.5, 0.3675) - 0.0525,
             poly(x, y, [[0.3, 0.42], [0.7, 0.42], [0.67, 0.6], [0.5, 0.8], [0.33, 0.6]]),
-            seg(x, y, 0.12, 0.5, 0.88, 0.5) - 0.055, seg(x, y, 0.5, 0.62, 0.5, 0.88) - 0.065);
-        return Math.max(d, -(Math.hypot(x - 0.5, y - 0.52) - 0.045));
+            seg(x, y, 0.13, 0.465, 0.5, 0.53) - 0.055, seg(x, y, 0.87, 0.465, 0.5, 0.53) - 0.055, seg(x, y, 0.5, 0.62, 0.5, 0.88) - 0.065);   // side spokes 10 deg down to the hub
+        return Math.max(d, -(Math.hypot(x - 0.5, y - 0.52) - 0.045), disc(x, y, 0.5, 0.5, 0.42));            // nothing past the rim
     },
     dlogic: (x, y) => {
         const bar = (i, y0, y1) => poly(x, y, [[0.02, y0], [0.66 + 0.03 * i, y0], [0.92 + 0.03 * i, y1], [0.02, y1]]);       // the cut about as long as the bar is thick
