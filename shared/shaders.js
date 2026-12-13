@@ -2839,7 +2839,7 @@ void main() {
             float span = sweep * (1.0 - u_a.w) + 5.0;
             float inR = step(rr, span) * smoothstep(0.0, 1.5, rr) * (1.0 - smoothstep(span - 3.0, span, rr));
             float line = smoothstep(R - bw - 1.0, R - bw, r) * cov(r - R);
-            float glowIn = exp(-max(R - bw - r, 0.0) / 5.0) * step(r, R - bw) * 0.55;
+            float glowIn = exp(-max(R - bw - r, 0.0) / 3.0) * step(r, R - bw) * 0.3;          // thin, as the line itself, with a soft glow
             col.rgb = mix(col.rgb, vec3(1.0, 0.13, 0.17), clamp(line + glowIn, 0.0, 1.0) * inR);
             col.a = max(col.a, clamp(line + glowIn, 0.0, 1.0) * inR);
         } else {
