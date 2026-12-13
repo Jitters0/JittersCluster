@@ -2,7 +2,7 @@
 
 Newest first. Dates are when the build was pushed.
 
-## Dec 13 2026 (JittersCluster 1.3.9)
+## Dec 13 2026 (JittersCluster 1.3.10)
 
 - **Looking for the cruise control's real signal (a test).** With the cruise control on, no data reached the Highway theme: the car accepts the subscription to `StatusDisplayXADAndSpeed` instance 1, but the two fields we guessed (`statusDisplaySpeed`, `statusDisplayXAD`) never send anything, so their names are wrong for this car. 25 s after start, if the cruise control was never heard, `shared/timeprobe.js` `dump()` now reads the SOME/IP catalog and logs every driver-assistance interface (`de.bmw.dass.*` and the like) with its field and member names, as `cruise: ...` lines (Log > Cruise). It reads a file and asks the car nothing. From that list the real cruise fields can be wired next.
 
