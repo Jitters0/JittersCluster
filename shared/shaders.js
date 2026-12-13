@@ -2755,21 +2755,18 @@ void main() {
         ringCol = vec3(0.58, 0.62, 0.66) * mix(0.22, 0.9, lit * lit);
         ringA = 0.95;
     }
-    if (u_m5.x > 0.5 && u_r.w > 0.5) {                               // the M5 F90's inner ring (X3 M photo, 2560 px): a band 0.07 R wide inside ir,
-        float ringEnd = smoothstep(u_a.y + 0.6, u_a.y, rel0);         // light at its outer edge (a thin bright line) and darker inwards, cut by thin
-        float ringIn = u_sh.w > 0.5 ? smoothstep(u_a.y * 0.06, u_a.y * 0.14, rel0) : 1.0;      // dark radial lines at every number, square at the end
+    if (u_m5.x > 0.5 && u_r.w > 0.5) {                               // the M5 F90's inner ring (M5 press photo): a thin double line, light grey with a
+        float ringEnd = smoothstep(u_a.y + 1.5, u_a.y, rel0);         // blue cast, the outer one paler, 4.5 px apart; a short mark across it at every
+        float ringIn = u_sh.w > 0.5 ? smoothstep(u_a.y * 0.02, u_a.y * 0.16, rel0) : 1.0;      // number, red with the engine running, grey with it off
         float rk = ringEnd * ringIn * step(rel0, u_a.y + 2.0) * step(0.001, u_r.x);
-        float bw7 = R * 0.07;
-        float inB = smoothstep(ir - bw7 - 0.8, ir - bw7 + 0.8, r) * (1.0 - smoothstep(ir - 0.5, ir + 0.5, r));
-        float kB = clamp((r - (ir - bw7)) / bw7, 0.0, 1.0);
-        float lit = clamp(0.9 - q.x / (4.0 * ir), 0.78, 1.0);
-        vec3 band = mix(vec3(0.03, 0.035, 0.045), vec3(0.29, 0.31, 0.35), pow(kB, 1.5)) * lit;
+        float lit = clamp(0.7 - q.x / (2.6 * ir), 0.55, 1.0);         // brighter on the left
+        col.rgb = mix(col.rgb, vec3(0.80, 0.85, 0.93) * lit, cov(abs(r - ir) - 0.65) * rk);
+        col.rgb = mix(col.rgb, vec3(0.42, 0.46, 0.53) * lit, cov(abs(r - ir - 4.5) - 0.5) * rk);
         float seg = u_a.y / max(u_t.x, 1.0);
         float k = floor(rel0 / seg + 0.5);
         float dk = abs(rel0 - k * seg) * 0.0174533 * r;
-        band *= 1.0 - 0.85 * cov(dk - 0.6) * step(0.5, k) * step(k, u_t.x - 0.5);
-        col.rgb = mix(col.rgb, band, inB * rk);
-        col.rgb = mix(col.rgb, vec3(0.66, 0.69, 0.74) * lit, cov(abs(r - ir + 1.0) - 0.8) * rk);
+        float mark = step(0.001, u_r.x) * cov(dk - 1.0) * smoothstep(ir - 1.5, ir - 0.5, r) * (1.0 - smoothstep(ir + 9.0, ir + 10.5, r)) * step(k, u_t.x + 0.1) * step(rel0, u_a.y + 2.0) * step(0.5, k + (u_sh.w > 0.5 ? 0.0 : 1.0));
+        col.rgb = mix(col.rgb, u_m5.x > 1.5 ? vec3(0.52, 0.55, 0.6) : vec3(0.95, 0.12, 0.16), mark);      // grey with the engine off (hud.js offGrey)
         ringOn = 0.0;
     }
     col.rgb = mix(col.rgb, ringCol, cov(abs(r - ir) - u_r.y) * ringA * ringOn);
@@ -2811,9 +2808,9 @@ void main() {
             if (u_m5.w > 0.5 && nearest < (u_m5.w > 1.5 ? 2.5 : 0.5)) tc = vec3(1.0, 0.16, 0.2);
             if (u_m5.w > 1.5 && nearest > steps - 0.5) tc = vec3(0.25, 0.62, 1.0);
             if (major) {
-                float vl = max(len, R * 0.08), vw = R * 0.0175;
+                float vl = R * 0.07, vw = R * 0.0125 - 0.5 * max(bw * 0.5, 1.2);       // a narrow spike: 0.025 R wide at the edge (outside of its lines), 0.07 R long
                 float u = outer - r;                                       // depth in from the edge
-                float hv = (vw + 0.5 * max(bw * 0.5, 1.2)) * (1.0 - max(u, 0.0) / vl);
+                float hv = max(R * 0.0125 - max(bw * 0.5, 1.2), 0.8) * (1.0 - max(u, 0.0) / vl);       // the lines' outer edges 0.025 R apart at the edge
                 float inV = step(-bw - 0.5, u) * step(u, vl);
                 // the scale's ends (0 / 330, READY / 8): a solid wedge pointing in instead
                 bool endT = nearest < 0.5 || nearest > steps - 0.5;
@@ -2913,10 +2910,10 @@ void main() {
         float dB = max(across - hwF, max(along - tip, -tail - along));    // signed distance to the blade's outline (< 0 inside)
         float inside = cov(dB + 0.5);
         float edge = cov(abs(dB + 1.1) - 1.05);
-        float redK = smoothstep(tip * 0.43, tip * 0.47, along);      // red from 0.55 R behind the tip
+        float redK = smoothstep(tip * 0.18, tip * 0.24, along);      // red from about 0.78 R behind the tip
         vec3 inner = mix(vec3(0.03, 0.03, 0.04), vec3(0.92, 0.08, 0.12), redK);
         
-        vec3 edgeC = mix(vec3(0.86, 0.88, 0.92), vec3(1.0, 0.80, 0.82), redK * 0.35);   // silver edges to the tip, a dark gap between
+        vec3 edgeC = mix(vec3(0.97, 0.98, 1.0), vec3(1.0, 0.86, 0.88), redK * 0.3);   // silver edges to the tip, a dark gap between
         float nglow = exp(-max(dB, 0.0) / 3.5) * step(0.0, dB) * redK * 0.55 * step(along, tip);
         col.rgb = mix(col.rgb, vec3(1.0, 0.08, 0.12), nglow);
         col.a = max(col.a, nglow);
