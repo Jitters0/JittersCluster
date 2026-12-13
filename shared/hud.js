@@ -1119,6 +1119,7 @@ class HudApp {
         this.clients.forEach((c) => c.connect());
         // the update rate is a setting ("updateRate"): fewer redraws on the cluster's GPU, at the cost of a steppier needle
         const tickLoop = () => {
+            this._tickStats();
             this._guard('tick', () => this._tick());
             this.tickTimer = setTimeout(tickLoop, Math.max(TICK_RATES[this.setting('updateRate')] || TICK_MS, HEAVY_TICK[this.activeName] || 0));
         };
@@ -4019,6 +4020,28 @@ class HudApp {
         this.mapShown = this.setting('mapUp');
         this.widgets.forEach((x) => { if (!x.sheet && x.c && x.w.holeWhen === 'mapUp') x.c.uniform(x.ref, 'u_hole', this._hole(x.w)); });
         this._status();
+    }
+
+    /**
+     * Every 30 s while a theme is up: how many updates really ran a second against the setting's rate, the longest gap
+     * between two (anything else on the app's thread, the head unit's page among it, delays them) and how often the rpm
+     * changed. A steppy needle with few updates is the app; with many, the cluster.
+     */
+    _tickStats() {
+        const t = mono(), st = this.tickStats || (this.tickStats = { t0: t, last: t, n: 0, max: 0, rpm: 0, prev: null });
+        st.max = Math.max(st.max, t - st.last);
+        st.last = t;
+        st.n++;
+        const rpm = this.car.data().rpm;
+        if (rpm !== st.prev) { st.rpm++; st.prev = rpm; }
+        const span = (t - st.t0) / 1000;
+        if (span < 30) return;
+        const ms = Math.max(TICK_RATES[this.setting('updateRate')] || TICK_MS, HEAVY_TICK[this.activeName] || 0);
+        if (this.activeName && this.activeName !== 'off') {
+            this.log.info('updates: ' + (st.n / span).toFixed(1) + ' a second (asked ' + (1000 / ms).toFixed(1) + '), longest gap ' + Math.round(st.max) +
+                ' ms, rpm changed ' + (st.rpm / span).toFixed(1) + ' times a second, theme ' + this.activeName);
+        }
+        this.tickStats = { t0: t, last: t, n: 0, max: 0, rpm: 0, prev: rpm };
     }
 
     _tick() {
