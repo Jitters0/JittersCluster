@@ -437,7 +437,8 @@ function wireSettings(ctx) {
     const { ui, settings } = ctx;
     // only the settings the HMI has a component for: page-only ("hidden") ones have none, and asking for them
     // filled the log with "no RHMI component named SET_..." at every start
-    const schema = settings.schema.filter((s) => ui.has('SET_' + s.key.toUpperCase()));
+    const has = (n) => (typeof ui.has === 'function' ? ui.has(n) : !!ui.comp(n));      // the bench's stand-in Ui has every component
+    const schema = settings.schema.filter((s) => has('SET_' + s.key.toUpperCase()));
     // the settings screen, or an app's own menu screen that shows them ("settings": true)
     if (!schema.length) return;
     // choice / number settings are drop-downs (kit/tools/build.py): their rows are the values in this order
