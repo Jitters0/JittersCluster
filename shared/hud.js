@@ -387,7 +387,7 @@ const CURTAIN_COLOR = [0.35, 0.62, 1.0];
 const CURTAIN_H = 660;            // px from the top: above BMW's bottom strip
 // _su: a needle or bar played by the renderer between our updates (smoothNeedles)
 const WELCOME_MS = [700, 150, 800];       // _welcome: up, at the end, back down (ms)
-const SMOOTH_MIN_MS = 40, SMOOTH_MAX_MS = 160, SMOOTH_LAG_MS = 16;
+const SMOOTH_MIN_MS = 40, SMOOTH_MAX_MS = 320, SMOOTH_LAG_MS = 16;   // max: an update late by a page frame (on the car 184 ms) still lands on a needle that is moving
 const LAYER_BUDGET = 8;          // cluster-render's limit per client connection (CompositorLimits.per_client; confirmed on the car Nov 5 2026)
 const MAX_CONN = 4;              // connections a layout may ask for ("conn"): 32 layers service-wide / 8 per connection
 // The map (Waze on Cluster, 1088x480) where "start panel" put it on the panel, BMW's own map view (the calibration
@@ -409,7 +409,7 @@ const AUTO_REBUILD_GAP_MS = 30000;   // rebuilds nobody asked for (night colours
 const BOOST_POLL_MS = 1000;      // the engine unit's boost read (only while the car's own sport display sends none): at most once a second
 const RESET_BACK_MS = 18000;     // restartCluster: how long the cluster unit takes to start again before we draw on it
 const RESTART_MS = 4000;         // restartCluster: how long our layers stay gone (the service lets go of a closed client's content after about 3 s)
-const TICK_RATES = { smooth: 50, balanced: 80, light: 125 };   // updateRate: 20, 12 or 8 a second
+const TICK_RATES = { fast: 33, smooth: 50, balanced: 80, light: 125 };   // updateRate: 30, 20, 12 or 8 a second (30: cluster-render takes uniforms at its own 30 Hz tick, more would be lost)
 const TICK_MS = 50;              // 20 Hz: shift bar and gauges
 // the themes whose shaders do the most work per pixel redraw no faster than this (ms between updates), whatever "updateRate" says: the cluster's GPU
 // keeps up (Alpina, Concept and Live Cockpit made it flash / go black)
@@ -422,6 +422,7 @@ const HEAVY_TICK = { alpina: 125, concept: 125, live: 125, e46: 100, glass: 100,
 const NEEDLE_W = 28;             // 1/s: a steady sweep trails the value by 2 / 28 s (71 ms)
 const PATH_KEEP = 0.06;          // s
 const PATH_AHEAD = 0.07;         // s: then on to where the needle will be by then
+const PATH_COAST = 0.25, PATH_COAST_K = 0.5;   // s, and of its speed: then on a little further, for an update that comes late (e36.nextPath)
 function mono() { const t = process.hrtime(); return t[0] * 1000 + t[1] / 1e6; }
 const TEXT_MS = 200;             // text re-draws at most 5 times a second (what BMW's own readouts do)
 const TARGET_SIZES = { hud: [800, 480], panel: [1920, 720] };
@@ -1120,8 +1121,15 @@ class HudApp {
         // the update rate is a setting ("updateRate"): fewer redraws on the cluster's GPU, at the cost of a steppier needle
         const tickLoop = () => {
             this._tickStats();
+            const w0 = mono();
             this._guard('tick', () => this._tick());
-            this.tickTimer = setTimeout(tickLoop, Math.max(TICK_RATES[this.setting('updateRate')] || TICK_MS, HEAVY_TICK[this.activeName] || 0));
+            if (this.tickStats) { const wd = mono() - w0; this.tickStats.work += wd; this.tickStats.workMax = Math.max(this.tickStats.workMax, wd); }
+            // on a fixed beat (each update planned one period after the last plan, not after the last update ended), so
+            // the update's own time and a late timer don't add up: 11.8 a second came of 12.5 asked that way. Behind by
+            // more than a period (the thread was held up), the beat starts again from now.
+            const period = Math.max(TICK_RATES[this.setting('updateRate')] || TICK_MS, HEAVY_TICK[this.activeName] || 0), now = mono();
+            this.tickPlan = this.tickPlan && now - this.tickPlan < period ? this.tickPlan + period : now + period;
+            this.tickTimer = setTimeout(tickLoop, Math.max(0, this.tickPlan - now));
         };
         this.tickTimer = setTimeout(tickLoop, TICK_MS);
         // Auto theme: check for sunrise / sunset once a minute; the status line too
@@ -3198,9 +3206,8 @@ class HudApp {
             c.uniform(ref, 'u_sh', w.shadow ? [w.shadow[0], w.shadow[1], w.shadow[2], w.shadow[3] || 0] : [0, 0, 6, 0]);
             c.uniform(ref, 'u_id', w.innerDisc ? [w.innerDisc[0]].concat(rgb(w.innerDisc.slice(1))) : [0, 0, 0, 0]);
             c.uniform(ref, 'u_gl', w.finish || [0, 0, 0, 0]);
-            // "path": true: the needle moves by the renderer's own clock along paths we send (as the E36's), on every display frame;
-            // else u_a's value as sent
-            c.uniform(ref, 'u_p', [-1, 0, 0, 0, 0, 0, 0, 0], { type: 'vec4' });
+            // "path": true: the needle moves by the renderer's own clock along paths we send (u_pt, u_pv; as the E36's), on every
+            // display frame; else (u_pt never set) u_a's value as sent
             // "m5" [minor ticks red (1), trail strength, trail fade (degrees), -] (JittersCluster's M Dials): default none
             c.uniform(ref, 'u_m5', w.m5 || [0, 0, 0, 0]);
         } else if (w.type === 'apanel') {
@@ -4028,7 +4035,7 @@ class HudApp {
      * changed. A steppy needle with few updates is the app; with many, the cluster.
      */
     _tickStats() {
-        const t = mono(), st = this.tickStats || (this.tickStats = { t0: t, last: t, n: 0, max: 0, rpm: 0, prev: null });
+        const t = mono(), st = this.tickStats || (this.tickStats = { t0: t, last: t, n: 0, max: 0, rpm: 0, prev: null, work: 0, workMax: 0 });
         st.max = Math.max(st.max, t - st.last);
         st.last = t;
         st.n++;
@@ -4039,9 +4046,10 @@ class HudApp {
         const ms = Math.max(TICK_RATES[this.setting('updateRate')] || TICK_MS, HEAVY_TICK[this.activeName] || 0);
         if (this.activeName && this.activeName !== 'off') {
             this.log.info('updates: ' + (st.n / span).toFixed(1) + ' a second (asked ' + (1000 / ms).toFixed(1) + '), longest gap ' + Math.round(st.max) +
-                ' ms, rpm changed ' + (st.rpm / span).toFixed(1) + ' times a second, theme ' + this.activeName);
+                ' ms, rpm changed ' + (st.rpm / span).toFixed(1) + ' times a second, theme ' + this.activeName +
+                '; an update itself ' + (st.work / Math.max(1, st.n)).toFixed(1) + ' ms (max ' + Math.round(st.workMax) + ')');
         }
-        this.tickStats = { t0: t, last: t, n: 0, max: 0, rpm: 0, prev: rpm };
+        this.tickStats = { t0: t, last: t, n: 0, max: 0, rpm: 0, prev: rpm, work: 0, workMax: 0 };
     }
 
     _tick() {
@@ -4466,7 +4474,7 @@ class HudApp {
                 const a = d ? e36.frac(val(d.signal), i === R.dial && R.map ? R.map : d.map) : 0;
                 const to = d ? (a === null ? d.rest : a) : 0;
                 x.ndl[i].step(to, now);
-                return e36.nextPath(x.path && x.path[i], ts, PATH_KEEP, PATH_AHEAD, x.ndl[i].ahead(to, (PATH_KEEP + PATH_AHEAD) * 1000));
+                return e36.nextPath(x.path && x.path[i], ts, PATH_KEEP, PATH_AHEAD, x.ndl[i].ahead(to, (PATH_KEEP + PATH_AHEAD) * 1000), { coast: PATH_COAST, k: PATH_COAST_K });
             });
             // the economy needle: the M3's oil temperature (its scale in F on the mph face), or the economy estimated
             // from the engine's power (shared/e36.js): the car has no fuel-flow signal
@@ -4619,10 +4627,11 @@ class HudApp {
                 // renderer's version (the M Dials' needles stepped at our 12 updates a second on the car, Dec 13 2026)
                 const tm = mono();
                 if (!isNum(x.t0)) x.t0 = tm;
-                const P = e36.nextPath(x.path, (tm - x.t0) / 1000, PATH_KEEP, PATH_AHEAD, q);
+                const P = e36.nextPath(x.path, (tm - x.t0) / 1000, PATH_KEEP, PATH_AHEAD, q, { coast: PATH_COAST, k: PATH_COAST_K, lo: 0, hi: 1 });
                 if (!force && q === x.last && x.path && x.path.a.every((a) => a === q)) return;
                 x.last = q; x.path = P;
-                x.c.uniform(x.ref, 'u_p', [P.t[0] % 3600, P.t[1], P.t[2], P.t[3]].map((t) => Math.round(t * 1e4) / 1e4).concat(P.a.map((a) => Math.round(a * 1e4) / 1e4)), { type: 'vec4' });
+                x.c.uniform(x.ref, 'u_pt', [P.t[0] % 3600, P.t[1], P.t[2], Math.max(1e-3, P.t[3])].map((t) => Math.round(t * 1e4) / 1e4));
+                x.c.uniform(x.ref, 'u_pv', P.a.map((a) => Math.round(a * 1e4) / 1e4));
                 return;
             }
             if (!force && q === x.last) return;

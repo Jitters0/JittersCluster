@@ -200,7 +200,7 @@ function liveUi(hu, displayOf, softImage) {
 function liveLoop(hu) {
     return (stateName, fps, fn) => {
         const { ui, display, log } = hu;
-        let timer = null, on = false, running = false, frames = 0, spent = 0;
+        let timer = null, on = false, running = false, frames = 0, spent = 0, holdUntil = 0;
         const gpuOn = () => display.active(stateName);
         const tick = async () => {
             timer = null;
@@ -219,12 +219,18 @@ function liveLoop(hu) {
         };
         const schedule = (dt) => {
             if (!on || timer !== null || running) return;
-            // the renderer ticks when it can take the next frame; 250 ms is the safety net if none comes
-            if (gpuOn()) timer = setTimeout(tick, display.gpu.waiting ? 250 : 16);
-            else timer = setTimeout(tick, Math.max(15, 1000 / fps - (dt || 0)));
+            // the renderer ticks when it can take the next frame; 250 ms is the safety net if none comes. The next
+            // frame waits twice what this one took, an unchanged one the loop's rate and eight times it, up to 2 s (mgu.js)
+            if (gpuOn()) {
+                const hold = display.unchanged ? Math.min(2000, Math.max(1000 / fps, 8 * (dt || 0))) : 2 * (dt || 0);
+                holdUntil = Date.now() + hold;
+                timer = setTimeout(tick, display.unchanged ? hold : Math.max(hold, display.gpu.waiting ? 250 : 16));
+            } else timer = setTimeout(tick, Math.max(15, 1000 / fps - (dt || 0)));
         };
         display.onTick(() => {
             if (!on || running) return;
+            const wait = holdUntil - Date.now();
+            if (wait > 0 && gpuOn()) { if (timer !== null) clearTimeout(timer); timer = setTimeout(tick, wait); return; }
             if (timer !== null) { clearTimeout(timer); timer = null; }
             if (gpuOn()) tick(); else schedule(0);
         });

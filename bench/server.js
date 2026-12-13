@@ -405,8 +405,8 @@ const renderServer = net.createServer((sock) => {
                     if (!m.fs) return refuse('layer', m.ref, 'effect without fs');
                     // the renderer fills u_mvp, u_mv, u_m, u_v, u_p itself as mat4s (PROTOCOL.md "Shaders"): declared as
                     // anything else, RAMSES refuses the effect on the car, though WebGL here would take it (Zeiger 0.38.1)
-                    const reserved = /uniform\s+(?:(?:lowp|mediump|highp)\s+)?(\w+)\s+(u_mvp|u_mv|u_m|u_v|u_p)\s*;/.exec(m.fs);
-                    if (reserved && reserved[1] !== 'mat4') return refuse('layer', m.ref, 'effect did not compile: ' + reserved[2] + ' is the renderer\'s mat4, declared ' + reserved[1]);
+                    const reserved = /uniform\s+(?:(?:lowp|mediump|highp)\s+)?(\w+)\s+(u_mvp|u_mv|u_m|u_v|u_p)\s*[;\[]/.exec(m.fs);
+                    if (reserved && (reserved[1] !== 'mat4' || /\[\s*$/.test(reserved[0]))) return refuse('layer', m.ref, 'effect did not compile: ' + reserved[2] + ' is the renderer\'s mat4, declared ' + reserved[1]);
 
                     nl.fs = m.fs; nl.time = !!m.time; nl.binds = {};
                     try {
