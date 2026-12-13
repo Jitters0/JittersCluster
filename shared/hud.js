@@ -987,8 +987,12 @@ class HudApp {
         this.car = this.demo.car;
         this.cruise = new Cruise(this.ctx, this.log);   // subscribed the first time a widget asks (_cruiseNow)
         this.cartime = new CarTime(this.log);           // the car's own clock (AutoTime), fed in _setupVehicleData
-        // if the car's clock hasn't arrived 25 s in, log the catalog's time / date / clock entries (timeprobe.js) to find why
-        if (this.ctx.dataDir) setTimeout(() => { if (!this.cartime.available()) this._guard('time probe', () => require('./timeprobe').probe(this.log)); }, 25000);
+        // 25 s in: if the car's clock hasn't arrived, log the catalog's time entries; if the cruise control was never
+        // heard, dump the driver-assistance interfaces so the real cruise fields can be found (timeprobe.js, tests)
+        if (this.ctx.dataDir) setTimeout(() => {
+            if (!this.cartime.available()) this._guard('time probe', () => require('./timeprobe').probe(this.log));
+            if (!this.cruise.heard()) this._guard('cruise probe', () => require('./timeprobe').dump(this.log));
+        }, 25000);
         this.car.setRedline(this.setting('redline'));
         this.gBuf = [];                  // [t, lat, long] of the last G_AVG_MS
         this.gSm = null;                 // { lat, long, at }: their average
