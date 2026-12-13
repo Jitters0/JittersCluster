@@ -373,6 +373,21 @@ const STATUS_ASK_MS = 2000;      // after a rebuild: ask cluster-render for its 
 // an image layer is "stalled" until its first pixels reach cluster-render, which after a rebuild takes a second or two
 // through the upload budget: normal. Only one still stalled this long is logged as a problem (and its recovery)
 const STALL_WARN_MS = 5000;
+// The loading screen ("loadAnim", shaders.js LOADER): over the whole panel on a connection of its own while another theme is
+// put together, so the driver sees it come up instead of the old theme going and the new one arriving layer by layer.
+// It fades in (CURTAIN_IN_MS), the old theme goes under it, and it fades out once every new layer shows and has
+// been up CURTAIN_SETTLE_MS (a Zeiger theme, whose layers we don't see: after CURTAIN_ZEIGER_MS), at the latest
+// after CURTAIN_MAX_MS. The fades are played by the renderer (animate), nothing sent per frame.
+// where the KOMBI draws its Check Control pop-ups on the panel: x, y, w, h (_ccmWindow; measured on a G20, Zeiger's CCM_WINDOW)
+const CCM_WINDOW = [697, 595, 525, 125];
+const CCM_LASTING = [275], CCM_LASTING_MS = 12000;     // messages that stay listed after their pop-up has gone
+const CURTAIN_CONN = 4;          // the connection after the layout's own four (MAX_CONN; named <app id>_5)
+const CURTAIN_IN_MS = 180, CURTAIN_OUT_MS = 350, CURTAIN_SETTLE_MS = 250, CURTAIN_ZEIGER_MS = 1500, CURTAIN_MAX_MS = 5000;
+const CURTAIN_COLOR = [0.35, 0.62, 1.0];
+const CURTAIN_H = 660;            // px from the top: above BMW's bottom strip
+// _su: a needle or bar played by the renderer between our updates (smoothNeedles)
+const WELCOME_MS = [700, 150, 800];       // _welcome: up, at the end, back down (ms)
+const SMOOTH_MIN_MS = 40, SMOOTH_MAX_MS = 160, SMOOTH_LAG_MS = 16;
 const LAYER_BUDGET = 8;          // cluster-render's limit per client connection (CompositorLimits.per_client; confirmed on the car Nov 5 2026)
 const MAX_CONN = 4;              // connections a layout may ask for ("conn"): 32 layers service-wide / 8 per connection
 // The map (Waze on Cluster, 1088x480) where "start panel" put it on the panel, BMW's own map view (the calibration
@@ -411,6 +426,12 @@ function mono() { const t = process.hrtime(); return t[0] * 1000 + t[1] / 1e6; }
 const TEXT_MS = 200;             // text re-draws at most 5 times a second (what BMW's own readouts do)
 const TARGET_SIZES = { hud: [800, 480], panel: [1920, 720] };
 const MODE_KEY = { comfort: 'inComfort', sport: 'inSport', eco: 'inEco' };
+// a mode's + and Individual (Sport+ / Sport Individual, Comfort+, Eco Pro+ ...): their own theme when the driver picked
+// one, else the mode's ("same"). Settings an app doesn't have (HUD Widgets) are skipped the same way.
+const VARIANT_SUFFIX = { plus: 'Plus', individual: 'Ind' };
+function variantKey(mode, variant) { return MODE_KEY[mode] && VARIANT_SUFFIX[variant] ? MODE_KEY[mode] + VARIANT_SUFFIX[variant] : null; }
+const THEME_KEYS_ALL = ['hudLayout', 'inComfort', 'inSport', 'inEco', 'inHybrid', 'inElectric',
+    'inComfortPlus', 'inComfortInd', 'inSportPlus', 'inSportInd', 'inEcoPlus', 'inEcoInd'];
 // a plug-in hybrid's eDrive mode (issue #31; the idea from FDX100's KurdBimmer Themes): its own theme when the driver
 // picked one ("In Hybrid" / "In Electric", Cluster Themes), else the drive mode's. JittersCluster keeps this, read from
 // the car's own PHEV mode signal, and leaves out KurdBimmer's guess from the engine speed (both used the same settings).
@@ -715,7 +736,7 @@ class HudApp {
         this.layouts.onChange(() => this._rebuild());
         ctx.settings.onChange((key) => {
             // a theme or layout picked anywhere (the page asks first, the kit's All settings list doesn't): no longer stepping aside
-            if (['hudLayout', 'inComfort', 'inSport', 'inEco', 'inHybrid', 'inElectric', 'byMode'].indexOf(key) >= 0 && this.screen.yielded) this.screen.release();
+            if ((THEME_KEYS_ALL.indexOf(key) >= 0 || key === 'byMode') && this.screen.yielded) this.screen.release();
             if (PLACE_KEYS.indexOf(key) >= 0) this._guard('place', () => this._place());
             else if (LIVE_KEYS.indexOf(key) >= 0) this.widgets.forEach((x) => { x.last = null; });
             else if (key === 'autoStart') { /* read by main.js at the next start only */ }
@@ -861,6 +882,8 @@ class HudApp {
             'de.bmw.infrastructure.VehicleCondition': { VehicleCondition: (v) => this.vstate.feed(v) },
             // fuel and range (cauliflowermossgrape's live_data, MIT): litres (255 = none) and km (4095 = none)
             'de.bmw.infotainment.KombiIF': {
+                // BMW's Check Control pop-ups show through the theme while the cluster lists one (_ccmWindow)
+                statusMenuCCMessage: (v) => this._ccmWindow(v),
                 statusRangeTankStatus: (v) => {
                     const f = v && v.fluidLevelFuelTank, r = v && v.range;
                     this.fuelL = isNum(f) && f >= 0 && f < 255 ? f : null;
@@ -1236,6 +1259,7 @@ class HudApp {
         clearInterval(this.claimTimer);
         clearTimeout(this.statusAskT);
         clearTimeout(this.diagTimer); this.diagTimer = null;
+        if (this.curtain) { clearTimeout(this.curtain.pending); clearTimeout(this.curtain.checkT); clearTimeout(this.curtain.dropT); this.curtain = null; }
         this.vstate.stop();
         this.stallTimers.forEach((t) => clearTimeout(t)); this.stallTimers.clear();
         if (this.waze) this._guard('waze stop', () => this.waze.stop());
@@ -1415,6 +1439,8 @@ class HudApp {
             if (v && v !== 'same') return v;
         }
         if (this.setting('byMode') === true && this.driveMode && MODE_KEY[this.driveMode]) {
+            const vk = variantKey(this.driveMode, this.driveVariant), vv = vk ? this.setting(vk) : null;
+            if (vv && vv !== 'same') return vv;
             const v = this.setting(MODE_KEY[this.driveMode]);
             if (v) return v;
         }
@@ -1544,7 +1570,7 @@ class HudApp {
         }
         const byMode = this.setting('byMode') === true;
         const mode = byMode ? (this.driveRaw ? ' (drive mode not recognised: the car sends ' + this.driveRaw + ')'
-            : this.driveMode ? ' (' + MODE_NAME[this.driveMode] + (this.drivePhev ? ', ' + this.drivePhev : '') + ')' : ' (drive mode not seen yet)') : '';
+            : this.driveMode ? ' (' + MODE_NAME[this.driveMode] + (this.driveVariant === 'plus' ? '+' : this.driveVariant === 'individual' ? ' Individual' : '') + (this.drivePhev ? ', ' + this.drivePhev : '') + ')' : ' (drive mode not seen yet)') : '';
         const what = this.target === 'panel' ? 'cluster' : 'HUD';
         if (this.activeName === 'off' && this.vehHeld) return this.label + ' paused: the car is off or switching on / off (vehicle state ' + this.vstate.text() + '); it comes back when the car is on';
         if (this.activeName === 'off' && this.claimBy) return this.label + ' off: ' + this.claimBy.charAt(0).toUpperCase() + this.claimBy.slice(1) + ' has the HUD; it comes back when that app lets go';
@@ -2091,6 +2117,8 @@ class HudApp {
     /** The scale label nearest the value now: 'speed' (SPEED_SCALE index) or 'rpm' (thousands); null without data. */
     _nearMark(kind) {
         if (kind === 'rpm') { const r = this._raw('rpm'); return isNum(r) ? Math.round(r / 1000) : null; }
+        // "speedStep": the label every 30 km/h or 20 mph (the M Dials' scale)
+        if (kind === 'speedStep') { const s = this._raw('speed'); if (!isNum(s)) return null; const us = this.setting('units') === 'us'; return Math.round((us ? s * 0.621371 : s) / (us ? 20 : 30)); }
         const v = this._raw('speed');
         if (!isNum(v)) return null;
         const us = this.setting('units') === 'us';
@@ -2128,6 +2156,8 @@ class HudApp {
         switch (tok) {
             case 'u:pressure': return usP ? 'psi' : 'bar';
             case 'odo': { const v = this.odoKm; return isNum(v) ? fix(us ? v * 0.621371 : v, 0) : '--'; }        // the car's total distance, when something reads it (nothing does yet: --)
+            case 'odoPad': { const v = this.odoKm; return isNum(v) ? fix(us ? v * 0.621371 : v, 0).padStart(5, '0') : '-----'; }        // as the M5's strip: 02164
+            case 'tripPad': { const v = this.tripKm; return isNum(v) ? fix(us ? v * 0.621371 : v, 1).padStart(6, '0') : '0000.0'; }        // and 0016.1
             case 'tripDist': { const v = this.tripKm; return isNum(v) ? fix(us ? v * 0.621371 : v, 1) : '--'; }        // this drive's distance (since the app started)
             case 'tyreAvg': {        // the four tyres' mean pressure (the Live Cockpit's strip)
                 const vs = ['FL', 'FR', 'RL', 'RR'].map((c) => this._tyre('p', c)).filter(isNum);
@@ -2336,8 +2366,120 @@ class HudApp {
     _rebuild(reason) {
         this.rebuildLog = (this.rebuildLog || []).filter((r) => Date.now() - r.t < 600000);
         this.rebuildLog.push({ t: Date.now(), why: reason || 'settings / theme change' });
+        let later = false;
+        this._guard('curtain', () => { later = this._curtainFirst(); });
+        if (later) return;                   // the loading screen goes up first, then the rebuild
         this._guard('rebuild', () => this._rebuildInner());
         this._status();
+    }
+
+    /**
+     * A window for BMW's own pop-ups ("Press brake for drive-ready mode", Check Control): while the cluster's message list
+     * (KombiIF statusMenuCCMessage) holds a message, none of the layers on the panel draw over CCM_WINDOW, so the pop-up
+     * the KOMBI draws there shows through (cluster-render 0.8.19 cutout). As Zeiger's (z_hud.js, 0.78.0), with james10424's
+     * idrive7-custom findings (MIT, facts only): a pop-up's number stays listed exactly while it shows (0 none, 65534 an
+     * empty slot, 65535 not available), except CCM_LASTING ones, which stay listed after it: the window closes after
+     * CCM_LASTING_MS for those; one that leaves the list and comes back opens it again.
+     */
+    _ccmWindow(msg) {
+        if (this.target !== 'panel') return;
+        const ids = [1, 2, 3].map((i) => msg && msg['numberCheckControlMessage' + i]).filter((n) => isNum(n) && n > 0 && n < 65534);
+        const was = this.ccmIds || [];
+        this.ccmIds = ids;
+        const fresh = ids.filter((n) => was.indexOf(n) < 0);
+        if (fresh.length) {
+            this.ccmFor = fresh;
+            clearTimeout(this.ccmT); this.ccmT = null;
+            if (fresh.every((n) => CCM_LASTING.indexOf(n) >= 0)) {
+                this.ccmT = setTimeout(() => this._guard('check control window', () => this._ccmOpen(false, 'after ' + CCM_LASTING_MS / 1000 + ' s, message ' + fresh.join(', ') + ' stays listed')), CCM_LASTING_MS);
+            }
+            this._ccmOpen(true, 'message ' + fresh.join(', '));
+        } else if (this.ccmOpen && !(this.ccmFor || []).some((n) => ids.indexOf(n) >= 0)) {
+            clearTimeout(this.ccmT); this.ccmT = null;
+            this._ccmOpen(false);
+        }
+    }
+    _ccmOpen(open, why) {
+        if (open === !!this.ccmOpen) return;
+        this.ccmOpen = open;
+        const [x, y, w, h] = CCM_WINDOW;
+        this.client.cutout('panel', open ? { x, y, w, h } : null);
+        this.log.info('check control window ' + (open ? 'open' : 'closed') + (why ? ' (' + why + ')' : ''));
+    }
+
+    /* ---------------- the loading screen ---------------- */
+
+    /**
+     * Another theme is about to show (not the same one again, not BMW's own, not a calibration grid): put the
+     * loading screen up and rebuild under it once it covers the panel. True when the rebuild was put off for it.
+     */
+    _curtainFirst() {
+        const cur = this.curtain;
+        if (cur && cur.pending) return true;                 // already on its way up: the rebuild it runs sees this change too
+        if (this.target !== 'panel' || this.setting('loadAnim') === false || !this.client.ready) return false;
+        const next = this._layoutName();
+        if (!next || next === 'off' || next === this.activeName || CAL_LAYOUTS[next]) return false;
+        if (cur && !cur.leaving) { this._curtainWatch(); return false; }     // still up (a quick second change): rebuild under it now
+        this._curtainUp();
+        this.curtain.pending = setTimeout(() => this._guard('curtain rebuild', () => {
+            this.curtain.pending = null;
+            this._guard('rebuild', () => this._rebuildInner());
+            this._status();
+            this._curtainWatch();
+        }), CURTAIN_IN_MS + 20);
+        return true;
+    }
+
+    _curtainUp() {
+        const old = this.curtain;
+        if (old) { clearTimeout(old.dropT); clearTimeout(old.checkT); if (old.ref) old.c.drop(old.ref); }
+        // it ends above BMW's strip (as Zeiger's curtain since 1.3.2): covering BMW's gear letter makes the KOMBI draw its black
+        // boxes, which then stay
+        const c = this._clientAt(CURTAIN_CONN), w = this.size[0], h = Math.min(this.size[1], CURTAIN_H);
+        const ref = c.effect({ target: this.target, klass: 'alert', z: 99, x: 0, y: 0, w, h, fs: shaders.loader, time: true });
+        this.curtain = { c, ref, at: Date.now(), pending: null, built: 0, checkT: null, dropT: null, leaving: false };
+        if (!ref) { this.curtain = null; return; }
+        c.uniform(ref, 'u_size', [w, h]);
+        c.uniform(ref, 'u_c', CURTAIN_COLOR);
+        c.uniform(ref, 'u_a', [0]);
+        this.curtain.anim = c.animate(ref, { property: 'uniform', name: 'u_a', keys: '0:0 ' + CURTAIN_IN_MS + ':1' });
+        this.log.info('loading screen up for "' + this._layoutName() + '"');
+    }
+
+    /** Every 100 ms: down once every layer of the new theme shows (stalled: its pixels are still on their way). */
+    _curtainWatch() {
+        const cur = this.curtain;
+        if (!cur) return;
+        cur.built = Date.now();
+        clearTimeout(cur.checkT);
+        const check = () => this._guard('curtain check', () => {
+            if (this.curtain !== cur || cur.leaving) return;
+            const now = Date.now(), name = this.activeName || '';
+            let ready;
+            if (name.indexOf('z_') === 0) ready = now - cur.built >= CURTAIN_ZEIGER_MS;
+            else {
+                const waiting = this._layerRefs().filter((r) => { const st = this.layerStates.get(r.key); return !st || st.state === 'stalled'; });
+                if (waiting.length) cur.quiet = 0; else if (!cur.quiet) cur.quiet = now;
+                ready = !!cur.quiet && now - cur.quiet >= CURTAIN_SETTLE_MS;
+            }
+            if (ready || now - cur.at >= CURTAIN_MAX_MS) { this._curtainDown(ready ? 'ready' : 'timed out'); return; }
+            cur.checkT = setTimeout(check, 100);
+        });
+        cur.checkT = setTimeout(check, 100);
+    }
+
+    _curtainDown(why) {
+        const cur = this.curtain;
+        if (!cur || cur.leaving) return;
+        cur.leaving = true;
+        clearTimeout(cur.checkT); clearTimeout(cur.pending);
+        if (this.welcomeAt === -1) this.welcomeAt = mono() + CURTAIN_OUT_MS * 0.5;       // the welcome sweep as the theme shows
+        cur.c.animate(cur.ref, { anim: cur.anim, property: 'uniform', name: 'u_a', keys: '0:1 ' + CURTAIN_OUT_MS + ':0' });
+        cur.dropT = setTimeout(() => this._guard('curtain drop', () => {
+            if (this.curtain === cur) this.curtain = null;
+            cur.c.drop(cur.ref);
+        }), CURTAIN_OUT_MS + 50);
+        this.log.info('loading screen down after ' + ((Date.now() - cur.at) / 1000).toFixed(1) + ' s (' + why + ')');
     }
 
     /**
@@ -2414,6 +2556,7 @@ class HudApp {
         // a theme's "night": with "nightOnly" (E36) its own night roles replace it as a whole (aidac/apps); else its whites and greys
         // dim and its night roles replace those (Cream's backlit numerals)
         if (this.nightOn) { if (this.theme.night && this.theme.nightOnly) this.theme = nightTheme(this.theme, NIGHT_DIM); else { this.theme = dimTheme(this.theme, NIGHT_DIM); if (this.theme.night) Object.assign(this.theme, this.theme.night); } }
+        this._welcomeStart(layout);
         this.log.info('layout "' + layout.name + '", theme ' + this.theme.name + (this.layoutTheme ? '' : ' (' + this.setting('hudTheme') + ')'));
         // full screen (Nov 14 2026): the layout's strip widgets (design/genlib.py full_screen) cover BMW's strip except a
         // window over its gear letter, and the theme's own strip row ("stripRow" l / r) shows the clock, range and outside
@@ -2787,6 +2930,8 @@ class HudApp {
         else {
             c = this._clientAt(this._connOf(w));
             const base = { target: this.target, klass: w.class || 'content', z: w.z || 0, x: w.x, y: w.y, w: w.w, h: w.h };
+            // "rotate" (degrees clockwise about the box's centre; an "own" layer): the M Dials' upright km/h and 1/min x 1000
+            if (isNum(w.rotate) && w.rotate) base.rotate = w.rotate;
             if (IMAGE_TYPES[w.type]) ref = c.image(Object.assign({ iw: w.w, ih: w.h }, w.type === 'nav' ? this._navImage(w) : null, base));
             // the E36's needles read the renderer's clock (u_time): they are sent as paths in it
             else ref = c.effect(Object.assign({ fs: w.type === 'swatch' ? calibration.SWATCH : shaders[w.type] }, w.type === 'e36needles' ? { time: true } : null, base));
@@ -3040,7 +3185,7 @@ class HudApp {
             const ac = Array.isArray(w.center) ? [w.center[0] - w.x, w.center[1] - w.y] : [w.w / 2, w.h / 2];
             c.uniform(ref, 'u_c', [ac[0], ac[1], w.radius, w.hub]);
             c.uniform(ref, 'u_a', [w.start, pick(w.sweep), 0, w.redFrom === undefined || w.redFrom === null ? 2 : w.redFrom]);
-            c.uniform(ref, 'u_t', [pick(w.majors), w.minors, w.tickLen[0], w.tickLen[1]]);
+            c.uniform(ref, 'u_t', [pick(w.majors), pick(w.minors), w.tickLen[0], w.tickLen[1]]);
             c.uniform(ref, 'u_n', w.needle);
             c.uniform(ref, 'u_tc', rgb(w.tickColor));
             c.uniform(ref, 'u_nc', rgb(w.needleColor));
@@ -3052,6 +3197,8 @@ class HudApp {
             c.uniform(ref, 'u_sh', w.shadow ? [w.shadow[0], w.shadow[1], w.shadow[2], w.shadow[3] || 0] : [0, 0, 6, 0]);
             c.uniform(ref, 'u_id', w.innerDisc ? [w.innerDisc[0]].concat(rgb(w.innerDisc.slice(1))) : [0, 0, 0, 0]);
             c.uniform(ref, 'u_gl', w.finish || [0, 0, 0, 0]);
+            // "m5" [minor ticks red (1), trail strength, trail fade (degrees), -] (JittersCluster's M Dials): default none
+            c.uniform(ref, 'u_m5', w.m5 || [0, 0, 0, 0]);
         } else if (w.type === 'apanel') {
             // the Classic theme's lit display (shaders.js APANEL): "rect" [x, y, w, h] and "radius" in target px, "top" / "bottom" colours, "ribs" [count, strength, first, dark top]
             const rgb = (a) => a.map((v) => v / 255);
@@ -3986,6 +4133,58 @@ class HudApp {
         if (!isNum(this.rpmShown) || Math.abs(this.rpmF - this.rpmShown) >= 40) this.rpmShown = Math.max(0, Math.round(this.rpmF / 50) * 50);
     }
 
+    /**
+     * A moving value (a needle's angle, a bar's fill) to an effect layer: not set at once but played by the renderer from where
+     * it is now to the new value over the time since the last one (SMOOTH_MIN_MS..SMOOTH_MAX_MS), so it moves on every frame
+     * the display draws (30 or 60 a second) however often we send (8 to 20 a second): animate() replaces the layer's one
+     * animation of that uniform (PROTOCOL.md "Animations"). "Where it is now" is worked out here, SMOOTH_LAG_MS behind (the
+     * renderer starts an animation at its next flush). Only to a service with cheap replacements (hello curves, cluster-render
+     * 0.8.5+: on iDrive 7 older ones made every animation of the target again each time) and only for 1, 3 or 4 numbers;
+     * otherwise, or with "smoothNeedles" off, a plain uniform as before. An unchanged value sends nothing.
+     */
+    _su(x, name, v) {
+        const c = x.c, a = Array.isArray(v) ? v : [v];
+        const S = x.su || (x.su = {}), s = S[name];
+        if (!c.curves || this.setting('smoothNeedles') === false || !(a.length === 1 || a.length === 3 || a.length === 4) || !a.every(isNum)) {
+            if (s) { if (s.anim) c.stop(x.ref, s.anim); delete S[name]; }
+            c.uniform(x.ref, name, v);
+            return;
+        }
+        const now = mono();
+        if (!s) { S[name] = { from: a, to: a, t0: now, dur: 1, last: now, anim: 0 }; c.uniform(x.ref, name, v); return; }
+        if (a.every((n, i) => n === s.to[i])) { s.last = now; return; }
+        const k = Math.max(0, Math.min(1, (now - s.t0 - SMOOTH_LAG_MS) / s.dur));
+        const cur = s.from.map((f, i) => f + (s.to[i] - f) * k);
+        const dur = Math.round(Math.max(SMOOTH_MIN_MS, Math.min(SMOOTH_MAX_MS, now - s.last)));
+        const num = (n) => +n.toFixed(5);
+        s.from = cur; s.to = a; s.t0 = now; s.dur = dur; s.last = now;
+        s.anim = c.animate(x.ref, { anim: s.anim, property: 'uniform', name, keys: '0:' + cur.map(num).join(',') + ' ' + dur + ':' + a.map(num).join(',') });
+        if (!s.anim) { delete S[name]; c.uniform(x.ref, name, v); }
+    }
+
+    /**
+     * The welcome sweep of a layout with "welcome": true (M Dials, as the M5's own cluster when the car starts): its dials' needles
+     * run to the end of the scale and back to their value (WELCOME_MS), once each time the theme comes up (after the loading
+     * screen), not while the car moves, not with "startAnim" off. v: the dial's own value 0..1; returns the one to draw.
+     */
+    _welcome(v) {
+        const t0 = this.welcomeAt;
+        if (!t0) return v;
+        if (t0 === -1) return 0;                 // waiting for the loading screen to go: at rest
+        const t = mono() - t0, [up, hold, down] = WELCOME_MS;
+        if (t < 0) return 0;
+        if (t >= up + hold + down) { this.welcomeAt = 0; return v; }
+        if (t < up) { const k = t / up; return 1 - (1 - k) * (1 - k) * (1 - k); }          // out fast, slowing at the end
+        if (t < up + hold) return 1;
+        const k = (t - up - hold) / down;
+        return 1 + (v - 1) * (k * k * (3 - 2 * k));
+    }
+    _welcomeStart(layout) {
+        const d = this.car.data();
+        this.welcomeAt = layout && layout.welcome === true && this.setting('startAnim') !== false && !(isNum(d.speed) && d.speed > 5 && !d.demo) ? -1 : 0;
+        if (this.welcomeAt && !this.curtain) this.welcomeAt = mono();       // else when the loading screen goes (_curtainDown)
+    }
+
     _update(x, now, force) {
         const w = x.w;
         if (w.type === 'atext') {
@@ -4004,6 +4203,8 @@ class HudApp {
         else if (w.type === 'text') {
             if (!force && now - x.lastPaint < (w.rate || TEXT_MS)) return;
             let s = (w.navHide && this.navShown) || smartTemps.hidden(this, w) || !this._shownNow(w) ? '' : this._resolve(w.text);   // nav turn showing / "showWhen"
+            // "titleCase": SPORT PLUS -> Sport Plus (the M Dials' setup labels, as the M5's)
+            if (w.titleCase) s = s.toLowerCase().replace(/(^|[\s/])([a-z])/g, (m, a, b) => a + b.toUpperCase());
             let role = w.color || 'fg';
             if (w.colorBy === 'verdict' && this.score.last) role = VERDICT[this.score.last.verdict] || role;
             // the cruise control's set speed and word (Highway): their own colour while it holds the speed, "pausedColor"
@@ -4046,11 +4247,16 @@ class HudApp {
                 font = f;
             }
             if (w.vcenter) offsetY += Math.round((w.h - textRaster.loadFont(font).metrics.cellHeight) / 2);      // "vcenter": the text in the middle of a taller box (a number to turn about its centre)
-            const buf = textRaster.drawText(w.w, w.h, s, {
+            const topts = {
                 font, offsetY, color: color(this.theme, role), align: w.align, spacing: w.spacing,
                 color2: w.color2 && role !== 'hot' ? color(this.theme, w.color2) : null,
                 glow: w.glow ? this.theme.glow : 0,
-            });
+            };
+            // "bend" { center [x, y] (target px), radius, angle, w, h }: the text laid out flat in a w x h box, then bent round that
+            // circle into the widget's box, reading clockwise with the tops outward (the M Dials' km/h and 1/min x 1000)
+            const bd = w.bend;
+            const buf = bd ? textRaster.tint(textRaster.bend(textRaster.mask(bd.w, bd.h, s, { ...topts, align: 'center' }), bd.w, bd.h, w.w, w.h,
+                bd.center[0] - w.x, bd.center[1] - w.y, bd.radius, bd.angle), w.w, w.h, topts) : textRaster.drawText(w.w, w.h, s, topts);
             if (w.lead && s) this._leadIcon(buf, w, s, font, color(this.theme, role));
             this._blitDiff(x, w.angle ? textRaster.rotate(buf, w.w, w.h, w.angle) : buf);      // "angle": turned clockwise about the box's centre (a number on a dial)
         } else if (w.type === 'lamp') {
@@ -4131,7 +4337,7 @@ class HudApp {
             if (!force && key === x.last) return;
             x.last = key;
             const n = tr.length ? tr.length + 1 : 0;
-            x.c.uniform(x.ref, 'u_dot', [qx, qy, n, x.w.envelope === false ? 0 : 1]);
+            this._su(x, 'u_dot', [qx, qy, n, x.w.envelope === false ? 0 : 1]);
             if (force || x.gMax !== max) { x.gMax = max; x.c.uniform(x.ref, 'u_geo', [x.w.w, x.w.h, max, step]); }
             if ((force || x.gEnvKey !== envKey) && x.gEnv) {
                 // one byte a sector: its radius capped at the range, / the range (under 0.2 px off on a 210 px meter)
@@ -4155,7 +4361,7 @@ class HudApp {
             const key = q + (this.flash ? 'f' : '');
             if (!force && key === x.last) return;
             x.last = key;
-            x.c.uniform(x.ref, 'u_value', [q]);
+            this._su(x, 'u_value', [q]);
             x.c.uniform(x.ref, 'u_flash', [this.flash ? 1 : 0]);
         } else if (w.type === 'shiftbar' || w.type === 'revarc') {
             const rpm = this._raw('rpm');
@@ -4165,7 +4371,7 @@ class HudApp {
             const key = q + (this.flash ? 'f' : '');
             if (!force && key === x.last) return;
             x.last = key;
-            x.c.uniform(x.ref, 'u_value', [q]);
+            this._su(x, 'u_value', [q]);
             x.c.uniform(x.ref, 'u_flash', [this.flash ? 1 : 0]);
         } else if (w.type === 'arc' || w.type === 'meter') {
             // a meter with a "slot" (Dyno) shows the bar of whatever sensor that readout slot shows (TILE_BAR)
@@ -4192,7 +4398,7 @@ class HudApp {
             const key = q + '|' + pk;
             if (!force && key === x.last) return;
             x.last = key;
-            x.c.uniform(x.ref, 'u_value', [q]);
+            this._su(x, 'u_value', [q]);
             if (w.peak) x.c.uniform(x.ref, 'u_peak', [pk > q ? pk : -1]);
         } else if (w.type === 'sdash') {
             const us = this.setting('units') === 'us';
@@ -4215,10 +4421,10 @@ class HudApp {
             if (!force && key === x.last) return;
             x.last = key;
             if (w.road) x.c.uniform(x.ref, 'u_road', [w.road[0], w.road[1], vals[4], 1]);
-            x.c.uniform(x.ref, 'u_speed', [vals[0]]);
-            x.c.uniform(x.ref, 'u_rpm', [vals[1]]);
-            x.c.uniform(x.ref, 'u_fuel', [vals[2]]);
-            x.c.uniform(x.ref, 'u_oil', [vals[3]]);
+            this._su(x, 'u_speed', [vals[0]]);
+            this._su(x, 'u_rpm', [vals[1]]);
+            this._su(x, 'u_fuel', [vals[2]]);
+            this._su(x, 'u_oil', [vals[3]]);
         } else if (w.type === 'e36needles') {
             // the needles: each dial's value read off its traced scale ([value, angle] pairs); no data parks it on its pin.
             // Each follows its angle with inertia (e36.Needle), the rev needle from the unfiltered rpm: the follower is
@@ -4273,7 +4479,7 @@ class HudApp {
             const key = [isNum(rpm) ? q(rpm / VDASH_RPM) : 0].concat(rv, bv, [on, pv, this.setting('mapUp') ? 1 : 0]).join('|');
             if (!force && key === x.last) return;
             x.last = key;
-            x.c.uniform(x.ref, 'u_tachA', [T[4], T[5], T[6], isNum(rpm) ? q(rpm / VDASH_RPM) : 0]);
+            this._su(x, 'u_tachA', [T[4], T[5], T[6], isNum(rpm) ? q(rpm / VDASH_RPM) : 0]);
             const ru = [], bu = [];
             rings.forEach((g, i) => ru.push(g ? g.cx - w.x : 0, g ? g.cy - w.y : 0, g ? g.r : 0, rv[i]));
             // the bars sit under the map window: gone while the map shows
@@ -4292,10 +4498,10 @@ class HudApp {
             const key = vals.join('|');
             if (!force && key === x.last) return;
             x.last = key;
-            x.c.uniform(x.ref, 'u_speed', [vals[0]]);
-            x.c.uniform(x.ref, 'u_rpm', [vals[1]]);
-            x.c.uniform(x.ref, 'u_fuel', [vals[2]]);
-            x.c.uniform(x.ref, 'u_oil', [vals[3]]);
+            this._su(x, 'u_speed', [vals[0]]);
+            this._su(x, 'u_rpm', [vals[1]]);
+            this._su(x, 'u_fuel', [vals[2]]);
+            this._su(x, 'u_oil', [vals[3]]);
         } else if (w.type === 'aview') {
             const us = this.setting('units') === 'us';
             const sp = this._raw('speed'), rpm = this._raw('rpm');
@@ -4328,7 +4534,7 @@ class HudApp {
             };
             const svL = arcAt(vals[0], w.ticksL), svR = arcAt(vals[1], w.ticksR), npL = pathAt(svL), npR = pathAt(svR);
             x.c.uniform(x.ref, 'u_sv', [svL, svR]);
-            x.c.uniform(x.ref, 'u_np', [npL[0], npL[1], npR[0], npR[1]]);
+            this._su(x, 'u_np', [npL[0], npL[1], npR[0], npR[1]]);
             x.c.uniform(x.ref, 'u_sred', [arcAt(vals[2], w.ticksR)]);
         } else if (w.type === 'cview') {
             // the gauge's value -> an arc length of its line through the numbers' own positions (not evenly spaced in value)
@@ -4352,7 +4558,7 @@ class HudApp {
             const key = vals.join('|');
             if (!force && key === x.last) return;
             x.last = key;
-            x.c.uniform(x.ref, 'u_val', [vals[0], vals[1], 0, 0]);
+            this._su(x, 'u_val', [vals[0], vals[1], 0, 0]);
         } else if (w.type === 'lgauge') {
             // the band's cut: the value -> a row through the numbers' own positions (not evenly spaced in value); the bar's lit part
             const rows = (tbl, v) => {
@@ -4380,11 +4586,11 @@ class HudApp {
             const us = this.setting('units') === 'us';
             const pick = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? (us ? v.us : v.metric) : v);
             const raw = this._raw(w.signal), mn = pick(w.min), mx = pick(w.max);
-            const v = isNum(raw) ? Math.min(1, Math.max(0, (raw - mn) / (mx - mn))) : 0;
+            const v = this._welcome(isNum(raw) ? Math.min(1, Math.max(0, (raw - mn) / (mx - mn))) : 0);
             const q = Math.round(v * 500) / 500;
             if (!force && q === x.last) return;
             x.last = q;
-            x.c.uniform(x.ref, 'u_a', [w.start, pick(w.sweep), q, w.redFrom === undefined || w.redFrom === null ? 2 : w.redFrom]);
+            this._su(x, 'u_a', [w.start, pick(w.sweep), q, w.redFrom === undefined || w.redFrom === null ? 2 : w.redFrom]);
         } else if (w.type === 'mband') {
             const rpm = this._raw('rpm');
             const v = isNum(rpm) ? Math.min(1, Math.max(0, rpm / 8000)) : 0;
@@ -4426,7 +4632,7 @@ class HudApp {
             const q = Math.round(v * 200) / 200, key = q + '|' + pk;
             if (!force && key === x.last) return;
             x.last = key;
-            x.c.uniform(x.ref, 'u_s2', [s.cells, s.slant, s.gap, q]);
+            this._su(x, 'u_s2', [s.cells, s.slant, s.gap, q]);
             x.c.uniform(x.ref, 'u_s3', [s.orange, s.magenta, pk > q ? pk : 0, 0]);
         } else if (w.type === 'gaugemask') {
             const raw = this._raw(w.signal), mn = w.min === undefined ? 0 : w.min, mx = w.max === undefined ? 100 : w.max;
@@ -4458,7 +4664,7 @@ class HudApp {
             if (!force && q === x.last) return;
             x.last = q;
             const d = w.dial;
-            x.c.uniform(x.ref, 'u_s', [d.start, d.sweep, q, d.red === undefined ? 2 : d.red]);
+            this._su(x, 'u_s', [d.start, d.sweep, q, d.red === undefined ? 2 : d.red]);
         } else if (w.type === 'neonlamp') {
             // the glow breathes: seconds in steps of 1 / "fps" (6), wrapping every 20 minutes
             const q = Math.floor(now / 1000 * (w.fps || 4)) / (w.fps || 4) % 1200;
@@ -4470,13 +4676,13 @@ class HudApp {
             const q = Math.round((isNum(raw) ? Math.min(1, Math.max(0, (raw - mn) / (mx - mn))) : 0) * 200) / 200;
             if (!force && q === x.last) return;
             x.last = q;
-            x.c.uniform(x.ref, 'u_n', [Math.min(32, w.poly.length), q, 0, 0]);
+            this._su(x, 'u_n', [Math.min(32, w.poly.length), q, 0, 0]);
         } else if (w.type === 'musiccard') {
             const pr = this._raw('mediaPct'), v = Math.round(Math.min(1, Math.max(0, isNum(pr) ? pr / 100 : 0)) * 300) / 300;
             if (!force && v === x.last) return;
             x.last = v;
             const k = w.card;
-            x.c.uniform(x.ref, 'u_bar', [k.bar[0] - w.x, k.bar[1] - w.x, k.bar[2] - w.y, v]);
+            this._su(x, 'u_bar', [k.bar[0] - w.x, k.bar[1] - w.x, k.bar[2] - w.y, v]);
         } else if (w.type === 'speedarc') {
             const us = this.setting('units') === 'us', pick = (v) => (v && typeof v === 'object' ? (us ? v.us : v.metric) : v);
             let raw = this._raw(w.signal);
@@ -4488,7 +4694,7 @@ class HudApp {
             const q = Math.round(x.glide * 400) / 400, tt = Math.floor(now / 1000 * 6) / 6 % 1200, key = q + '|' + tt;
             if (!force && key === x.last) return;
             x.last = key;
-            x.c.uniform(x.ref, 'u_a', [w.arc.start, w.arc.sweep, q, tt]);
+            this._su(x, 'u_a', [w.arc.start, w.arc.sweep, q, tt]);
         } else if (w.type === 'radar') {
             const rpm = this._raw('rpm'), pw = this._raw('powerPct');
             const v = Math.round(Math.min(1, Math.max(0, isNum(rpm) ? rpm / (w.rpmMax || 10000) : 0)) * 400) / 400, ld = Math.round(Math.min(1, Math.max(0, isNum(pw) ? pw / 100 : 0)) * 100) / 100;
@@ -4519,12 +4725,12 @@ class HudApp {
             const ex = Math.round((a[1] + (b[1] - a[1]) * f) * 2) / 2;
             if (!force && ex === x.last) return;
             x.last = ex;
-            x.c.uniform(x.ref, 'u_a', [ex, w.rail - w.y, w.edge[0] - w.y, w.edge[1] - w.y]);
+            this._su(x, 'u_a', [ex, w.rail - w.y, w.edge[0] - w.y, w.edge[1] - w.y]);
         } else if (w.type === 'segarc') {
             const rpm = this._raw('rpm'), q = Math.round((isNum(rpm) ? Math.max(0, rpm) / 1000 : 0) * 100) / 100;
             if (!force && q === x.last) return;
             x.last = q;
-            x.c.uniform(x.ref, 'u_rv', [q]);
+            this._su(x, 'u_rv', [q]);
         } else if (w.type === 'gdial') {
             const us = this.setting('units') === 'us';
             const pick = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? (us ? v.us : v.metric) : v);
@@ -4537,8 +4743,8 @@ class HudApp {
             if (!force && key === x.last) return;
             x.last = key;
             const rb = w.redBand || [0, 0];
-            x.c.uniform(x.ref, 'u_a', [w.start, w.sweep, q, w.tail]);
-            x.c.uniform(x.ref, 'u_gv', [ql, rb[0], rb[1], w.needle.length]);
+            this._su(x, 'u_a', [w.start, w.sweep, q, w.tail]);
+            this._su(x, 'u_gv', [ql, rb[0], rb[1], w.needle.length]);
         } else if (w.type === 'wdial') {
             const us = this.setting('units') === 'us';
             const pick = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? (us ? v.us : v.metric) : v);
@@ -4547,7 +4753,7 @@ class HudApp {
             const q = Math.round(v * 500) / 500;
             if (!force && q === x.last) return;
             x.last = q;
-            x.c.uniform(x.ref, 'u_a', [w.start, w.sweep, q, w.needleLength]);
+            this._su(x, 'u_a', [w.start, w.sweep, q, w.needleLength]);
         } else if (w.type === 'wgauge') {
             const nd = w.needle, raw = this._raw(nd.signal);
             const v = isNum(raw) ? Math.min(1, Math.max(0, (raw - nd.min) / (nd.max - nd.min))) : 0;
@@ -4561,7 +4767,7 @@ class HudApp {
             const q = Math.round(v * 300) / 300;
             if (!force && q === x.last) return;
             x.last = q;
-            x.c.uniform(x.ref, 'u_a', [w.start, w.sweep, q, w.needle.outer]);
+            this._su(x, 'u_a', [w.start, w.sweep, q, w.needle.outer]);
         } else if (w.type === 'mdash') {
             const vals = x.gauges.map(([u, G]) => {
                 const v = G.signal ? this._raw(G.signal) : null;
@@ -4584,7 +4790,7 @@ class HudApp {
             const key = Math.round(v * 600) + '|' + sp.now;
             if (!force && key === x.last) return;
             x.last = key;
-            x.c.uniform(x.ref, 'u_value', [v]);
+            this._su(x, 'u_value', [v]);
             x.c.uniform(x.ref, 'u_shiftNow', [sp.now ? 1 : 0]);
         } else if (w.type === 'segbar') {
             const v = this._raw(w.signal);
@@ -4599,7 +4805,7 @@ class HudApp {
             const key = v + '|' + sp.rpm + '|' + peak + '|' + sp.now;
             if (!force && key === x.last) return;
             x.last = key;
-            x.c.uniform(x.ref, 'u_value', [v]);
+            this._su(x, 'u_value', [v]);
             x.c.uniform(x.ref, 'u_shift', [sp.rpm]);
             x.c.uniform(x.ref, 'u_peak', [peak]);
             x.c.uniform(x.ref, 'u_shiftNow', [sp.now ? 1 : 0]);

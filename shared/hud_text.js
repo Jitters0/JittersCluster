@@ -158,4 +158,32 @@ function rotate(buf, w, h, deg) {
     return out;
 }
 
-module.exports = { rotate, drawText, mask, tint, measure, loadFont, clearCache };
+/** A flat coverage mask (sw x sh, the text centred in it) bent round a circle into an ow x oh box: the mask's middle row follows
+ *  the circle of radius r about (cx, cy) (box px), its middle column sits at `deg` (clockwise from 12 o'clock), the text reads
+ *  clockwise with the tops of the letters outward (the M5's km/h and 1/min x 1000 along their dials). Bilinear. */
+function bend(m, sw, sh, ow, oh, cx, cy, r, deg) {
+    const out = Buffer.alloc(ow * oh, 0);
+    const a0 = deg * Math.PI / 180;
+    for (let y = 0; y < oh; y++) {
+        for (let x = 0; x < ow; x++) {
+            const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
+            const rho = Math.sqrt(dx * dx + dy * dy);
+            let th = Math.atan2(dx, -dy) - a0;
+            while (th > Math.PI) th -= 2 * Math.PI;
+            while (th < -Math.PI) th += 2 * Math.PI;
+            const sx = sw / 2 + th * r - 0.5, sy = sh / 2 - (rho - r) - 0.5;
+            const x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0;
+            if (x0 < -1 || y0 < -1 || x0 >= sw || y0 >= sh) continue;
+            let v = 0;
+            for (let j = 0; j < 4; j++) {
+                const xx = x0 + (j & 1), yy = y0 + (j >> 1);
+                if (xx < 0 || yy < 0 || xx >= sw || yy >= sh) continue;
+                v += m[yy * sw + xx] * ((j & 1) ? fx : 1 - fx) * ((j >> 1) ? fy : 1 - fy);
+            }
+            out[y * ow + x] = Math.round(v);
+        }
+    }
+    return out;
+}
+
+module.exports = { bend, rotate, drawText, mask, tint, measure, loadFont, clearCache };

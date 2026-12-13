@@ -24,7 +24,8 @@ const fs = require('fs');
 const path = require('path');
 
 /** Keys hud.js decides, never handed to Zeiger as they are saved. */
-const THEME_KEYS = ['hudLayout', 'inComfort', 'inSport', 'inEco'];
+const THEME_KEYS = ['hudLayout', 'inComfort', 'inSport', 'inEco', 'inHybrid', 'inElectric',
+    'inComfortPlus', 'inComfortInd', 'inSportPlus', 'inSportInd', 'inEcoPlus', 'inEcoInd'];
 
 /**
  * Zeiger's themes whose unit labels follow its "units" setting ({{u:speedLc}}, {{u:distLc}}). The others print
