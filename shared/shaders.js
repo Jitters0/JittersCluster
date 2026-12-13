@@ -291,12 +291,15 @@ uniform vec4 u_hole;
 uniform float u_holeR;
 uniform vec4 u_glow;       // a soft light added to the colour: centre x, y, radii x, y (px; radius 0: none) (M Dials' slate background)
 uniform vec3 u_glowC;      // its colour at the centre
+uniform vec4 u_glow2;      // a second one ("glow2")
+uniform vec3 u_glowC2;
 
 void main() {
     vec2 p = vec2(v_uv.x * u_size.x, v_uv.y * u_size.y);
     float a = u_color.a;
     vec3 rgb = u_color.rgb;
     if (u_glow.z > 0.0) { vec2 e = (p - u_glow.xy) / u_glow.zw; rgb += u_glowC * exp(-dot(e, e) * 1.6); }
+    if (u_glow2.z > 0.0) { vec2 e = (p - u_glow2.xy) / u_glow2.zw; rgb += u_glowC2 * exp(-dot(e, e) * 1.6); }
     if (u_hole.z > 0.0) {
         vec2 hs = u_hole.zw * 0.5;
         vec2 q = abs(p - (u_hole.xy + hs)) - (hs - vec2(u_holeR));
@@ -2695,12 +2698,12 @@ void main() {
         vec2 nq = q / max(r, 0.001);
         float lightK = clamp(0.5 + 0.5 * dot(nq, normalize(vec2(-0.55, -0.83))), 0.0, 1.0);
         float glass = step(R + 1.0, r) * (1.0 - smoothstep(rimR - 1.0, rimR + 0.5, r));
-        vec3 c = vec3(0.045, 0.048, 0.055) * (0.6 + 0.6 * lightK);
+        vec3 c = vec3(0.02, 0.022, 0.028) * (0.7 + 0.5 * lightK);
         float a = glass * 0.7;
-        float faint = cov(abs(r - (R + 0.055 * R)) - 0.6) * (0.10 + 0.14 * lightK);
+        float faint = cov(abs(r - (R + 0.055 * R)) - 0.6) * (0.22 + 0.12 * lightK);
         c = mix(c, vec3(0.75, 0.78, 0.82), faint);
-        float rim = cov(abs(r - rimR) - 1.1);
-        c = mix(c, vec3(0.86, 0.88, 0.92) * (0.28 + 0.55 * pow(lightK, 1.5)) * u_rim.w, rim);
+        float rim = cov(abs(r - rimR) - 1.4);                          // a thin silver edge (0.01 R), 120..160 of 255
+        c = mix(c, vec3(0.86, 0.88, 0.92) * (0.62 + 0.18 * lightK) * u_rim.w, rim);
         a = max(a, rim);
         gl_FragColor = vec4(c, a * on);
         return;
@@ -2709,7 +2712,7 @@ void main() {
     float fk = clamp(r / R, 0.0, 1.0);
     vec3 face = mix(u_fc, u_fe, fk * fk);
     face *= 1.0 + u_gl.z * (0.30 * smoothstep(0.45, 0.97, fk) - 0.25 * (1.0 - smoothstep(0.0, 0.55, fk)));
-    float disc = cov(r - R) * arcMask;
+    float disc = cov(r - R) * (m5 ? 1.0 : arcMask);                    // the M5's disc is black all round (only its bezel is an arc)
     // the shadow: everything between the start of the scale and the needle is dark (the photo's dark wedge under the needle)
     if (u_sh.x > 0.0) {
         float nv = u_a.y * clamp(val, 0.0, 1.0);
@@ -2759,14 +2762,14 @@ void main() {
         float bw7 = R * 0.07;
         float inB = smoothstep(ir - bw7 - 0.8, ir - bw7 + 0.8, r) * (1.0 - smoothstep(ir - 0.5, ir + 0.5, r));
         float kB = clamp((r - (ir - bw7)) / bw7, 0.0, 1.0);
-        float lit = clamp(0.75 - q.x / (3.0 * ir), 0.5, 1.0);
-        vec3 band = mix(vec3(0.05, 0.055, 0.065), vec3(0.30, 0.32, 0.36), kB * kB) * lit;
+        float lit = clamp(0.9 - q.x / (4.0 * ir), 0.78, 1.0);
+        vec3 band = mix(vec3(0.03, 0.035, 0.045), vec3(0.29, 0.31, 0.35), pow(kB, 1.5)) * lit;
         float seg = u_a.y / max(u_t.x, 1.0);
         float k = floor(rel0 / seg + 0.5);
         float dk = abs(rel0 - k * seg) * 0.0174533 * r;
         band *= 1.0 - 0.85 * cov(dk - 0.6) * step(0.5, k) * step(k, u_t.x - 0.5);
         col.rgb = mix(col.rgb, band, inB * rk);
-        col.rgb = mix(col.rgb, vec3(0.78, 0.82, 0.88) * lit, cov(abs(r - ir + 0.8) - 0.55) * rk);
+        col.rgb = mix(col.rgb, vec3(0.66, 0.69, 0.74) * lit, cov(abs(r - ir + 1.0) - 0.8) * rk);
         ringOn = 0.0;
     }
     col.rgb = mix(col.rgb, ringCol, cov(abs(r - ir) - u_r.y) * ringA * ringOn);
@@ -2810,10 +2813,13 @@ void main() {
             if (major) {
                 float vl = max(len, R * 0.08), vw = R * 0.0175;
                 float u = outer - r;                                       // depth in from the edge
-                float hv = vw * (1.0 - max(u, 0.0) / vl);
+                float hv = (vw + 0.5 * max(bw * 0.5, 1.2)) * (1.0 - max(u, 0.0) / vl);
                 float inV = step(-bw - 0.5, u) * step(u, vl);
-                float side = cov(abs(dPx - hv) * 0.92 - 0.65) * inV;
-                float hole = cov(hv - dPx - 0.6) * step(-bw - 2.0, u) * step(u, vl) * (1.0 - side);
+                // the scale's ends (0 / 330, READY / 8): a solid wedge pointing in instead
+                bool endT = nearest < 0.5 || nearest > steps - 0.5;
+                float lw = max(bw * 0.5, 1.2);                             // as heavy as the edge line
+                float side = endT ? cov(dPx - hv) * inV : cov(abs(dPx - hv) - lw) * inV;
+                float hole = endT ? 0.0 : cov(dPx - (hv - lw)) * inV * (1.0 - side);
                 col.rgb = mix(col.rgb, u_fc, hole);
                 col.rgb = mix(col.rgb, tc, side);
                 col.a = max(col.a, side);
@@ -2906,12 +2912,11 @@ void main() {
         float lc = -tail;
         float dB = max(across - hwF, max(along - tip, -tail - along));    // signed distance to the blade's outline (< 0 inside)
         float inside = cov(dB + 0.5);
-        float edge = cov(abs(dB + 0.9) - 0.85);
+        float edge = cov(abs(dB + 1.1) - 1.05);
         float redK = smoothstep(tip * 0.43, tip * 0.47, along);      // red from 0.55 R behind the tip
-        float mid = cov(across - 0.55) * step(lc, along) * step(along, tip - 18.0);
         vec3 inner = mix(vec3(0.03, 0.03, 0.04), vec3(0.92, 0.08, 0.12), redK);
-        inner = mix(inner, mix(vec3(0.85, 0.80, 0.82), vec3(1.0, 0.55, 0.55), redK), mid * (1.0 - 0.6 * redK));
-        vec3 edgeC = mix(vec3(0.90, 0.92, 0.95), vec3(1.0, 0.72, 0.74), redK);
+        
+        vec3 edgeC = mix(vec3(0.86, 0.88, 0.92), vec3(1.0, 0.80, 0.82), redK * 0.35);   // silver edges to the tip, a dark gap between
         float nglow = exp(-max(dB, 0.0) / 3.5) * step(0.0, dB) * redK * 0.55 * step(along, tip);
         col.rgb = mix(col.rgb, vec3(1.0, 0.08, 0.12), nglow);
         col.a = max(col.a, nglow);

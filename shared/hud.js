@@ -3887,6 +3887,9 @@ class HudApp {
             const g = w.glow;
             c.uniform(ref, 'u_glow', g ? [g.center[0] - w.x, g.center[1] - w.y, g.radii[0], g.radii[1]] : [0, 0, 0, 0]);
             c.uniform(ref, 'u_glowC', g ? g.color.map((v) => v / 255) : [0, 0, 0]);
+            const g2 = w.glow2;
+            c.uniform(ref, 'u_glow2', g2 ? [g2.center[0] - w.x, g2.center[1] - w.y, g2.radii[0], g2.radii[1]] : [0, 0, 0, 0]);
+            c.uniform(ref, 'u_glowC2', g2 ? g2.color.map((v) => v / 255) : [0, 0, 0]);
         } else if (w.type === 'box') {
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_fill', rgba(color(t, w.fill || 'panel')));
