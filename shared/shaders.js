@@ -2785,7 +2785,7 @@ void main() {
     float ang = degrees(atan(q.x, -q.y));
     float rel = mod(ang - u_a.x + 720.0, 360.0);
     float sweep = u_a.y;
-    if (rel <= sweep + 1.5 && r > R - bw - 6.0 - max(u_t.z, R * 0.08) && r < R + (u_m5.x > 0.5 ? 1.5 : 1.0 - bw)) {
+    if (rel <= sweep + 1.5 && r > R - bw - 6.0 - max(u_t.z, R * 0.1) && r < R + (u_m5.x > 0.5 ? 1.5 : 1.0 - bw)) {
         float steps = u_t.x * (u_t.y + 1.0);
         float f = clamp(rel / sweep, 0.0, 1.0) * steps;
         float nearest = floor(f + 0.5);
@@ -2808,18 +2808,33 @@ void main() {
             if (u_m5.w > 0.5 && nearest < (u_m5.w > 1.5 ? 2.5 : 0.5)) tc = vec3(1.0, 0.16, 0.2);
             if (u_m5.w > 1.5 && nearest > steps - 0.5) tc = vec3(0.25, 0.62, 1.0);
             if (major) {
-                float vl = R * 0.07, vw = R * 0.0125 - 0.5 * max(bw * 0.5, 1.2);       // a narrow spike: 0.025 R wide at the edge (outside of its lines), 0.07 R long
                 float u = outer - r;                                       // depth in from the edge
-                float hv = max(R * 0.0125 - max(bw * 0.5, 1.2), 0.8) * (1.0 - max(u, 0.0) / vl);       // the lines' outer edges 0.025 R apart at the edge
-                float inV = step(-bw - 0.5, u) * step(u, vl);
-                // the scale's ends (0 / 330, READY / 8): a solid wedge pointing in instead
                 bool endT = nearest < 0.5 || nearest > steps - 0.5;
-                float lw = max(bw * 0.5, 1.2);                             // as heavy as the edge line
-                float side = endT ? cov(dPx - hv) * inV : cov(abs(dPx - hv) - lw) * inV;
-                float hole = endT ? 0.0 : cov(dPx - (hv - lw)) * inV * (1.0 - side);
-                col.rgb = mix(col.rgb, u_fc, hole);
-                col.rgb = mix(col.rgb, tc, side);
-                col.a = max(col.a, side);
+                if (endT) {
+                    // the scale's ends (0 / 330, READY / 8): a solid wedge pointing in
+                    float vl = R * 0.07, hv = max(R * 0.0125 - max(bw * 0.5, 1.2), 0.8) * (1.0 - max(u, 0.0) / vl);
+                    float side = cov(dPx - hv) * step(-bw - 0.5, u) * step(u, vl);
+                    col.rgb = mix(col.rgb, tc, side);
+                    col.a = max(col.a, side);
+                } else {
+                    // a number's tick (M5 press photo, x8): a narrow hollow U hanging from the edge: two near-parallel sides as heavy as the edge,
+                    // a dark slot between them that breaks the edge, a blunt rounded bottom; 0.035 R wide at the edge, 0.024 R at the bottom, 0.09 R long
+                    float uL = R * 0.09, uW = 2.7;
+                    float uk = clamp(u / uL, 0.0, 1.0);
+                    float hO = mix(R * 0.0175, R * 0.012, uk);              // the outer half width at this depth
+                    float urc = min(hO, uW);                                // the bottom corners' radius
+                    vec2 uc = vec2(max(dPx - (hO - urc), 0.0), max(u - (uL - urc), 0.0));
+                    float dO = (u > uL - urc && dPx > hO - urc) ? length(uc) - urc : max(dPx - hO, u - uL);
+                    dO = max(dO, -bw - 0.5 - u);                           // from the edge's outer side in
+                    float hI = hO - uW;                                    // the slot, open through the edge
+                    float dI = max(dPx - hI, u - (uL - uW));
+                    dI = max(dI, -bw - 1.0 - u);
+                    float outerOn = cov(dO);
+                    float slot = cov(dI) * step(0.3, hI);
+                    col.rgb = mix(col.rgb, tc, outerOn * (1.0 - slot));
+                    col.rgb = mix(col.rgb, u_fc, slot);
+                    col.a = max(col.a, outerOn);
+                }
             } else {
                 float mo = outer - R * 0.015, mi = mo - R * 0.025;
                 within = step(mi, r) * step(r, mo);
