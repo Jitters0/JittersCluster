@@ -150,6 +150,7 @@ class Ui {
         this.timing = { png: 0, push: 0 };    // ms spent encoding / handing images to the HMI
         this._cnText = new HmiText();
     }
+    has(name) { return !!(this.rhmi && this.rhmi.getByName(name)); }     // no warning: for optional components
     comp(name) {
         const c = this.rhmi && this.rhmi.getByName(name);
         if (!c) log.warn('no RHMI component named ' + name);
@@ -434,9 +435,11 @@ class Widget {
 /* ---------------- generic settings screen ---------------- */
 function wireSettings(ctx) {
     const { ui, settings } = ctx;
-    const schema = settings.schema;
+    // only the settings the HMI has a component for: page-only ("hidden") ones have none, and asking for them
+    // filled the log with "no RHMI component named SET_..." at every start
+    const schema = settings.schema.filter((s) => ui.has('SET_' + s.key.toUpperCase()));
     // the settings screen, or an app's own menu screen that shows them ("settings": true)
-    if (!schema.length || !schema.some((s) => ui.comp('SET_' + s.key.toUpperCase()))) return;
+    if (!schema.length) return;
     // choice / number settings are drop-downs (kit/tools/build.py): their rows are the values in this order
     const values = (s) => (s.type === 'choice' ? (s.options || []).map((o) => o[0]) : s.type === 'number' ? s.steps || [] : null);
     const refresh = () => Promise.all(schema.map((s) => {
@@ -585,10 +588,10 @@ async function runInner(impl) {
                 timer = null;
                 if (!on || running) return;
                 running = true;
-                const t0 = Date.now();
+                const t0 = process.hrtime();      // monotonic: the car's clock jumps when it syncs (a negative frame time was logged, Dec 13 2026)
                 try { await fn(); } catch (e) { log.error('loop ' + stateName, e); }
                 running = false;
-                const dt = Date.now() - t0;
+                const hr = process.hrtime(t0), dt = hr[0] * 1000 + hr[1] / 1e6;
                 frames++; spent += dt;
                 // software frames allocate image and PNG buffers; Node 8 frees them lazily, which lets
                 // memory float up to the platform's limit (the app is then killed). Collect regularly.
