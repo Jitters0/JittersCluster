@@ -3320,6 +3320,7 @@ class HudApp {
             c.uniform(ref, 'u_lc', lc, { type: 'vec4' });
             c.uniform(ref, 'u_lf', lf, { type: 'vec4' });
             c.uniform(ref, 'u_nl', [lines.length]);
+            x.m5off = null;
             const e = w.ellipse;
             c.uniform(ref, 'u_el', e ? [e.center[0] - w.x, e.center[1] - w.y, e.radii[0], e.radii[1]] : [0, 0, 0, 0]);
             c.uniform(ref, 'u_ec', e ? e.color.map((v) => v / 255) : [0, 0, 0]);
@@ -3882,6 +3883,10 @@ class HudApp {
             c.uniform(ref, 'u_color', rgba(color(t, w.color || 'bg')));
             c.uniform(ref, 'u_hole', this._hole(w));
             c.uniform(ref, 'u_holeR', [this._holeRadius(w)]);
+            // "glow" { center, radii, color }: a soft light added to the fill (M Dials' slate background, lighter low in the middle)
+            const g = w.glow;
+            c.uniform(ref, 'u_glow', g ? [g.center[0] - w.x, g.center[1] - w.y, g.radii[0], g.radii[1]] : [0, 0, 0, 0]);
+            c.uniform(ref, 'u_glowC', g ? g.color.map((v) => v / 255) : [0, 0, 0]);
         } else if (w.type === 'box') {
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_fill', rgba(color(t, w.fill || 'panel')));
@@ -4677,6 +4682,15 @@ class HudApp {
             x.last = key;
             x.c.uniform(x.ref, 'u_cm', [(w.marks || []).length, cut - w.y, w.bandY[1] - w.y, 1.6]);
             x.c.uniform(x.ref, 'u_b1', [w.bar.radius, q, w.bar.coldFrac, w.bar.thinOffset]);
+        } else if (w.type === 'm5mid') {
+            // "offLines": with the engine off only the first that many lines stay (the road goes: the M5 F90's middle is black then)
+            if (!isNum(w.offLines)) return;
+            const off = this._engineOff();
+            if (x.m5off === off) return;
+            x.m5off = off;
+            const e = w.ellipse;
+            x.c.uniform(x.ref, 'u_nl', [off ? w.offLines : Math.min(32, (w.lines || []).length)]);
+            x.c.uniform(x.ref, 'u_el', e && !off ? [e.center[0] - w.x, e.center[1] - w.y, e.radii[0], e.radii[1]] : [0, 0, 0, 0]);
         } else if (w.type === 'adial') {
             const us = this.setting('units') === 'us';
             const pick = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? (us ? v.us : v.metric) : v);
