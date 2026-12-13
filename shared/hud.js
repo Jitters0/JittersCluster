@@ -1120,7 +1120,9 @@ class HudApp {
         // the update rate is a setting ("updateRate"): fewer redraws on the cluster's GPU, at the cost of a steppier needle
         const tickLoop = () => {
             this._tickStats();
+            const w0 = mono();
             this._guard('tick', () => this._tick());
+            if (this.tickStats) { const wd = mono() - w0; this.tickStats.work += wd; this.tickStats.workMax = Math.max(this.tickStats.workMax, wd); }
             this.tickTimer = setTimeout(tickLoop, Math.max(TICK_RATES[this.setting('updateRate')] || TICK_MS, HEAVY_TICK[this.activeName] || 0));
         };
         this.tickTimer = setTimeout(tickLoop, TICK_MS);
@@ -3198,9 +3200,8 @@ class HudApp {
             c.uniform(ref, 'u_sh', w.shadow ? [w.shadow[0], w.shadow[1], w.shadow[2], w.shadow[3] || 0] : [0, 0, 6, 0]);
             c.uniform(ref, 'u_id', w.innerDisc ? [w.innerDisc[0]].concat(rgb(w.innerDisc.slice(1))) : [0, 0, 0, 0]);
             c.uniform(ref, 'u_gl', w.finish || [0, 0, 0, 0]);
-            // "path": true: the needle moves by the renderer's own clock along paths we send (as the E36's), on every display frame;
-            // else u_a's value as sent
-            c.uniform(ref, 'u_p', [-1, 0, 0, 0, 0, 0, 0, 0], { type: 'vec4' });
+            // "path": true: the needle moves by the renderer's own clock along paths we send (u_pt, u_pv; as the E36's), on every
+            // display frame; else (u_pt never set) u_a's value as sent
             // "m5" [minor ticks red (1), trail strength, trail fade (degrees), -] (JittersCluster's M Dials): default none
             c.uniform(ref, 'u_m5', w.m5 || [0, 0, 0, 0]);
         } else if (w.type === 'apanel') {
@@ -4028,7 +4029,7 @@ class HudApp {
      * changed. A steppy needle with few updates is the app; with many, the cluster.
      */
     _tickStats() {
-        const t = mono(), st = this.tickStats || (this.tickStats = { t0: t, last: t, n: 0, max: 0, rpm: 0, prev: null });
+        const t = mono(), st = this.tickStats || (this.tickStats = { t0: t, last: t, n: 0, max: 0, rpm: 0, prev: null, work: 0, workMax: 0 });
         st.max = Math.max(st.max, t - st.last);
         st.last = t;
         st.n++;
@@ -4039,9 +4040,10 @@ class HudApp {
         const ms = Math.max(TICK_RATES[this.setting('updateRate')] || TICK_MS, HEAVY_TICK[this.activeName] || 0);
         if (this.activeName && this.activeName !== 'off') {
             this.log.info('updates: ' + (st.n / span).toFixed(1) + ' a second (asked ' + (1000 / ms).toFixed(1) + '), longest gap ' + Math.round(st.max) +
-                ' ms, rpm changed ' + (st.rpm / span).toFixed(1) + ' times a second, theme ' + this.activeName);
+                ' ms, rpm changed ' + (st.rpm / span).toFixed(1) + ' times a second, theme ' + this.activeName +
+                '; an update itself ' + (st.work / Math.max(1, st.n)).toFixed(1) + ' ms (max ' + Math.round(st.workMax) + ')');
         }
-        this.tickStats = { t0: t, last: t, n: 0, max: 0, rpm: 0, prev: rpm };
+        this.tickStats = { t0: t, last: t, n: 0, max: 0, rpm: 0, prev: rpm, work: 0, workMax: 0 };
     }
 
     _tick() {
@@ -4622,7 +4624,8 @@ class HudApp {
                 const P = e36.nextPath(x.path, (tm - x.t0) / 1000, PATH_KEEP, PATH_AHEAD, q);
                 if (!force && q === x.last && x.path && x.path.a.every((a) => a === q)) return;
                 x.last = q; x.path = P;
-                x.c.uniform(x.ref, 'u_p', [P.t[0] % 3600, P.t[1], P.t[2], P.t[3]].map((t) => Math.round(t * 1e4) / 1e4).concat(P.a.map((a) => Math.round(a * 1e4) / 1e4)), { type: 'vec4' });
+                x.c.uniform(x.ref, 'u_pt', [P.t[0] % 3600, P.t[1], P.t[2], Math.max(1e-3, P.t[3])].map((t) => Math.round(t * 1e4) / 1e4));
+                x.c.uniform(x.ref, 'u_pv', P.a.map((a) => Math.round(a * 1e4) / 1e4));
                 return;
             }
             if (!force && q === x.last) return;

@@ -2646,8 +2646,9 @@ uniform vec4 u_gl;         // finish (0 = the plain dial): glass highlight, glow
 uniform vec4 u_id;         // an inner disc: its radius (fraction of the outer one; 0 = none) and colour (rgb)
 uniform vec4 u_m5;         // the M5 look (JittersCluster): minor ticks in the red colour (1), the lit trail behind the needle (strength 0..1), its
                            // fade (degrees back from the needle), the numbers' ring glow (0..1)
-uniform vec4 u_p[2];       // the value as a path in the renderer's clock (layer "time" 1; shared/e36.js nextPath): its keys' times, then
-                           // their values 0..1; u_p[0].x below 0: none, val as sent
+uniform vec4 u_pt;         // the value as a path in the renderer's clock (layer "time" 1; shared/e36.js nextPath): its keys' times
+uniform vec4 u_pv;         // and their values 0..1. u_pt.w 0 (not set): no path, u_a.z as sent. Two vectors, not an array: a car's
+                           // cluster-render refused the dials while they had one (Dec 13 2026)
 uniform float u_time;      // the renderer's clock: seconds since the layer was attached, 0 .. 3600 and again
 const float PI = 3.14159265359;
 // the path's value now (shared/e36.js pathAt; the E36's needles' ang())
@@ -2661,7 +2662,7 @@ float pathVal(vec4 T, vec4 A) {
 }
 float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
 void main() {
-    float val = u_p[0].x < -0.5 ? u_a.z : pathVal(u_p[0], u_p[1]);
+    float val = u_pt.w > 0.0 ? pathVal(u_pt, u_pv) : u_a.z;
     vec2 q = v_uv * u_size - u_c.xy;
     float r = length(q);
     float R = u_c.z;

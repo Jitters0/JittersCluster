@@ -2,6 +2,11 @@
 
 Newest first. Dates are when the build was pushed.
 
+## Dec 13 2026 (JittersCluster 1.3.8)
+
+- **Needles back in M Dials and every theme with round dials** (M Dials, Classic, Classic map, Blue dials, Luxe, Night, ePower). 1.3.7 gave the dial shader a uniform named `u_p` (the needle's path), and `u_p` is the renderer's own projection matrix: RAMSES on the car refused the shader, so the dial layers were never made (the needles went, and the log filled with `refused uniform on 11 (rev): no such layer`). The path is now two vectors, `u_pt` and `u_pv`, and the dials are made again. The bench now refuses an array with a renderer's name too (it only caught `u_p;`, so it drew the dials).
+- The `updates:` log line also says how long one update itself takes (average and longest): a car logged 4.9 updates a second against 12.5 asked, with gaps up to 460 ms, and this tells whether the theme's own update or something else on the app's thread holds them up.
+
 ## Dec 13 2026 (JittersCluster 1.3.7)
 
 - **A new version number for the M Dials changes merged after 1.3.6** (needles by the renderer's clock, the closer M5 F90 look: no red trail behind the needle and no lit numbers). They had gone out still as 1.3.6, so a car that already had 1.3.6 kept the older build (a video from the car still showed the red trail).
