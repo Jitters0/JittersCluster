@@ -56,6 +56,8 @@ CLUSTER_FONTS = [
     # M Dials (the M5 F90's cluster), both SIL OFL, the nearest open faces to BMW's own (which can't be shipped): Russo One,
     # heavy and squared, for the scale numbers, the speed and the gear; Titillium Web Bold, narrow, for the small print and the strip
     ('m5_num', 'RussoOne-Regular.ttf', 38, DIGITS, 0, None, None, '', True, 1.11, {'one': 0.6}),
+    ('m5_snum', 'RussoOne-Regular.ttf', 21, DIGITS + '/', 0, None, None, '', True, 1.11, {'one': 0.6}),    # the side gauges' numbers (1, 1/2, 0, 170 ...)
+    ('m5_rng', 'RussoOne-Regular.ttf', 27, DIGITS + '-', 0, None, None, '', True, 1.11, {'one': 0.6}),     # the range under the fuel gauge
     ('m5_rnum', 'RussoOne-Regular.ttf', 45, '12345678', 0, None, None, '', True, 1.52, {'one': 0.52}),   # the rev dial's digits: a little taller and much wider (photo)
     ('m5_speed', 'RussoOne-Regular.ttf', 48, DIGITS + '-', 0, None, None, '', False, 1.46, {'one': 0.6}),
     ('m5_gearb', 'RussoOne-Regular.ttf', 66, 'PRNDSM-' + DIGITS, 0, None, None, '', False, 1.0, {'one': 0.76, 'oneFlag': 0.25, 'oneCut': False}),
@@ -66,6 +68,7 @@ CLUSTER_FONTS = [
     ('m5_val', 'RobotoCondensed[wght].ttf', 40, DIGITS + ' .:+-°C', 0, [740], None, '', False, 0.97),                 # the strip's distances
     ('m5_clk', 'RobotoCondensed[wght].ttf', 32, DIGITS + ' .:+-°CF', 0, [650], None, '', False, 1.05, {'space': 0.14}),   # the clock and the temperature
     ('m5_tag', 'RobotoCondensed[wght].ttf', 22, UPPER + LOWER + ' °', 0, [550], None, '', False, 1.08),
+    ('m5_unit', 'RobotoCondensed[wght].ttf', 16, 'kmi°CF/h', 0, [700]),                       # the side gauges' small units
     ('m5_pop', 'RobotoCondensed[wght].ttf', 29, UPPER + LOWER + ' ', 0, [420], None, '', False, 1.15),   # the drive mode list: regular, wider               # TOTAL, TRIP, the strip's units
     # M: the wide squared numbers (Michroma, SIL OFL) and Barlow for the small print
     ('m_num', 'Orbitron[wght].ttf', 36, DIGITS, 0, 'Black', {'0': 'O'}),

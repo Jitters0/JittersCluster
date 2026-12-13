@@ -2712,7 +2712,7 @@ void main() {
     float fk = clamp(r / R, 0.0, 1.0);
     vec3 face = mix(u_fc, u_fe, fk * fk);
     face *= 1.0 + u_gl.z * (0.30 * smoothstep(0.45, 0.97, fk) - 0.25 * (1.0 - smoothstep(0.0, 0.55, fk)));
-    float disc = cov(r - R) * (m5 ? 1.0 : arcMask);                    // the M5's disc is black all round (only its bezel is an arc)
+    float disc = cov(r - R) * (m5 && u_c.w > 0.0 ? 1.0 : arcMask);     // the M5's big dials' discs are black all round (only the bezel is an arc); the side gauges are arcs
     // the shadow: everything between the start of the scale and the needle is dark (the photo's dark wedge under the needle)
     if (u_sh.x > 0.0) {
         float nv = u_a.y * clamp(val, 0.0, 1.0);
@@ -2819,18 +2819,18 @@ void main() {
                 } else {
                     // a number's tick (M5 press photo, x8): a narrow hollow U hanging from the edge: two near-parallel sides as heavy as the edge,
                     // a dark slot between them that breaks the edge, a blunt rounded bottom; 0.035 R wide at the edge, 0.024 R at the bottom, 0.09 R long
-                    float uL = R * 0.09, uW = 2.7;
+                    float uL = max(R * 0.09, 15.0), uW = 2.7;                      // (at least so big on the small side gauges)
                     float uk = clamp(u / uL, 0.0, 1.0);
-                    float hO = mix(R * 0.0175, R * 0.012, uk);              // the outer half width at this depth
+                    float hO = mix(max(R * 0.0175, 4.6), max(R * 0.012, 3.4), uk);              // the outer half width at this depth
                     float urc = min(hO, uW);                                // the bottom corners' radius
                     vec2 uc = vec2(max(dPx - (hO - urc), 0.0), max(u - (uL - urc), 0.0));
                     float dO = (u > uL - urc && dPx > hO - urc) ? length(uc) - urc : max(dPx - hO, u - uL);
                     dO = max(dO, -bw - 0.5 - u);                           // from the edge's outer side in
-                    float hI = hO - uW;                                    // the slot, open through the edge
-                    float dI = max(dPx - hI, u - (uL - uW));
+                    float hI = 0.55 * (1.0 - clamp(u / (uL * 0.67), 0.0, 1.0));    // a hairline slot (1 px) open through the edge, closing two thirds down
+                    float dI = max(dPx - hI, u - uL * 0.67);
                     dI = max(dI, -bw - 1.0 - u);
                     float outerOn = cov(dO);
-                    float slot = cov(dI) * step(0.3, hI);
+                    float slot = cov(dI);
                     col.rgb = mix(col.rgb, tc, outerOn * (1.0 - slot));
                     col.rgb = mix(col.rgb, u_fc, slot);
                     col.a = max(col.a, outerOn);
@@ -2889,7 +2889,7 @@ void main() {
             // an M5 side gauge: no hub (it lies under the big dial), the needle a red bar from its inner end (-tail) to the tip, with a glow
             float st = max(-u_n.y, 0.0);
             float inB = smoothstep(st - 1.0, st + 6.0, along) * (1.0 - smoothstep(tip - 1.0, tip, along));
-            float hb = u_n.z * 0.5 * mix(1.0, 0.7, clamp((along - st) / max(tip - st, 1.0), 0.0, 1.0));
+            float hb = u_n.z * 0.5 * mix(1.0, 0.12, clamp((along - st) / max(tip - st, 1.0), 0.0, 1.0));      // a wedge narrowing to the tip
             float body = cov(across - hb) * inB;
             float gl = exp(-max(across - hb, 0.0) / max(u_n.w, 0.5)) * inB * 0.5;
             col.rgb = mix(col.rgb, vec3(1.0, 0.08, 0.12), max(gl, body));

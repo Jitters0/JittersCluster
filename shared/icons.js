@@ -71,6 +71,12 @@ const ICONS = {
         const bar = (i, y0, y1) => poly(x, y, [[0.02, y0], [0.66 + 0.03 * i, y0], [0.92 + 0.03 * i, y1], [0.02, y1]]);       // the cut about as long as the bar is thick
         return Math.min(bar(0, 0.02, 0.31), bar(1, 0.355, 0.645), bar(2, 0.69, 0.98));
     },
+    // M Dials' side gauges (M5 photo): the pump with the filler flap's arrow on its right (drawn 38 x 24), and the oil can with a thermometer
+    // over it and waves under it
+    m5fuel: (x, y) => Math.min(ICONS.fuel(x / 0.64, y) * 0.64, poly(x, y, [[0.76, 0.3], [0.98, 0.5], [0.76, 0.7]])),
+    m5oil: (x, y) => Math.min(seg(x, y, 0.44, 0.06, 0.44, 0.36) - 0.045, disc(x, y, 0.44, 0.42, 0.075), seg(x, y, 0.5, 0.14, 0.58, 0.14) - 0.025,
+        seg(x, y, 0.5, 0.24, 0.58, 0.24) - 0.025, seg(x, y, 0.14, 0.64, 0.6, 0.64) - 0.095, seg(x, y, 0.6, 0.6, 0.88, 0.5) - 0.035,
+        disc(x, y, 0.9, 0.7, 0.04), seg(x, y, 0.08, 0.9, 0.26, 0.85) - 0.028, seg(x, y, 0.26, 0.85, 0.44, 0.9) - 0.028, seg(x, y, 0.44, 0.9, 0.62, 0.85) - 0.028),
     stack: (x, y) => Math.min(seg(x, y, 0.1, 0.22, 0.62, 0.22) - 0.055, seg(x, y, 0.1, 0.5, 0.78, 0.5) - 0.06, seg(x, y, 0.1, 0.8, 0.92, 0.8) - 0.075),
     therm: (x, y) => Math.min(seg(x, y, 0.42, 0.14, 0.42, 0.6) - 0.07, disc(x, y, 0.42, 0.74, 0.14), seg(x, y, 0.6, 0.24, 0.76, 0.24) - 0.035, seg(x, y, 0.6, 0.4, 0.76, 0.4) - 0.035),
     battery: (x, y) => Math.min(seg(x, y, 0.08, 0.3, 0.92, 0.3) - 0.045, seg(x, y, 0.08, 0.82, 0.92, 0.82) - 0.045, seg(x, y, 0.08, 0.3, 0.08, 0.82) - 0.045,
