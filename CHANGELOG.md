@@ -2,6 +2,11 @@
 
 Newest first. Dates are when the build was pushed.
 
+## Dec 13 2026 (JittersCluster 1.3.7)
+
+- **A new version number for the M Dials changes merged after 1.3.6** (needles by the renderer's clock, the closer M5 F90 look: no red trail behind the needle and no lit numbers). They had gone out still as 1.3.6, so a car that already had 1.3.6 kept the older build (a video from the car still showed the red trail).
+- **Log: how often the theme really updates.** Every 30 s while a theme is up, an `updates: ...` line: updates a second against the update rate asked for, the longest gap between two, and how often the rpm changed. Steppy needles with few updates point at the app's own thread (anything else on it, the head unit's page among it, holds the updates up); with the full rate, at the cluster.
+
 ## Dec 13 2026 (JittersCluster 1.3.6)
 
 - **A theme of its own for Sport+ and Sport Individual** (and Comfort+, Comfort Individual, Eco Pro+, Eco Pro Individual). The car already said which one it is in (FES drive mode 2 / 3, 5 / 6, 8 / 9; M Drive's Sport+ on M cars); now each has its own setting, "Same as Sport" (and so on) by default, so nothing changes until one is picked. On the Themes tab a mode's list has tabs: Sport | Sport+ | Individual; the mode cell says which one the car is in ("Sport+ · now"). Page-only settings: BMW's HMI list is out of string resources.
