@@ -4803,6 +4803,7 @@ class HudApp {
 
     _update(x, now, force) {
         const w = x.w;
+        if (x.lastPaint > now) x.lastPaint = 0;          // JittersCluster: painted "in the future", the car's clock was set back since: repaint
         if (w.type === 'needle') { this._updateNeedle(x, now, force); return; }
         if (w.type === 'segments') { this._updateSegments(x, now, force); return; }
         if (w.type === 'picture') return;
