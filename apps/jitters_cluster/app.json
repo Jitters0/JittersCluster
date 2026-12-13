@@ -2824,6 +2824,13 @@
       ]
     },
     {
+      "key": "loadAnim",
+      "label": "Loading screen when the theme changes",
+      "type": "bool",
+      "default": true,
+      "hidden": true
+    },
+    {
       "key": "batteryKwh",
       "label": "Battery size (usable, for the charging estimate)",
       "type": "choice",

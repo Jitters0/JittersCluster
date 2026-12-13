@@ -52,7 +52,7 @@ mgu.run({
                 z_ember: 'photo dials', z_horizon: 'photo + rings', z_corsa: 'sport rings', z_concours: 'classic dials',
                 z_cardata: 'car data (test)' } },
             tabs: ['look', 'readouts', 'badge', 'map', 'alerts', 'gmeter', 'zeiger', 'settings'],
-            settings: ['units', 'tempUnits', 'pressureUnits', 'powerUnits', 'clock', 'updateRate', 'timeZone', 'tankLitres', 'redline', 'shiftBefore', 'coldGuard', 'showBoost', 'nightDim', 'cameraNotch', 'keepStrip', 'autoStart', 'holiday', 'demo'],
+            settings: ['units', 'tempUnits', 'pressureUnits', 'powerUnits', 'clock', 'updateRate', 'loadAnim', 'timeZone', 'tankLitres', 'redline', 'shiftBefore', 'coldGuard', 'showBoost', 'nightDim', 'cameraNotch', 'keepStrip', 'autoStart', 'holiday', 'demo'],
             // the drive mode check's candidates this app's app.json listens to (issue #8; shared/hud.js modeDiagLines)
             modeCheck: ['HMI', 'MDrive', 'Engine', 'Sport2'],
         }).start();

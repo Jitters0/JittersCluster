@@ -4937,4 +4937,33 @@ void main() {
 }
 `;
 
-module.exports = { e36dash: E36DASH, e36econ: E36ECON, e36needles: E36NEEDLES, musiccard: MUSICCARD, speedarc: SPEEDARC, lcside: LCSIDE, lcmid: LCMID, lcband: LCBAND, radar: RADAR, neonarc: NEONARC, neonlamp: NEONLAMP, creamdial: CREAMDIAL, dewdrops: DEWDROPS, slant: SLANT, stars: STARS, ringfx: RINGFX, beam: BEAM, rails: RAILS, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, aview: ALPINA, cmap: CMAP, cview: CVIEW, eside: ESIDE, wdial: WDIAL, wgauge: WGAUGE, gdial: GDIAL, segarc: SEGARC, artmask: ARTMASK, gaugemask: GAUGEMASK, pneedle: PNEEDLE, gpoly: GPOLY, csky: CSKY, neon: NEON, mrain: MRAIN, aclock: ACLOCK, mband: MBAND, adial: ADIAL, apanel: APANEL, efloor: EFLOOR, lstrip: LSTRIP, lgauge: LGAUGE, vdash: VDASH };
+// The loading screen while a theme is put together (hud.js curtain): black over the whole target, in the middle a
+// thin ring with a bright arc running round it and, under it, a line a light sweeps along, in the page's blue.
+// u_a: how much of it shows (0..1, animated by the renderer for the fade in and out); u_c: the accent colour;
+// u_time: the renderer's clock (layer "time" 1), so it moves on every display frame with nothing sent.
+const LOADER = FX_COMMON + `uniform float u_a;
+uniform vec3 u_c;
+uniform float u_time;
+void main() {
+    vec2 p = v_uv * u_size;
+    vec2 c = vec2(u_size.x * 0.5, u_size.y * 0.44);
+    vec2 d = p - c;
+    float r = length(d);
+    float ring = exp(-pow((r - 44.0) / 1.6, 2.0));
+    // the arc: a quarter turn with a soft tail, a lap every 1.1 s
+    float ang = atan(d.x, -d.y) / 6.28318 + 0.5;
+    float head = fract(u_time / 1.1);
+    float behind = fract(head - ang);
+    float arc = smoothstep(0.32, 0.0, behind) * exp(-pow((r - 44.0) / 2.4, 2.0));
+    float glow = smoothstep(0.32, 0.0, behind) * exp(-pow((r - 44.0) / 10.0, 2.0)) * 0.35;
+    // the line under it: 360 px, a light running left to right every 1.6 s
+    float ly = c.y + 92.0;
+    float lx = (p.x - (c.x - 180.0)) / 360.0;
+    float inLine = step(0.0, lx) * step(lx, 1.0) * exp(-pow((p.y - ly) / 0.9, 2.0));
+    float run = fract(u_time / 1.6) * 1.4 - 0.2;
+    float spot = exp(-pow((lx - run) / 0.09, 2.0));
+    vec3 col = u_c * (ring * 0.22 + arc * 1.1 + glow) + u_c * inLine * (0.12 + spot * 1.2) + vec3(1.0) * arc * 0.25 * smoothstep(0.04, 0.0, behind);
+    gl_FragColor = vec4(col * u_a, u_a);
+}
+`;
+module.exports = { loader: LOADER, e36dash: E36DASH, e36econ: E36ECON, e36needles: E36NEEDLES, musiccard: MUSICCARD, speedarc: SPEEDARC, lcside: LCSIDE, lcmid: LCMID, lcband: LCBAND, radar: RADAR, neonarc: NEONARC, neonlamp: NEONLAMP, creamdial: CREAMDIAL, dewdrops: DEWDROPS, slant: SLANT, stars: STARS, ringfx: RINGFX, beam: BEAM, rails: RAILS, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, aview: ALPINA, cmap: CMAP, cview: CVIEW, eside: ESIDE, wdial: WDIAL, wgauge: WGAUGE, gdial: GDIAL, segarc: SEGARC, artmask: ARTMASK, gaugemask: GAUGEMASK, pneedle: PNEEDLE, gpoly: GPOLY, csky: CSKY, neon: NEON, mrain: MRAIN, aclock: ACLOCK, mband: MBAND, adial: ADIAL, apanel: APANEL, efloor: EFLOOR, lstrip: LSTRIP, lgauge: LGAUGE, vdash: VDASH };

@@ -373,6 +373,14 @@ const STATUS_ASK_MS = 2000;      // after a rebuild: ask cluster-render for its 
 // an image layer is "stalled" until its first pixels reach cluster-render, which after a rebuild takes a second or two
 // through the upload budget: normal. Only one still stalled this long is logged as a problem (and its recovery)
 const STALL_WARN_MS = 5000;
+// The loading screen ("loadAnim", shaders.js LOADER): over the whole panel on a connection of its own while another theme is
+// put together, so the driver sees it come up instead of the old theme going and the new one arriving layer by layer.
+// It fades in (CURTAIN_IN_MS), the old theme goes under it, and it fades out once every new layer shows and has
+// been up CURTAIN_SETTLE_MS (a Zeiger theme, whose layers we don't see: after CURTAIN_ZEIGER_MS), at the latest
+// after CURTAIN_MAX_MS. The fades are played by the renderer (animate), nothing sent per frame.
+const CURTAIN_CONN = 4;          // the connection after the layout's own four (MAX_CONN; named <app id>_5)
+const CURTAIN_IN_MS = 180, CURTAIN_OUT_MS = 350, CURTAIN_SETTLE_MS = 250, CURTAIN_ZEIGER_MS = 1500, CURTAIN_MAX_MS = 5000;
+const CURTAIN_COLOR = [0.35, 0.62, 1.0];
 const LAYER_BUDGET = 8;          // cluster-render's limit per client connection (CompositorLimits.per_client; confirmed on the car Nov 5 2026)
 const MAX_CONN = 4;              // connections a layout may ask for ("conn"): 32 layers service-wide / 8 per connection
 // The map (Waze on Cluster, 1088x480) where "start panel" put it on the panel, BMW's own map view (the calibration
@@ -1242,6 +1250,7 @@ class HudApp {
         clearInterval(this.claimTimer);
         clearTimeout(this.statusAskT);
         clearTimeout(this.diagTimer); this.diagTimer = null;
+        if (this.curtain) { clearTimeout(this.curtain.pending); clearTimeout(this.curtain.checkT); clearTimeout(this.curtain.dropT); this.curtain = null; }
         this.vstate.stop();
         this.stallTimers.forEach((t) => clearTimeout(t)); this.stallTimers.clear();
         if (this.waze) this._guard('waze stop', () => this.waze.stop());
@@ -2344,8 +2353,83 @@ class HudApp {
     _rebuild(reason) {
         this.rebuildLog = (this.rebuildLog || []).filter((r) => Date.now() - r.t < 600000);
         this.rebuildLog.push({ t: Date.now(), why: reason || 'settings / theme change' });
+        let later = false;
+        this._guard('curtain', () => { later = this._curtainFirst(); });
+        if (later) return;                   // the loading screen goes up first, then the rebuild
         this._guard('rebuild', () => this._rebuildInner());
         this._status();
+    }
+
+    /* ---------------- the loading screen ---------------- */
+
+    /**
+     * Another theme is about to show (not the same one again, not BMW's own, not a calibration grid): put the
+     * loading screen up and rebuild under it once it covers the panel. True when the rebuild was put off for it.
+     */
+    _curtainFirst() {
+        const cur = this.curtain;
+        if (cur && cur.pending) return true;                 // already on its way up: the rebuild it runs sees this change too
+        if (this.target !== 'panel' || this.setting('loadAnim') === false || !this.client.ready) return false;
+        const next = this._layoutName();
+        if (!next || next === 'off' || next === this.activeName || CAL_LAYOUTS[next]) return false;
+        if (cur && !cur.leaving) { this._curtainWatch(); return false; }     // still up (a quick second change): rebuild under it now
+        this._curtainUp();
+        this.curtain.pending = setTimeout(() => this._guard('curtain rebuild', () => {
+            this.curtain.pending = null;
+            this._guard('rebuild', () => this._rebuildInner());
+            this._status();
+            this._curtainWatch();
+        }), CURTAIN_IN_MS + 20);
+        return true;
+    }
+
+    _curtainUp() {
+        const old = this.curtain;
+        if (old) { clearTimeout(old.dropT); clearTimeout(old.checkT); if (old.ref) old.c.drop(old.ref); }
+        const c = this._clientAt(CURTAIN_CONN), [w, h] = this.size;
+        const ref = c.effect({ target: this.target, klass: 'alert', z: 99, x: 0, y: 0, w, h, fs: shaders.loader, time: true });
+        this.curtain = { c, ref, at: Date.now(), pending: null, built: 0, checkT: null, dropT: null, leaving: false };
+        if (!ref) { this.curtain = null; return; }
+        c.uniform(ref, 'u_size', [w, h]);
+        c.uniform(ref, 'u_c', CURTAIN_COLOR);
+        c.uniform(ref, 'u_a', [0]);
+        this.curtain.anim = c.animate(ref, { property: 'uniform', name: 'u_a', keys: '0:0 ' + CURTAIN_IN_MS + ':1' });
+        this.log.info('loading screen up for "' + this._layoutName() + '"');
+    }
+
+    /** Every 100 ms: down once every layer of the new theme shows (stalled: its pixels are still on their way). */
+    _curtainWatch() {
+        const cur = this.curtain;
+        if (!cur) return;
+        cur.built = Date.now();
+        clearTimeout(cur.checkT);
+        const check = () => this._guard('curtain check', () => {
+            if (this.curtain !== cur || cur.leaving) return;
+            const now = Date.now(), name = this.activeName || '';
+            let ready;
+            if (name.indexOf('z_') === 0) ready = now - cur.built >= CURTAIN_ZEIGER_MS;
+            else {
+                const waiting = this._layerRefs().filter((r) => { const st = this.layerStates.get(r.key); return !st || st.state === 'stalled'; });
+                if (waiting.length) cur.quiet = 0; else if (!cur.quiet) cur.quiet = now;
+                ready = !!cur.quiet && now - cur.quiet >= CURTAIN_SETTLE_MS;
+            }
+            if (ready || now - cur.at >= CURTAIN_MAX_MS) { this._curtainDown(ready ? 'ready' : 'timed out'); return; }
+            cur.checkT = setTimeout(check, 100);
+        });
+        cur.checkT = setTimeout(check, 100);
+    }
+
+    _curtainDown(why) {
+        const cur = this.curtain;
+        if (!cur || cur.leaving) return;
+        cur.leaving = true;
+        clearTimeout(cur.checkT); clearTimeout(cur.pending);
+        cur.c.animate(cur.ref, { anim: cur.anim, property: 'uniform', name: 'u_a', keys: '0:1 ' + CURTAIN_OUT_MS + ':0' });
+        cur.dropT = setTimeout(() => this._guard('curtain drop', () => {
+            if (this.curtain === cur) this.curtain = null;
+            cur.c.drop(cur.ref);
+        }), CURTAIN_OUT_MS + 50);
+        this.log.info('loading screen down after ' + ((Date.now() - cur.at) / 1000).toFixed(1) + ' s (' + why + ')');
     }
 
     /**
