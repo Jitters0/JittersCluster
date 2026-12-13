@@ -378,6 +378,9 @@ const STALL_WARN_MS = 5000;
 // It fades in (CURTAIN_IN_MS), the old theme goes under it, and it fades out once every new layer shows and has
 // been up CURTAIN_SETTLE_MS (a Zeiger theme, whose layers we don't see: after CURTAIN_ZEIGER_MS), at the latest
 // after CURTAIN_MAX_MS. The fades are played by the renderer (animate), nothing sent per frame.
+// where the KOMBI draws its Check Control pop-ups on the panel: x, y, w, h (_ccmWindow; measured on a G20, Zeiger's CCM_WINDOW)
+const CCM_WINDOW = [697, 595, 525, 125];
+const CCM_LASTING = [275], CCM_LASTING_MS = 12000;     // messages that stay listed after their pop-up has gone
 const CURTAIN_CONN = 4;          // the connection after the layout's own four (MAX_CONN; named <app id>_5)
 const CURTAIN_IN_MS = 180, CURTAIN_OUT_MS = 350, CURTAIN_SETTLE_MS = 250, CURTAIN_ZEIGER_MS = 1500, CURTAIN_MAX_MS = 5000;
 const CURTAIN_COLOR = [0.35, 0.62, 1.0];
@@ -875,6 +878,8 @@ class HudApp {
             'de.bmw.infrastructure.VehicleCondition': { VehicleCondition: (v) => this.vstate.feed(v) },
             // fuel and range (cauliflowermossgrape's live_data, MIT): litres (255 = none) and km (4095 = none)
             'de.bmw.infotainment.KombiIF': {
+                // BMW's Check Control pop-ups show through the theme while the cluster lists one (_ccmWindow)
+                statusMenuCCMessage: (v) => this._ccmWindow(v),
                 statusRangeTankStatus: (v) => {
                     const f = v && v.fluidLevelFuelTank, r = v && v.range;
                     this.fuelL = isNum(f) && f >= 0 && f < 255 ? f : null;
@@ -2358,6 +2363,40 @@ class HudApp {
         if (later) return;                   // the loading screen goes up first, then the rebuild
         this._guard('rebuild', () => this._rebuildInner());
         this._status();
+    }
+
+    /**
+     * A window for BMW's own pop-ups ("Press brake for drive-ready mode", Check Control): while the cluster's message list
+     * (KombiIF statusMenuCCMessage) holds a message, none of the layers on the panel draw over CCM_WINDOW, so the pop-up
+     * the KOMBI draws there shows through (cluster-render 0.8.19 cutout). As Zeiger's (z_hud.js, 0.78.0), with james10424's
+     * idrive7-custom findings (MIT, facts only): a pop-up's number stays listed exactly while it shows (0 none, 65534 an
+     * empty slot, 65535 not available), except CCM_LASTING ones, which stay listed after it: the window closes after
+     * CCM_LASTING_MS for those; one that leaves the list and comes back opens it again.
+     */
+    _ccmWindow(msg) {
+        if (this.target !== 'panel') return;
+        const ids = [1, 2, 3].map((i) => msg && msg['numberCheckControlMessage' + i]).filter((n) => isNum(n) && n > 0 && n < 65534);
+        const was = this.ccmIds || [];
+        this.ccmIds = ids;
+        const fresh = ids.filter((n) => was.indexOf(n) < 0);
+        if (fresh.length) {
+            this.ccmFor = fresh;
+            clearTimeout(this.ccmT); this.ccmT = null;
+            if (fresh.every((n) => CCM_LASTING.indexOf(n) >= 0)) {
+                this.ccmT = setTimeout(() => this._guard('check control window', () => this._ccmOpen(false, 'after ' + CCM_LASTING_MS / 1000 + ' s, message ' + fresh.join(', ') + ' stays listed')), CCM_LASTING_MS);
+            }
+            this._ccmOpen(true, 'message ' + fresh.join(', '));
+        } else if (this.ccmOpen && !(this.ccmFor || []).some((n) => ids.indexOf(n) >= 0)) {
+            clearTimeout(this.ccmT); this.ccmT = null;
+            this._ccmOpen(false);
+        }
+    }
+    _ccmOpen(open, why) {
+        if (open === !!this.ccmOpen) return;
+        this.ccmOpen = open;
+        const [x, y, w, h] = CCM_WINDOW;
+        this.client.cutout('panel', open ? { x, y, w, h } : null);
+        this.log.info('check control window ' + (open ? 'open' : 'closed') + (why ? ' (' + why + ')' : ''));
     }
 
     /* ---------------- the loading screen ---------------- */

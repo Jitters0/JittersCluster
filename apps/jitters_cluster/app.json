@@ -104,6 +104,7 @@
       ]
     },
     "de.bmw.infotainment.KombiIF": {
+      "statusMenuCCMessage": "rs",
       "statusRangeTankStatus": "rs",
       "statusBordcomputerTravelData": "rs",
       "statusBordcomputerAverage": "rs",

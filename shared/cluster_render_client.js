@@ -332,10 +332,12 @@ class ClusterRender extends EventEmitter {
             this.sceneAnim = ev.scene_anim === 1;   /* takes --play and --skip edit lines */
             this.texts = ev.text === 1;   /* takes fonts and text layers (font(), text()) */
             this.overOrder = ev.over_order === 1;   /* takes a scene's over_order */
+            this.canCut = ev.cutout === 1;   /* takes cut-outs (cluster-render 0.8.19) */
             this.ready = true;
             this.backoff = 0;
             /* after the layers, which went at connect */
             if (this.hostLayers) this.layerHosts.forEach((h) => this._send(h.msg));
+            if (this.canCut && this.cuts) this.cuts.forEach((m) => this._send(m));
             if (this.canvases || this.texts) this._replay(true);
             this._pump();
             this.emit('ready');
@@ -1043,6 +1045,19 @@ class ClusterRender extends EventEmitter {
         l.have = true;
         this._pump();
         return true;
+    }
+
+    /* A window through every layer of every app on target (cluster-render 0.8.19, PROTOCOL.md "Cut-outs"), so what the
+     * cluster draws below shows there (BMW's own pop-ups); r null: it goes. One per id (0-255). Kept here and sent again
+     * after every hello; sent only to a service whose hello has cutout 1 (iDrive 8 and older services: never).
+     * (from z_cluster_render_client.js, Zeiger's copy) */
+    cutout(target, r, id) {
+        if (!this.cuts) this.cuts = new Map();
+        const k = target + ':' + (id || 0);
+        const m = r ? { op: 'cutout', target: target, id: id || 0, x: r.x, y: r.y, w: r.w, h: r.h } : { op: 'cutout', target: target, id: id || 0 };
+        if (r) this.cuts.set(k, m);
+        else if (!this.cuts.delete(k)) return;
+        if (this.ready && this.canCut) this._send(m);
     }
 
     status() { this._send({ op: 'status' }); }
