@@ -2690,13 +2690,24 @@ void main() {
     bool m5 = u_m5.x > 0.5 && u_r.w > 0.5;
     float rimR = u_rim.x * R;
     if (r > max(R + 2.0, rimR + 3.0)) { gl_FragColor = col; return; }
-    if (m5 && rimR > 0.0 && r > R + 1.0) {
+    if (m5 && rimR > 0.0 && r > R + (u_c.w > 0.0 ? 1.0 : 2.0)) {
         // the M5 F90's rim: a thin metal arc a tenth of R outside the white line, dark glass between them and a faint line near the white one;
         // the light falls from the top left
         float from = mod(ang0 - u_rim.y + 720.0, 360.0), span = mod(u_rim.z - u_rim.y + 720.0, 360.0);
         float on = smoothstep(0.0, 6.0, from) * smoothstep(0.0, 6.0, span - from) * step(from, span);
         vec2 nq = q / max(r, 0.001);
         float lightK = clamp(0.5 + 0.5 * dot(nq, normalize(vec2(-0.55, -0.83))), 0.0, 1.0);
+        if (u_c.w <= 0.0) {
+            // a side gauge's rim (M5 photo): a thick chrome crescent (5.5 px) outside the arc, lit along its middle, round at both ends
+            float fromS = from > span + (360.0 - span) * 0.5 ? from - 360.0 : from;
+            float aPx = radians(fromS) * rimR, sPx = radians(span) * rimR;
+            float cd = length(vec2(max(max(-aPx, aPx - sPx), 0.0), r - rimR)) - 2.8;
+            float cOn = cov(cd);
+            float acrossK = clamp(1.0 - abs(r - rimR) / 2.8, 0.0, 1.0);
+            vec3 chrome = vec3(0.86, 0.88, 0.92) * (0.35 + 0.45 * lightK + 0.35 * acrossK * acrossK) * u_rim.w;
+            gl_FragColor = vec4(chrome, cOn);
+            return;
+        }
         float glass = step(R + 1.0, r) * (1.0 - smoothstep(rimR - 1.0, rimR + 0.5, r));
         vec3 c = vec3(0.02, 0.022, 0.028) * (0.7 + 0.5 * lightK);
         float a = glass * 0.7;
@@ -2712,7 +2723,8 @@ void main() {
     float fk = clamp(r / R, 0.0, 1.0);
     vec3 face = mix(u_fc, u_fe, fk * fk);
     face *= 1.0 + u_gl.z * (0.30 * smoothstep(0.45, 0.97, fk) - 0.25 * (1.0 - smoothstep(0.0, 0.55, fk)));
-    float disc = cov(r - R) * (m5 && u_c.w > 0.0 ? 1.0 : arcMask);     // the M5's big dials' discs are black all round (only the bezel is an arc); the side gauges are arcs
+    float disc = cov(r - R) * (m5 && u_c.w > 0.0 ? 1.0 : arcMask) * (m5 && u_c.w <= 0.0 ? 0.0 : 1.0);     // the M5's big dials' discs are black all round
+    // (only the bezel is an arc); its side gauges have no disc at all, only their scale
     // the shadow: everything between the start of the scale and the needle is dark (the photo's dark wedge under the needle)
     if (u_sh.x > 0.0) {
         float nv = u_a.y * clamp(val, 0.0, 1.0);
@@ -2735,6 +2747,7 @@ void main() {
     if (u_r.w > 0.5) steel = u_bc * (0.92 + 0.08 * smoothstep(R - bw, R, r));        // the M5's bezel: one clean bright line
     steel *= 1.0 + u_gl.w * (0.55 * max(dot(normalize(q + vec2(0.001)), normalize(vec2(-0.6, -0.8))), 0.0) - 0.35 * max(dot(normalize(q + vec2(0.001)), normalize(vec2(0.6, 0.8))), 0.0));
     col.rgb = mix(col.rgb, steel, bz);
+    if (m5 && u_c.w <= 0.0) col.a = max(col.a, bz);
     col.rgb += vec3(0.5) * cov(abs(r - (R - 1.0)) - 0.7) * 0.5;
     if (u_r.w > 0.5) {                                                                // a soft light just outside the line, along the scale
         float halo = exp(-max(r - R, 0.0) / 2.4) * 0.30 * step(R, r) * step(rel0, u_a.y);
