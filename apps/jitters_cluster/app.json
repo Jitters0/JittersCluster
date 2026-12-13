@@ -2811,6 +2811,10 @@
       "default": "balanced",
       "options": [
         [
+          "fast",
+          "Fast (30 a second), the most the cluster takes"
+        ],
+        [
           "smooth",
           "Smooth (20 a second)"
         ],

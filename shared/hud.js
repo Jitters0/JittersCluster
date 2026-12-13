@@ -409,7 +409,7 @@ const AUTO_REBUILD_GAP_MS = 30000;   // rebuilds nobody asked for (night colours
 const BOOST_POLL_MS = 1000;      // the engine unit's boost read (only while the car's own sport display sends none): at most once a second
 const RESET_BACK_MS = 18000;     // restartCluster: how long the cluster unit takes to start again before we draw on it
 const RESTART_MS = 4000;         // restartCluster: how long our layers stay gone (the service lets go of a closed client's content after about 3 s)
-const TICK_RATES = { smooth: 50, balanced: 80, light: 125 };   // updateRate: 20, 12 or 8 a second
+const TICK_RATES = { fast: 33, smooth: 50, balanced: 80, light: 125 };   // updateRate: 30, 20, 12 or 8 a second (30: cluster-render takes uniforms at its own 30 Hz tick, more would be lost)
 const TICK_MS = 50;              // 20 Hz: shift bar and gauges
 // the themes whose shaders do the most work per pixel redraw no faster than this (ms between updates), whatever "updateRate" says: the cluster's GPU
 // keeps up (Alpina, Concept and Live Cockpit made it flash / go black)
