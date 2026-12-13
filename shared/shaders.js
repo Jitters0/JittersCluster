@@ -2689,7 +2689,7 @@ void main() {
     vec4 col = vec4(0.0);
     bool m5 = u_m5.x > 0.5 && u_r.w > 0.5;
     float rimR = u_rim.x * R;
-    if (r > max(R + 2.0, rimR + 3.0)) { gl_FragColor = col; return; }
+    if (r > max(R + 2.0, rimR + 4.5)) { gl_FragColor = col; return; }
     if (m5 && rimR > 0.0 && r > R + (u_c.w > 0.0 ? 1.0 : 2.0)) {
         // the M5 F90's rim: a thin metal arc a tenth of R outside the white line, dark glass between them and a faint line near the white one;
         // the light falls from the top left
@@ -2698,13 +2698,13 @@ void main() {
         vec2 nq = q / max(r, 0.001);
         float lightK = clamp(0.5 + 0.5 * dot(nq, normalize(vec2(-0.55, -0.83))), 0.0, 1.0);
         if (u_c.w <= 0.0) {
-            // a side gauge's rim (M5 photo): a thick chrome crescent (5.5 px) outside the arc, lit along its middle, round at both ends
+            // a side gauge's rim (M5 photo): a thick chrome crescent (7.5 px) outside the arc, lit along its middle, round at both ends
             float fromS = from > span + (360.0 - span) * 0.5 ? from - 360.0 : from;
             float aPx = radians(fromS) * rimR, sPx = radians(span) * rimR;
-            float cd = length(vec2(max(max(-aPx, aPx - sPx), 0.0), r - rimR)) - 2.8;
+            float cd = length(vec2(max(max(-aPx, aPx - sPx), 0.0), r - rimR)) - 3.8;
             float cOn = cov(cd);
-            float acrossK = clamp(1.0 - abs(r - rimR) / 2.8, 0.0, 1.0);
-            vec3 chrome = vec3(0.86, 0.88, 0.92) * (0.35 + 0.45 * lightK + 0.35 * acrossK * acrossK) * u_rim.w;
+            float acrossK = clamp(1.0 - abs(r - rimR) / 3.8, 0.0, 1.0);
+            vec3 chrome = vec3(0.88, 0.9, 0.94) * (0.45 + 0.45 * lightK + 0.4 * acrossK * acrossK) * u_rim.w;
             gl_FragColor = vec4(chrome, cOn);
             return;
         }
@@ -2932,23 +2932,28 @@ void main() {
         // loop at the end of the tail and in a point at the tip; from about two fifths out to the tip the inside is lit red
         float tail = u_n.y;
         float w0 = u_n.z * 0.5;
-        // (X3 M photo) as wide all along, pointed at both ends: the tail ends in a point too, not a loop
-        float hwF = w0 * clamp((tip - along) / 22.0, 0.0, 1.0) * clamp((along + tail) / 22.0, 0.0, 1.0);
-        float lc = -tail;
-        float dB = max(across - hwF, max(along - tip, -tail - along));    // signed distance to the blade's outline (< 0 inside)
-        float inside = cov(dB + 0.5);
-        float edge = cov(abs(dB + 1.3) - 1.25);
-        float redK = smoothstep(tip * 0.18, tip * 0.24, along);      // red from about 0.78 R behind the tip
-        vec3 inner = vec3(0.03, 0.03, 0.04);                                   // dark between the edges, with a narrow red core (a third of the width) towards the tip
-        inner = mix(inner, vec3(1.0, 0.1, 0.14), redK * cov(across - hwF * 0.34));
-        
-        vec3 edgeC = vec3(0.97, 0.98, 1.0);                                  // white edges from the tail to the tip   // silver edges to the tip, a dark gap between
-        float nglow = exp(-max(dB, 0.0) / 3.0) * step(0.0, dB) * redK * 0.35 * step(along, tip);
-        col.rgb = mix(col.rgb, vec3(1.0, 0.08, 0.12), nglow);
-        col.a = max(col.a, nglow);
-        col.rgb = mix(col.rgb, inner, inside);
-        col.rgb = mix(col.rgb, edgeC, edge);
-        col.a = max(col.a, max(inside, edge));
+        // (M5 press photo, stage 2) as wide all along (0.06 R), narrowing only over the last 0.15 R at either end into a long round drop;
+        // across it two tubes: a light edge, a fill, a thin light middle line, a fill, an edge. Silver from the tail, then (over 0.1 R) a see-through
+        // salmon red to the tip, its edges pink; a thin dark pin 0.03 R past the tip; no halo
+        float tl = R * 0.15;
+        float kT = clamp((tip - along) / tl, 0.0, 1.0), kL = clamp((along + tail) / tl, 0.0, 1.0);
+        float nhw = w0 * sqrt(kT) * sqrt(kL);
+        float nIn = step(-tail, along) * step(along, tip);
+        float nd = (across - nhw) * nIn + (1.0 - nIn) * 99.0;             // < 0 inside
+        float inside = cov(nd + 0.3);
+        float edgeN = cov(abs(nd + 1.0) - 0.8) * nIn;
+        float midN = cov(across - 0.5) * nIn * step(0.3, kT) * step(0.3, kL);
+        float redK = smoothstep(tip * 0.17, tip * 0.27, along);      // red from about 0.78 R behind the tip, blended over 0.1 R
+        vec3 fillC = mix(vec3(0.19, 0.2, 0.22), vec3(0.92, 0.39, 0.43), redK);
+        vec3 edgeC = mix(vec3(0.86, 0.88, 0.9), vec3(1.0, 0.75, 0.77), redK);
+        vec3 midC = mix(vec3(0.72, 0.74, 0.77), vec3(1.0, 0.8, 0.82), redK);
+        float pin = cov(across - 0.7) * step(tip - 2.0, along) * step(along, tip + R * 0.03);
+        col.rgb = mix(col.rgb, vec3(0.16, 0.16, 0.18), pin);
+        col.a = max(col.a, pin);
+        col.rgb = mix(col.rgb, fillC, inside);
+        col.rgb = mix(col.rgb, midC, midN);
+        col.rgb = mix(col.rgb, edgeC, edgeN);
+        col.a = max(col.a, max(inside, edgeN));
     }
     gl_FragColor = col;
 }`;
