@@ -18,6 +18,7 @@ const fs = require('fs');
 
 const MAX = 8 * 1024 * 1024;        // one file; with its .1 at most 16 MB (app.json maxDiskUsage is 64 MB)
 const FLUSH_MS = 1000;
+const LINE_MAX = 16 * 1024;         // a longer line is cut (the status blocks are a few KB)
 const BUFFER_MAX = 512 * 1024;      // written at once past this, without waiting for the timer
 
 class FullLog {
@@ -37,6 +38,10 @@ class FullLog {
     /** Every line, with its level (INFO, DEBUG, SDK_INFO, CONSOLE, ...): kept only while on. */
     line(level, msg) {
         if (!this.on) return;
+        msg = String(msg);
+        // one runaway line must not fill the file: a 1.3.11 car wrote 47 KB lines a few times a second and the 16 MB held
+        // only the last 7 minutes of the drive
+        if (msg.length > LINE_MAX) msg = msg.slice(0, LINE_MAX) + ' ... (' + (msg.length - LINE_MAX) + ' more characters)';
         const s = new Date().toISOString() + ' ' + level + ' ' + msg + '\n';
         this.buf.push(s);
         this.bytes += s.length;
