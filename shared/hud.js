@@ -440,6 +440,13 @@ function scaleRgba(buf, w, h, k) {
 }
 
 function mono() { const t = process.hrtime(); return t[0] * 1000 + t[1] / 1e6; }
+// Durations, timers and "how long ago" run on this, never on Date.now(): the head unit's Linux clock jumps (a car's log,
+// Dec 14 2026: back 452 days in one step, from a March 2028 to December 2026), and a gap worked out across the jump came
+// out as 39 million seconds, a setTimeout too long for Node that fired at once, again and again. Epoch-like (it starts at
+// the wall clock of the app's start), so stamps still compare and print; only the wall clock (the sun, the theme clock
+// without the car's AutoTime) reads Date.now().
+const T_EPOCH = Date.now() - mono();
+function tnow() { return T_EPOCH + mono(); }
 const TEXT_MS = 200;             // text re-draws at most 5 times a second (what BMW's own readouts do)
 const TARGET_SIZES = { hud: [800, 480], panel: [1920, 720] };
 const MODE_KEY = { comfort: 'inComfort', sport: 'inSport', eco: 'inEco' };
@@ -959,7 +966,7 @@ class HudApp {
                     const raw = v && v.displayBoostPressure;
                     if (typeof raw !== 'number' || raw === BOOST_SCALE.invalid) return;
                     this.boostFes = raw * BOOST_SCALE.factor + BOOST_SCALE.offset;
-                    this.boostFesAt = Date.now();
+                    this.boostFesAt = tnow();
                 },
                 // the HMI's sport display: power and torque in % of the car's maximum (car_vitals, MIT); 255 = none
                 statusVehicleDynamicEngine: (v) => {
@@ -967,7 +974,7 @@ class HudApp {
                     const p = v && v.displaySportEnginePower, t = v && v.displaySportEngineTorque;
                     this.sportPower = isNum(p) && p >= 0 && p <= 150 ? p : null;
                     this.sportTorque = isNum(t) && t >= 0 && t <= 150 ? t : null;
-                    this.sportAt = Date.now();
+                    this.sportAt = tnow();
                 },
                 statusFESVehicleDynamicSwitchHMI: (v) => {
                     this._diag('HMI', v);
@@ -1067,7 +1074,7 @@ class HudApp {
             const key = ci + ':' + ref;
             const old = this.layerStates.get(key);
             const same = old && old.state === state;
-            const st = { state, reason, since: same ? old.since : Date.now(), long: same ? old.long : false };
+            const st = { state, reason, since: same ? old.since : tnow(), long: same ? old.long : false };
             this.layerStates.set(key, st);
             const name = () => { const w = this._widgetOf(ci, ref); return 'layer ' + ref + tag + (w ? ' (' + w + ')' : ''); };
             if (state === 'error' || (state === 'waiting' && !same)) this.log.warn(name() + ' ' + state + (reason ? ': ' + reason : ''));
@@ -1085,7 +1092,7 @@ class HudApp {
                 }), STALL_WARN_MS));
             } else if (state !== 'stalled') {
                 clearTimeout(this.stallTimers.get(key)); this.stallTimers.delete(key);
-                if (old && old.state === 'stalled' && old.long) this.log.info(name() + ' ' + state + ' after ' + ((Date.now() - old.since) / 1000).toFixed(1) + ' s stalled');
+                if (old && old.state === 'stalled' && old.long) this.log.info(name() + ' ' + state + ' after ' + ((tnow() - old.since) / 1000).toFixed(1) + ' s stalled');
             }
             this._statusSoon();
         });
@@ -1132,7 +1139,7 @@ class HudApp {
                 if (key.indexOf(ci + ':') !== 0 || st.state !== 'stalled') return;
                 clearTimeout(this.stallTimers.get(key)); this.stallTimers.delete(key);
                 if (st.long) this.log.info('layer ' + key.slice(key.indexOf(':') + 1) + (ci ? ' [connection ' + (ci + 1) + ']' : '') + ' shown (cluster-render status)');
-                this.layerStates.set(key, { state: 'shown', reason: null, since: Date.now(), long: false });
+                this.layerStates.set(key, { state: 'shown', reason: null, since: tnow(), long: false });
             });
         });
     }
@@ -1234,7 +1241,7 @@ class HudApp {
             rd = new DidReader(link, { ecu: (dme && dme.ecu) || 18 });
         } catch (e) { this.log.info('engine unit boost off: ' + (e && e.message || e)); return; }
         this.dmeTimer = setInterval(() => this._guard('engine unit boost', () => {
-            const now = Date.now();
+            const now = tnow();
             const wantBoost = hasBoost && this.needsBoost && now - this.boostFesAt >= FRESH_MS && now - (this.boostAsk || 0) >= BOOST_POLL_MS;
             const wantIntake = hasIntake && this.needsIntake && now - intakeAsk >= 2000;   // a temperature: every 2 s is plenty
             const wantHv = this.needsHv && now - hvAsk >= (hvMiss >= 3 ? HV_RETRY_MS : HV_EVERY_MS);
@@ -1247,7 +1254,7 @@ class HudApp {
                     const v = await rd.read(FUEL_OBD);
                     if (isNum(v)) {
                         if (fuelMiss >= 3 || !isNum(this.fuelObd)) this.log.info('fuel level: ' + v.toFixed(0) + ' % from the engine unit (OBD 2F)');
-                        this.fuelObd = v; this.fuelObdAt = Date.now(); fuelMiss = 0;
+                        this.fuelObd = v; this.fuelObdAt = tnow(); fuelMiss = 0;
                     } else if (++fuelMiss === 3) {
                         this.log.info('fuel level: the engine unit gives no OBD 2F (' + ((rd.raws[rd.key(FUEL_OBD)] || {}).why || '?') + '); litres / tank size, asked again every 5 min');
                     }
@@ -1257,7 +1264,7 @@ class HudApp {
                     const v = await rd.read(HV_SOC);
                     if (isNum(v)) {
                         if (hvMiss >= 3 || !isNum(this.hvSoc)) this.log.info('hybrid battery: ' + v.toFixed(1) + ' % from the battery unit (SME 0x07, DDBC)');
-                        this.hvSoc = v; this.hvSocAt = Date.now(); hvMiss = 0;
+                        this.hvSoc = v; this.hvSocAt = tnow(); hvMiss = 0;
                         this._chargeUpdate(this.hvSocAt, v);
                     } else if (++hvMiss === 3) {
                         this.log.info('hybrid battery: no answer from the battery unit (' + ((rd.raws[rd.key(HV_SOC)] || {}).why || '?') + '); asked once a minute');
@@ -1266,7 +1273,7 @@ class HudApp {
                 if (wantIntake) {
                     intakeAsk = now;
                     const t = await rd.value('intake', dme.intake);
-                    if (isNum(t)) { this.intakeDme = t; this.intakeDmeAt = Date.now(); }
+                    if (isNum(t)) { this.intakeDme = t; this.intakeDmeAt = tnow(); }
                 }
                 if (!wantBoost) return;
                 this.boostAsk = now;
@@ -1276,7 +1283,7 @@ class HudApp {
                     if (isNum(b)) baro = b;
                 }
                 const m = await rd.value('boost', dme.boost);
-                if (isNum(m)) { this.boostDme = (m - baro) / 100; this.boostDmeAt = Date.now(); }
+                if (isNum(m)) { this.boostDme = (m - baro) / 100; this.boostDmeAt = tnow(); }
             })().catch((e) => this.log.info('engine unit boost: ' + (e && e.message || e))).then(() => { busy = false; });
         }), 400);
     }
@@ -1644,7 +1651,7 @@ class HudApp {
 
     /** "; 5 redraws in 10 min (last: Waze map up), 3 connection drops": only once it is more than a theme change or two, for a bug report. */
     _churnText() {
-        const log = (this.rebuildLog || []).filter((r) => Date.now() - r.t < 600000);
+        const log = (this.rebuildLog || []).filter((r) => tnow() - r.t < 600000);
         const parts = [];
         if (log.length >= 4) parts.push(log.length + ' redraws in 10 min (last: ' + log[log.length - 1].why + ')');
         if ((this.dropCount || 0) >= 2) parts.push(this.dropCount + ' connection drops');
@@ -1684,7 +1691,7 @@ class HudApp {
             // change) are looked at once a second at most, never on every notification
             if (this.setting('byMode') !== true) return;
             if (drop) {
-                const now = Date.now();
+                const now = tnow();
                 if (now - (this.diagAt[name] || 0) < 1000) return;
                 this.diagAt[name] = now;
             }
@@ -1866,7 +1873,7 @@ class HudApp {
     testShift() {
         const d = this.car.data(), sp = d.speed;
         if (isNum(sp) && sp > 3 && !d.demo) return false;
-        this.testAt = Date.now();
+        this.testAt = tnow();
         this.log.info('shift-light test');
         return true;
     }
@@ -1910,7 +1917,7 @@ class HudApp {
                 this.demoSaved = null;
                 if (!k) return;
                 s.own = k.own; s.peak = k.peak; s.peakT = k.peakT; s.limiterHits = k.limiterHits; this.boostPeak = k.boostPeak;
-                this.gEnv = k.gEnv; this.gBest = k.gBest; this.gTrail = k.gTrail; this.gEnvAt = Date.now();
+                this.gEnv = k.gEnv; this.gBest = k.gBest; this.gTrail = k.gTrail; this.gEnvAt = tnow();
                 this.widgets.forEach((x) => { x.last = null; });
             },
             // the drive mode the show is in (null: the car's own again); redrawn when the layout changes, or always with force
@@ -1981,7 +1988,7 @@ class HudApp {
 
     /** Boost in bar: the sport display's value while fresh, else the engine unit's, else null. */
     _boost() {
-        const now = Date.now();
+        const now = tnow();
         if (this.demo && this.demo.playing()) return this.car.data().boost;
         if (isNum(this.boostFes) && now - this.boostFesAt < FRESH_MS) return this.boostFes;
         if (isNum(this.boostDme) && now - this.boostDmeAt < FRESH_MS) return this.boostDme;
@@ -2035,7 +2042,7 @@ class HudApp {
         this.gBuf.push([t, isNum(d.gLat) ? d.gLat : 0, d.gLong]);
         while (this.gBuf.length && t - this.gBuf[0][0] > G_AVG_MS) this.gBuf.shift();
         const n = this.gBuf.length;
-        this.gSm = { lat: this.gBuf.reduce((a, s) => a + s[1], 0) / n, long: this.gBuf.reduce((a, s) => a + s[2], 0) / n, at: Date.now() };
+        this.gSm = { lat: this.gBuf.reduce((a, s) => a + s[1], 0) / n, long: this.gBuf.reduce((a, s) => a + s[2], 0) / n, at: tnow() };
     }
 
     /** Forget the G-meter's envelope, trail and bests (the page's Reset button, the demo / car switch). */
@@ -2043,7 +2050,7 @@ class HudApp {
         this.gEnv = new Array(G_SECTORS).fill(0);    // car frame: sector n at n * 7.5 degrees, atan2(long, lat)
         this.gBest = { left: 0, right: 0, accel: 0, brake: 0, total: 0 };
         this.gTrail = [];                            // [t, lat, long], newest first
-        this.gEnvAt = Date.now();                    // changes when the envelope does (widgets resend it)
+        this.gEnvAt = tnow();                    // changes when the envelope does (widgets resend it)
     }
 
     /** The G-meter's range in g: the setting, else the layout's "max", else 1.2. */
@@ -2115,22 +2122,22 @@ class HudApp {
         }
         if (name === 'gLat' || name === 'gLong') {
             // the 150 ms average while samples come in; else the car's last reading, unless it is a bad one
-            if (this.gSm && Date.now() - this.gSm.at < 1000) return name === 'gLat' ? this.gSm.lat : this.gSm.long;
+            if (this.gSm && tnow() - this.gSm.at < 1000) return name === 'gLat' ? this.gSm.lat : this.gSm.long;
             const g = this.car.data()[name];
             return isNum(g) && Math.abs(g) <= G_BAD ? g : null;
         }
         if (name === 'intake') {
-            if (isNum(this.intakeDme) && Date.now() - this.intakeDmeAt < 10000) return this.intakeDme;
+            if (isNum(this.intakeDme) && tnow() - this.intakeDmeAt < 10000) return this.intakeDme;
             return this.car.data().demo ? 31 : null;
         }
         if (name === 'rpm' && isNum(this.rpmF)) return this.rpmF;
         if (name === 'recup') return isNum(this.recupPct) ? this.recupPct : null;
-        if (name === 'hvSoc') return isNum(this.hvSoc) && Date.now() - this.hvSocAt < HV_STALE_MS ? this.hvSoc : this.car.data().demo ? 64 : null;
+        if (name === 'hvSoc') return isNum(this.hvSoc) && tnow() - this.hvSocAt < HV_STALE_MS ? this.hvSoc : this.car.data().demo ? 64 : null;
         if (name === 'fuel' || name === 'range' || name === 'ambient') {
             // the kit's demo drive has none of these: made-up but steady values while it runs
             const demo = this.car.data().demo;
             if (name === 'fuel') {
-                if (isNum(this.fuelObd) && Date.now() - this.fuelObdAt < FUEL_STALE_MS) return this.fuelObd / 100;
+                if (isNum(this.fuelObd) && tnow() - this.fuelObdAt < FUEL_STALE_MS) return this.fuelObd / 100;
                 return isNum(this.fuelL) ? Math.min(1, this.fuelL / this._tankLitres()) : demo ? 0.62 : null;
             }
             if (name === 'range') return isNum(this.rangeKm) ? this.rangeKm : demo ? 368 : null;
@@ -2139,7 +2146,7 @@ class HudApp {
         if (name === 'torquePct' || name === 'powerPct') {
             // the car's own sport display % while it sends one, else from the crank torque and app.json
             // config.engine's peaks (an M40i makes 500 Nm, 285 kW)
-            if (Date.now() - (this.sportAt || 0) < FRESH_MS) {
+            if (tnow() - (this.sportAt || 0) < FRESH_MS) {
                 const v = name === 'powerPct' ? this.sportPower : this.sportTorque;
                 if (isNum(v)) return v;
             }
@@ -2247,7 +2254,7 @@ class HudApp {
             case 'oilLo': return usT ? '120' : '50';
             case 'intake': { const v = this._raw('intake'); return fix(isNum(v) ? (usT ? v * 9 / 5 + 32 : v) : v, 0); }
             case 'boostPeak': { const v = this.boostPeak; return usP ? fix(isNum(v) ? v * 14.5038 : v, 1) : fix(v, 2); }
-            case 'run': { const v = this.runs.shown(Date.now()); return isNum(v) ? v.toFixed(this.runs.state === 'run' ? 1 : 2) : '0.00'; }
+            case 'run': { const v = this.runs.shown(tnow()); return isNum(v) ? v.toFixed(this.runs.state === 'run' ? 1 : 2) : '0.00'; }
             case 'runBest': { const v = this.runs.best[us ? 'us' : 'metric']; return v > 0 ? v.toFixed(2) : '-.--'; }
             case 'runState': return this.runs.word();
             case 'runLabel': return us ? '0-60 MPH' : '0-100 KM/H';
@@ -2449,8 +2456,8 @@ class HudApp {
     /* ---------------- layers ---------------- */
 
     _rebuild(reason) {
-        this.rebuildLog = (this.rebuildLog || []).filter((r) => Date.now() - r.t < 600000);
-        this.rebuildLog.push({ t: Date.now(), why: reason || 'settings / theme change' });
+        this.rebuildLog = (this.rebuildLog || []).filter((r) => tnow() - r.t < 600000);
+        this.rebuildLog.push({ t: tnow(), why: reason || 'settings / theme change' });
         let later = false;
         this._guard('curtain', () => { later = this._curtainFirst(); });
         if (later) return;                   // the loading screen goes up first, then the rebuild
@@ -2522,7 +2529,7 @@ class HudApp {
         // boxes, which then stay
         const c = this._clientAt(CURTAIN_CONN), w = this.size[0], h = Math.min(this.size[1], CURTAIN_H);
         const ref = c.effect({ target: this.target, klass: 'alert', z: 99, x: 0, y: 0, w, h, fs: shaders.loader, time: true });
-        this.curtain = { c, ref, at: Date.now(), pending: null, built: 0, checkT: null, dropT: null, leaving: false };
+        this.curtain = { c, ref, at: tnow(), pending: null, built: 0, checkT: null, dropT: null, leaving: false };
         if (!ref) { this.curtain = null; return; }
         c.uniform(ref, 'u_size', [w, h]);
         c.uniform(ref, 'u_c', CURTAIN_COLOR);
@@ -2535,11 +2542,11 @@ class HudApp {
     _curtainWatch() {
         const cur = this.curtain;
         if (!cur) return;
-        cur.built = Date.now();
+        cur.built = tnow();
         clearTimeout(cur.checkT);
         const check = () => this._guard('curtain check', () => {
             if (this.curtain !== cur || cur.leaving) return;
-            const now = Date.now(), name = this.activeName || '';
+            const now = tnow(), name = this.activeName || '';
             let ready;
             if (name.indexOf('z_') === 0) ready = now - cur.built >= CURTAIN_ZEIGER_MS;
             else {
@@ -2564,7 +2571,7 @@ class HudApp {
             if (this.curtain === cur) this.curtain = null;
             cur.c.drop(cur.ref);
         }), CURTAIN_OUT_MS + 50);
-        this.log.info('loading screen down after ' + ((Date.now() - cur.at) / 1000).toFixed(1) + ' s (' + why + ')');
+        this.log.info('loading screen down after ' + ((tnow() - cur.at) / 1000).toFixed(1) + ' s (' + why + ')');
     }
 
     /**
@@ -2574,12 +2581,12 @@ class HudApp {
      * keep the cluster busy; a parked car, and anything the driver does on the page, goes at once.
      */
     _autoRebuild(reason) {
-        const d = this.car.data(), now = Date.now(), moving = !d.demo && isNum(d.speed) && d.speed > 5;
+        const d = this.car.data(), now = tnow(), moving = !d.demo && isNum(d.speed) && d.speed > 5;
         const wait = (this.lastAutoRebuild || 0) + AUTO_REBUILD_GAP_MS - now;
         if (!moving || wait <= 0) { clearTimeout(this.autoRebuildT); this.autoRebuildT = null; this.lastAutoRebuild = now; this._rebuild(reason); return; }
         if (this.autoRebuildT) return;
         this.log.info('redraw (' + reason + ') waits ' + Math.ceil(wait / 1000) + ' s while driving');
-        this.autoRebuildT = setTimeout(() => { this.autoRebuildT = null; this._guard('auto rebuild', () => this._autoRebuild(reason + ', deferred')); }, wait + 100);
+        this.autoRebuildT = setTimeout(() => { this.autoRebuildT = null; this._guard('auto rebuild', () => this._autoRebuild(/, deferred$/.test(reason) ? reason : reason + ', deferred')); }, Math.min(wait, AUTO_REBUILD_GAP_MS) + 100);
     }
 
     _rebuildInner() {
@@ -3349,7 +3356,7 @@ class HudApp {
             c.uniform(ref, 'u_cc', [Math.min(6, (w.clear || []).length), w.clearDim, w.feather, w.tail]);
             c.uniform(ref, 'u_hole', this._hole(w));
             c.uniform(ref, 'u_hr', [this._holeRadius(w)]);
-            x.phase = 0; x.phaseAt = Date.now();
+            x.phase = 0; x.phaseAt = tnow();
         } else if (w.type === 'csky') {
             // a night-city skyline (shaders.js CSKY): "baseY" (fraction of the layer height), "building" px, "brightness", "clear" dimmed rectangles, "hole"
             c.uniform(ref, 'u_size', [w.w, w.h]);
@@ -3359,7 +3366,7 @@ class HudApp {
             c.uniform(ref, 'u_cc', [Math.min(4, (w.clear || []).length), w.clearDim, w.feather, 0]);
             c.uniform(ref, 'u_hole', this._hole(w));
             c.uniform(ref, 'u_hr', [this._holeRadius(w)]);
-            x.t0 = Date.now();
+            x.t0 = tnow();
         } else if (w.type === 'neon') {
             // neon lines and the slanted rev strip (shaders.js NEON): "lines" [{ seg, color, half }], "strip" { rect, cells, slant, gap, orange, magenta }
             const lines = (w.lines || []).slice(0, 32), ln = [], lc = [];
@@ -4023,7 +4030,7 @@ class HudApp {
             c.uniform(ref, 'u_c3', rgb(color(t, zc[2] || zc[1] || zc[0])));
             c.uniform(ref, 'u_at', w.at || [0.6, 0.85]);
         }
-        this._update(x, Date.now(), true);
+        this._update(x, tnow(), true);
     }
 
     /** A tiles widget's tiles in use: [{ x, y, w, h, slot, bar }], the ones with a valid rect, toggles on, TILE_MAX at most. */
@@ -4118,8 +4125,8 @@ class HudApp {
             if (!isFinite(e) || !isFinite(t) || v.hasProgress === false) { m.total = 0; return; }
             // milliseconds or seconds: a track over ~3 hours in seconds is unlikely, so a big total is ms
             const k = t > 10800 ? 1000 : 1;
-            if (e / k !== m.elapsed) m.moved = Date.now();
-            m.elapsed = e / k; m.total = t / k; m.at = Date.now();
+            if (e / k !== m.elapsed) m.moved = tnow();
+            m.elapsed = e / k; m.total = t / k; m.at = tnow();
         }
     }
 
@@ -4130,7 +4137,7 @@ class HudApp {
     _mediaElapsed() {
         const m = this.media;
         if (!m || !m.total) return null;
-        const run = Date.now() - m.moved < 2500 ? (Date.now() - m.at) / 1000 : 0;
+        const run = tnow() - m.moved < 2500 ? (tnow() - m.at) / 1000 : 0;
         return Math.min(m.total, m.elapsed + run);
     }
 
@@ -4188,7 +4195,7 @@ class HudApp {
     }
 
     _tick() {
-        const now = Date.now();
+        const now = tnow();
         // the car's clock set back (its time sync steps it, by seconds or more): every "repaint at most every N ms" stamp below is
         // in the clock's future, and the text widgets (the M Dials' speed and gear digits) stood still until the clock caught up
         // with them while the needles, on the monotonic clock, moved on (Dec 13 2026). Forget the stamps.
@@ -4217,11 +4224,11 @@ class HudApp {
         // the count-in's latched flash: the shift bars and arcs flash with it at 5 Hz (shift_cue.js)
         if (!flashing && this._countIn() && this.cue.now.shift) this.flash = this.cue.blink(now);
         if (process.env.KB_PROF) {            // the bench: KB_PROF=1 logs where the update time goes, by widget type, every 10 s
-            const pf = this.prof || (this.prof = { t0: Date.now(), n: 0, by: {}, rest: 0 });
+            const pf = this.prof || (this.prof = { t0: tnow(), n: 0, by: {}, rest: 0 });
             const tt = process.hrtime();
             this.widgets.forEach((x) => { const h = process.hrtime(); this._guard('widget ' + x.w.id, () => this._update(x, now, false)); const d = process.hrtime(h); pf.by[x.w.type] = (pf.by[x.w.type] || 0) + d[0] * 1e3 + d[1] / 1e6; });
             pf.n++;
-            if (Date.now() - pf.t0 > 10000) {
+            if (tnow() - pf.t0 > 10000) {
                 this.log.info('PROF ' + pf.n + ' ticks: ' + Object.keys(pf.by).map((k) => k + ' ' + (pf.by[k] / pf.n).toFixed(2)).sort().join(', ') + ' ms per tick');
                 this.prof = null;
             }
@@ -4595,7 +4602,7 @@ class HudApp {
             ];
             // the road's dashes: one dash and gap per ROAD_DASH_M metres driven, 1/64 steps (so standing still writes nothing)
             if (w.road) {
-                const now = Date.now(), dt = x.roadT ? Math.min(1, (now - x.roadT) / 1000) : 0;
+                const now = tnow(), dt = x.roadT ? Math.min(1, (now - x.roadT) / 1000) : 0;
                 x.roadT = now;
                 x.roadPhase = ((x.roadPhase || 0) + (isNum(sp) ? Math.max(0, sp) / 3.6 : 0) * dt / ROAD_DASH_M) % 1;
                 vals.push(Math.round(x.roadPhase * 64) / 64);

@@ -9,8 +9,10 @@
  * That comes from Harman's AutoTime service (com.harman.infotainment.systeminfrastructure.autotime.autotime.AutoTime,
  * instance "Inst1", field "current": { date: { year, month, day }, time: { hour, minute, second } }; found in
  * snorkmitzumi/idrive-apps, MIT). We keep the whole value, not just an offset, because the unit's date can be wrong
- * too, and tick it forward with the time elapsed since (Date.now() deltas are reliable even when its absolute value
- * is wrong). feed() takes the signal; now() gives the clock the car-local time. No value yet -> null, and the theme
+ * too, and tick it forward with the time elapsed since, on the monotonic clock (process.hrtime): the unit's Linux
+ * clock is not only wrong, it jumps (a car's log, Dec 14 2026: back 452 days in one step while the app ran), so a
+ * Date.now() delta across the jump moved the theme clock with it (1.3.12).
+ * feed() takes the signal; now() gives the clock the car-local time. No value yet -> null, and the theme
  * falls back to the unit's clock and the "timeZone" setting. Plain Node 8 (the car's 8.16.2).
  */
 const IFACE = 'com.harman.infotainment.systeminfrastructure.autotime.autotime.AutoTime';
@@ -18,13 +20,14 @@ const INSTANCE = 'Inst1';
 const FIELD = 'current';
 
 function num(x) { return typeof x === 'number' && isFinite(x); }
+function mono() { const t = process.hrtime(); return t[0] * 1000 + t[1] / 1e6; }
 function pad(x) { return (x < 10 ? '0' : '') + x; }
 
 class CarTime {
     constructor(log) {
         this.log = log;
         this.baseMs = null;      // the car-local time as a UTC epoch (read back through getUTC*), at capture
-        this.atMs = 0;           // Date.now() at capture
+        this.atMs = 0;           // mono() at capture
         this.logged = false;
     }
     /** AutoTime.current from the car. */
@@ -40,14 +43,14 @@ class CarTime {
         }
         if (!(num(s) && s >= 0 && s < 60)) s = 0;
         this.baseMs = Date.UTC(y, mo - 1, d, h, mi, s);
-        this.atMs = Date.now();
+        this.atMs = mono();
         if (!this.logged) { this.logged = true; if (this.log) this.log.info('cartime: AutoTime ' + y + '-' + pad(mo) + '-' + pad(d) + ' ' + pad(h) + ':' + pad(mi) + ' (the car\'s clock)'); }
     }
     available() { return this.baseMs !== null; }
     /** Car-local now as { y, mo (1..12), d, h, mi, s }, ticked with elapsed time, or null. */
     now() {
         if (this.baseMs === null) return null;
-        const t = new Date(this.baseMs + (Date.now() - this.atMs));
+        const t = new Date(this.baseMs + (mono() - this.atMs));
         return { y: t.getUTCFullYear(), mo: t.getUTCMonth() + 1, d: t.getUTCDate(), h: t.getUTCHours(), mi: t.getUTCMinutes(), s: t.getUTCSeconds() };
     }
 }
