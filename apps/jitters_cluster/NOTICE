@@ -48,9 +48,9 @@ The LICENSE in the repository has both notices. Besides that code, the app ships
    Copyright (c) 2017, keshikan (http://www.keshikan.net), with Reserved Font Name "DSEG",
    under the SIL Open Font License 1.1 (the same licence text as below).
 
-4d. The Russo One and Titillium Web typefaces (hud.pack, fonts/m5_*): pre-rendered glyphs of Russo One,
-   Copyright (c) 2011-2012, Jovanny Lemonad (jovanny.ru), with Reserved Font Name "Russo", and of Titillium Web Bold,
-   Copyright (c) 2009-2011 by Accademia di Belle Arti di Urbino and students of MA course of Visual design,
+4d. The Russo One and Roboto Condensed typefaces (hud.pack, fonts/m5_*): pre-rendered glyphs of Russo One,
+   Copyright (c) 2011-2012, Jovanny Lemonad (jovanny.ru), with Reserved Font Name "Russo", and of Roboto Condensed,
+   Copyright 2011 The Roboto Project Authors (https://github.com/googlefonts/roboto-classic),
    both under the SIL Open Font License 1.1 (the same licence text as below).
 
 4c. The Outfit typeface (hud.pack, fonts/b_*): pre-rendered glyphs of Outfit, Copyright 2021 The Outfit Project Authors

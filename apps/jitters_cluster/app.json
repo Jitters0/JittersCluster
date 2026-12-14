@@ -2941,6 +2941,26 @@
       "default": false
     },
     {
+      "key": "mModel",
+      "label": "M Dials model",
+      "type": "choice",
+      "default": "m5",
+      "options": [
+        [
+          "m5",
+          "M5"
+        ],
+        [
+          "x3m",
+          "X3 M"
+        ],
+        [
+          "x5m",
+          "X5 M"
+        ]
+      ]
+    },
+    {
       "key": "autoStart",
       "label": "Start with the car",
       "type": "bool",

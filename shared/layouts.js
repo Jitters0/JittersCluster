@@ -61,6 +61,7 @@ const TYPES = {
     gpoly: ['polys'],
     csky: ['baseY', 'building', 'brightness'],
     neon: ['lines', 'strip'],
+    m5mid: ['lines'],
     mrain: ['cell', 'color', 'brightness', 'clear', 'clearDim', 'feather', 'tail'],
     aclock: ['radius', 'tick', 'hands', 'ticks'],
     mband: ['band', 'axis', 'halfWidth', 'inner', 'lines', 'redFrom', 'tickSpacing', 'edge', 'orange', 'fill'],

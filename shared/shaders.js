@@ -289,17 +289,24 @@ uniform vec2 u_size;
 uniform vec4 u_color;
 uniform vec4 u_hole;
 uniform float u_holeR;
+uniform vec4 u_glow;       // a soft light added to the colour: centre x, y, radii x, y (px; radius 0: none) (M Dials' slate background)
+uniform vec3 u_glowC;      // its colour at the centre
+uniform vec4 u_glow2;      // a second one ("glow2")
+uniform vec3 u_glowC2;
 
 void main() {
     vec2 p = vec2(v_uv.x * u_size.x, v_uv.y * u_size.y);
     float a = u_color.a;
+    vec3 rgb = u_color.rgb;
+    if (u_glow.z > 0.0) { vec2 e = (p - u_glow.xy) / u_glow.zw; rgb += u_glowC * exp(-dot(e, e) * 1.6); }
+    if (u_glow2.z > 0.0) { vec2 e = (p - u_glow2.xy) / u_glow2.zw; rgb += u_glowC2 * exp(-dot(e, e) * 1.6); }
     if (u_hole.z > 0.0) {
         vec2 hs = u_hole.zw * 0.5;
         vec2 q = abs(p - (u_hole.xy + hs)) - (hs - vec2(u_holeR));
         float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - u_holeR;
         a *= clamp(d + 0.5, 0.0, 1.0);
     }
-    gl_FragColor = vec4(u_color.rgb, a);
+    gl_FragColor = vec4(rgb, a);
 }
 `;
 
@@ -2645,10 +2652,16 @@ uniform vec4 u_sh;         // the shadow: its strength (0 = none), the margin ke
 uniform vec4 u_gl;         // finish (0 = the plain dial): glass highlight, glow along the shadow's edge, depth of the face, shine of the bezel
 uniform vec4 u_id;         // an inner disc: its radius (fraction of the outer one; 0 = none) and colour (rgb)
 uniform vec4 u_m5;         // the M5 look (JittersCluster): minor ticks in the red colour (1), the lit trail behind the needle (strength 0..1), its
-                           // fade (degrees back from the needle), the numbers' ring glow (0..1)
+                           // fade (degrees back from the needle), the end ticks' colours (a side gauge: 1 the first tick red (fuel's empty),
+                           // 2 the first two red and the last blue (oil's hot and cold ends))
 uniform vec4 u_pt;         // the value as a path in the renderer's clock (layer "time" 1; shared/e36.js nextPath): its keys' times
 uniform vec4 u_pv;         // and their values 0..1. u_pt.w 0 (not set): no path, u_a.z as sent. Two vectors, not an array: a car's
                            // cluster-render refused the dials while they had one (Dec 13 2026)
+uniform vec4 u_rim;        // the M5's metal rim outside the scale: its radius (fraction of R; 0 = none), where it starts and ends (degrees,
+                           // clockwise from 12 o'clock, it runs clockwise from the one to the other), its brightness
+uniform sampler2D u_ntex;  // the M5's needle as a picture (hud.js "needleSprite"; RGBA, straight alpha, the tail at u 0)
+uniform vec4 u_nt;         // 1 = draw u_ntex as the needle, the pivot's u, px per unit of u in front of the pivot, the picture's height (px)
+uniform vec4 u_nt2;        // px per unit of u behind the pivot (the tail keeps its size when the front is shortened), -, -, -
 uniform float u_time;      // the renderer's clock: seconds since the layer was attached, 0 .. 3600 and again
 const float PI = 3.14159265359;
 // the path's value now (shared/e36.js pathAt; the E36's needles' ang())
@@ -2666,7 +2679,7 @@ void main() {
     vec2 q = v_uv * u_size - u_c.xy;
     float r = length(q);
     float R = u_c.z;
-    float ang0 = degrees(atan(q.x, -q.y));
+    float ang0 = mod(degrees(atan(q.x, -q.y)) + 360.0, 360.0);
     float rel0 = mod(ang0 - u_a.x + 720.0, 360.0);
     // outside the scale (and its margins) the dial is not drawn: the face and the bezel are an arc, as on the photo
     float arcMask = 1.0;
@@ -2674,15 +2687,52 @@ void main() {
         float past = rel0 - u_a.y;
         float before = 360.0 - rel0;
         float d = min(past > 0.0 ? past : 1e3, before > 0.0 ? before : 1e3);
-        arcMask = rel0 <= u_a.y ? 1.0 : 1.0 - smoothstep(u_sh.y - 4.0, u_sh.y + 4.0, min(past, 360.0 - rel0));
+        float fe = u_m5.x > 0.5 ? 0.6 : 4.0;                              // the M5's scale line stops at its end ticks
+        arcMask = rel0 <= u_a.y ? 1.0 : 1.0 - smoothstep(u_sh.y - fe, u_sh.y + fe, min(past, 360.0 - rel0));
     }
     vec4 col = vec4(0.0);
-    if (r > R + 2.0) { gl_FragColor = col; return; }
+    bool m5 = u_m5.x > 0.5 && u_r.w > 0.5;
+    float rimR = u_rim.x * R;
+    if (r > max(R + 2.0, rimR + 4.5)) { gl_FragColor = col; return; }
+    if (u_m5.y < -1.5 && r > R + 1.0) { gl_FragColor = col; return; }
+    if (m5 && rimR > 0.0 && r > R + (u_c.w > 0.0 ? 1.0 : 2.0)) {
+        // the M5 F90's rim: a thin metal arc a tenth of R outside the white line, dark glass between them and a faint line near the white one;
+        // the light falls from the top left
+        float from = mod(ang0 - u_rim.y + 720.0, 360.0), span = mod(u_rim.z - u_rim.y + 720.0, 360.0);
+        float on = smoothstep(0.0, 6.0, from) * smoothstep(0.0, 6.0, span - from) * step(from, span);
+        vec2 nq = q / max(r, 0.001);
+        float lightK = clamp(0.5 + 0.5 * dot(nq, normalize(vec2(-0.55, -0.83))), 0.0, 1.0);
+        if (u_c.w <= 0.0) {
+            // a side gauge's rim (M5 photo): a thick chrome crescent (7.5 px) outside the arc, lit along its middle, round at both ends
+            float fromS = from > span + (360.0 - span) * 0.5 ? from - 360.0 : from;
+            float aPx = radians(fromS) * rimR, sPx = radians(span) * rimR;
+            float cd = length(vec2(max(max(-aPx, aPx - sPx), 0.0), r - rimR)) - 3.8;
+            float cOn = cov(cd);
+            float acrossK = clamp(1.0 - abs(r - rimR) / 3.8, 0.0, 1.0);
+            vec3 chrome = vec3(0.88, 0.9, 0.94) * (0.45 + 0.45 * lightK + 0.4 * acrossK * acrossK) * u_rim.w;
+            gl_FragColor = vec4(chrome, cOn);
+            return;
+        }
+        float glass = step(R + 1.0, r) * (1.0 - smoothstep(rimR - 1.0, rimR + 0.5, r));
+        vec3 c = vec3(0.012, 0.016, 0.028) * (0.7 + 0.5 * lightK);
+        float a = glass * 0.35;                                       // (R18-2) faint: no edge where it meets the backdrop
+        float faint = cov(abs(r - (R + 0.055 * R)) - 0.6) * (0.22 + 0.12 * lightK);
+        c = mix(c, vec3(0.75, 0.78, 0.82), faint);
+        float rim = cov(abs(r - rimR) - 1.4);                          // a thin silver edge (0.01 R), 120..160 of 255
+        c = mix(c, vec3(0.86, 0.88, 0.92) * (0.62 + 0.18 * lightK) * u_rim.w, rim);
+        a = max(a, rim);
+        gl_FragColor = vec4(c, a * on);
+        return;
+    }
+    // M Dials: u_m5.y -2 draws only the needle and its hub (a layer of its own over the scale's numbers), -1 the dial without them
+    bool needleOnly = u_m5.y < -1.5;
+    if (!needleOnly) {
     // the face
     float fk = clamp(r / R, 0.0, 1.0);
     vec3 face = mix(u_fc, u_fe, fk * fk);
     face *= 1.0 + u_gl.z * (0.30 * smoothstep(0.45, 0.97, fk) - 0.25 * (1.0 - smoothstep(0.0, 0.55, fk)));
-    float disc = cov(r - R) * arcMask;
+    float disc = cov(r - R) * (m5 && u_c.w > 0.0 ? 1.0 : arcMask) * (m5 && u_c.w <= 0.0 ? 0.0 : 1.0);     // the M5's big dials' discs are black all round
+    // (only the bezel is an arc); its side gauges have no disc at all, only their scale
     // the shadow: everything between the start of the scale and the needle is dark (the photo's dark wedge under the needle)
     if (u_sh.x > 0.0) {
         float nv = u_a.y * clamp(val, 0.0, 1.0);
@@ -2705,7 +2755,8 @@ void main() {
     if (u_r.w > 0.5) steel = u_bc * (0.92 + 0.08 * smoothstep(R - bw, R, r));        // the M5's bezel: one clean bright line
     steel *= 1.0 + u_gl.w * (0.55 * max(dot(normalize(q + vec2(0.001)), normalize(vec2(-0.6, -0.8))), 0.0) - 0.35 * max(dot(normalize(q + vec2(0.001)), normalize(vec2(0.6, 0.8))), 0.0));
     col.rgb = mix(col.rgb, steel, bz);
-    col.rgb += vec3(0.5) * cov(abs(r - (R - 1.0)) - 0.7) * 0.5;
+    if (m5 && u_c.w <= 0.0) col.a = max(col.a, bz);
+    col.rgb += vec3(0.5) * cov(abs(r - (R - 1.0)) - 0.7) * 0.5 * (m5 ? arcMask : 1.0);     // (the M5: only along the scale, no full circle)
     if (u_r.w > 0.5) {                                                                // a soft light just outside the line, along the scale
         float halo = exp(-max(r - R, 0.0) / 2.4) * 0.30 * step(R, r) * step(rel0, u_a.y);
         col.rgb = mix(col.rgb, u_bc, halo);
@@ -2725,15 +2776,18 @@ void main() {
         ringCol = vec3(0.58, 0.62, 0.66) * mix(0.22, 0.9, lit * lit);
         ringA = 0.95;
     }
-    if (u_m5.x > 0.5 && u_r.w > 0.5) {                               // the M5 F90's inner ring: a thin bright line, a grey one just outside it, and a short
-        float ringEnd = smoothstep(u_a.y + 1.5, u_a.y, rel0);         // red mark across both at every number
-        col.rgb = mix(col.rgb, vec3(0.80, 0.86, 0.92), cov(abs(r - ir) - 0.8) * ringEnd);
-        col.rgb = mix(col.rgb, vec3(0.30, 0.33, 0.37), cov(abs(r - ir - 5.0) - 0.7) * ringEnd);
+    if (u_m5.x > 0.5 && u_r.w > 0.5) {                               // the M5 F90's inner ring (M5 press photo): a thin double line, light grey with a
+        float ringEnd = smoothstep(u_a.y + 1.5, u_a.y, rel0);         // blue cast, the outer one paler, 4.5 px apart; a short mark across it at every
+        float ringIn = u_sh.w > 0.5 ? smoothstep(0.0, u_a.y * 0.03, rel0) : 1.0;      // number, red with the engine running, grey with it off
+        float rk = ringEnd * ringIn * step(rel0, u_a.y + 2.0) * step(0.001, u_r.x);
+        float lit = clamp(0.95 - q.x / (5.0 * ir), 0.86, 1.0);        // a little brighter on the left
+        col.rgb = mix(col.rgb, vec3(0.86, 0.9, 0.97) * lit, cov(abs(r - ir) - 0.7) * rk);
+        col.rgb = mix(col.rgb, vec3(0.50, 0.54, 0.62) * lit, cov(abs(r - ir - 4.5) - 0.55) * rk);
         float seg = u_a.y / max(u_t.x, 1.0);
         float k = floor(rel0 / seg + 0.5);
         float dk = abs(rel0 - k * seg) * 0.0174533 * r;
-        float mark = cov(dk - 1.3) * step(ir - 1.5, r) * step(r, ir + 10.0) * step(k, u_t.x + 0.1) * step(rel0, u_a.y + 2.0);
-        col.rgb = mix(col.rgb, u_nc, mark);
+        float mark = step(0.001, u_r.x) * cov(dk - 1.0) * smoothstep(ir - 1.5, ir - 0.5, r) * (1.0 - smoothstep(ir + 9.0, ir + 10.5, r)) * step(k, u_t.x + 0.1) * step(rel0, u_a.y + 2.0) * step(0.5, k + (u_sh.w > 0.5 ? 0.0 : 1.0));
+        col.rgb = mix(col.rgb, u_m5.x > 1.5 ? vec3(0.52, 0.55, 0.6) : vec3(0.95, 0.12, 0.16), mark);      // grey with the engine off (hud.js offGrey)
         ringOn = 0.0;
     }
     col.rgb = mix(col.rgb, ringCol, cov(abs(r - ir) - u_r.y) * ringA * ringOn);
@@ -2752,9 +2806,10 @@ void main() {
     float ang = degrees(atan(q.x, -q.y));
     float rel = mod(ang - u_a.x + 720.0, 360.0);
     float sweep = u_a.y;
-    if (rel <= sweep + 1.5 && r > R - bw - 6.0 - u_t.z && r < R - bw + 1.0) {
+    if (u_m5.x > 0.5 && rel > 180.0 + sweep * 0.5) rel -= 360.0;        // the M5: just before the start too, so its first tick is whole
+    if (rel >= -3.0 && rel <= sweep + (u_m5.x > 0.5 ? 3.0 : 1.5) && r > R - bw - 6.0 - max(u_t.z, R * 0.1) && r < R + (u_m5.x > 0.5 ? 1.5 : 1.0 - bw)) {
         float steps = u_t.x * (u_t.y + 1.0);
-        float f = clamp(rel / sweep, 0.0, 1.0) * steps;
+        float f = (u_m5.x > 0.5 ? clamp(rel / sweep, -0.05, 1.05) : clamp(rel / sweep, 0.0, 1.0)) * steps;
         float nearest = floor(f + 0.5);
         float dAngle = abs(f - nearest) * sweep / steps;                     // degrees from the nearest tick
         float dPx = radians(dAngle) * r;
@@ -2767,31 +2822,72 @@ void main() {
         float within = step(inner, r) * step(r, R - bw - 2.0);
         vec3 tc = red ? u_rc : u_tc;
         if (u_m5.x > 0.5) {
-            // the M5 F90: a number's tick is a short white bar grown out of the bezel, a little wider where it meets it; the ticks
-            // between are short dim dashes kept off the bezel
+            // the M5 F90: a number's tick is a narrow white wedge grown out of the bezel; the ticks between are short grey dashes kept off it
+            // a number's tick is a hollow V (X3 M photo): two thin lines from the scale's edge meeting in a point 0.08 R in, 0.035 R apart at the
+            // edge, black inside (the edge breaks there); the ticks between are short dashes 0.025 R, 0.015 R off the edge
             float outer = R - bw + 0.5;
-            float mi = major ? outer - len : outer - 5.0 - len;
-            float mo = major ? outer : outer - 5.0;
-            float k = clamp((r - mi) / max(mo - mi, 1.0), 0.0, 1.0);
-            float hw = major ? mix(1.5, 2.6, k) : 1.0;
-            within = step(mi, r) * step(r, mo);
-            tc = major ? tc : tc * (red ? 1.0 : 0.78);
-            col.rgb = mix(col.rgb, tc, cov(dPx - hw) * within);
-            col.a = max(col.a, cov(dPx - hw) * within);
+            tc = major ? tc : (red ? u_rc : tc * 0.62);
+            if (u_m5.w > 0.5 && nearest < (u_m5.w > 1.5 ? 2.5 : 0.5)) tc = vec3(1.0, 0.16, 0.2);
+            if (u_m5.w > 1.5 && nearest > steps - 0.5) tc = vec3(0.25, 0.62, 1.0);
+            if (major) {
+                float u = outer - r;                                       // depth in from the edge
+                bool endT = nearest > steps - 0.5;                         // (the start's tick, 0 / READY, is a U as the numbers', M5 photos)
+                if (endT) {
+                    // the scale's end (330 / 8): a solid wedge pointing in
+                    float vl = R * 0.045, hv = R * 0.018 * (1.0 - max(u, 0.0) / vl);               // a short wedge (M5 press photo)
+                    float side = cov(dPx - hv) * step(-bw - 0.5, u) * step(u, vl);
+                    col.rgb = mix(col.rgb, tc, side);
+                    col.a = max(col.a, side);
+                } else {
+                    // a number's tick (M5 press photo, x8): a narrow hollow U hanging from the edge: two near-parallel sides as heavy as the edge,
+                    // a dark slot between them that breaks the edge, a blunt rounded bottom; 0.035 R wide at the edge, 0.024 R at the bottom, 0.09 R long
+                    float uL = max(R * 0.09, 15.0), uW = 2.7;                      // (at least so big on the small side gauges)
+                    float uk = clamp(u / uL, 0.0, 1.0);
+                    float hO = mix(max(R * 0.0175, 4.6), max(R * 0.012, 3.4), uk);              // the outer half width at this depth
+                    float urc = min(hO, uW);                                // the bottom corners' radius
+                    vec2 uc = vec2(max(dPx - (hO - urc), 0.0), max(u - (uL - urc), 0.0));
+                    float dO = (u > uL - urc && dPx > hO - urc) ? length(uc) - urc : max(dPx - hO, u - uL);
+                    dO = max(dO, -bw - 0.5 - u);                           // from the edge's outer side in
+                    float hI = 0.55 * (1.0 - clamp(u / (uL * 0.67), 0.0, 1.0));    // a hairline slot (1 px) open through the edge, closing two thirds down
+                    float dI = max(dPx - hI, u - uL * 0.67);
+                    dI = max(dI, -bw - 1.0 - u);
+                    float outerOn = cov(dO);
+                    float slot = cov(dI);
+                    col.rgb = mix(col.rgb, tc, outerOn * (1.0 - slot));
+                    col.rgb = mix(col.rgb, u_fc, slot);
+                    col.a = max(col.a, outerOn);
+                }
+            } else {
+                float mo = outer - R * 0.015, mi = mo - R * 0.025;
+                within = step(mi, r) * step(r, mo);
+                col.rgb = mix(col.rgb, tc, cov(dPx - 0.8) * within);
+                col.a = max(col.a, cov(dPx - 0.8) * within);
+            }
         } else {
         col.rgb = mix(col.rgb, tc, cov(dPx - (major ? 1.7 : 1.0)) * within);
         col.a = max(col.a, cov(dPx - 2.0) * within);
         }
     }
-    // the redline band along the scale's base
+    // the redline band along the scale's base (the M5: the white line itself turns red from there on, a little past the end, glowing inwards)
     if (u_a.w < 1.0) {
         float lo = u_a.x + sweep * u_a.w;
         float rr = mod(ang - lo + 720.0, 360.0);
+        if (m5) {
+            float span = sweep * (1.0 - u_a.w) + 5.0;
+            float inR = step(rr, span) * smoothstep(0.0, 1.5, rr) * (1.0 - smoothstep(span - 3.0, span, rr));
+            float line = smoothstep(R - bw - 1.0, R - bw, r) * cov(r - R);
+            float glowIn = exp(-max(R - bw - r, 0.0) / 3.0) * step(r, R - bw) * 0.3;          // thin, as the line itself, with a soft glow
+            col.rgb = mix(col.rgb, vec3(1.0, 0.13, 0.17), clamp(line + glowIn, 0.0, 1.0) * inR);
+            col.a = max(col.a, clamp(line + glowIn, 0.0, 1.0) * inR);
+        } else {
         float inBand = step(rr, sweep * (1.0 - u_a.w)) * step(abs(r - (R - bw - 3.0)), 2.0);
         col.rgb = mix(col.rgb, u_rc, inBand * 0.95);
+        }
     }
+    }
+    if (u_m5.y < -0.5 && !needleOnly) { gl_FragColor = col; return; }
     // the needle: a tapered line from a tail behind the hub to the tip, with a glow
-    float th = radians(u_a.x + u_a.y * clamp(val, 0.0, 1.0));
+    float th = radians(u_a.x + u_a.y * clamp(val, -0.5, 1.0));          // below 0: the M5's rest with the engine off (adial "off")
     vec2 dir = vec2(sin(th), -cos(th));
     float along = dot(q, dir);
     float across = abs(dot(q, vec2(-dir.y, dir.x)));
@@ -2813,41 +2909,89 @@ void main() {
         col.rgb = mix(col.rgb, u_nc, cov(abs(r - hr) - 1.4) * 0.9);
         col.a = max(col.a, cov(r - hr));
     } else {
+        if (hr <= 0.0) {
+            // an M5 side gauge: no hub (it lies under the big dial), the needle a red bar from its inner end (-tail) to the tip, with a glow
+            float st = max(-u_n.y, 0.0);
+            float inB = smoothstep(st - 1.0, st + 6.0, along) * (1.0 - smoothstep(tip - 1.0, tip, along));
+            float hb = u_n.z * 0.5 * mix(1.0, 0.12, clamp((along - st) / max(tip - st, 1.0), 0.0, 1.0));      // a wedge narrowing to the tip
+            float body = cov(across - hb) * inB;
+            float gl = exp(-max(across - hb, 0.0) / max(u_n.w, 0.5)) * inB * 0.5;
+            col.rgb = mix(col.rgb, vec3(1.0, 0.08, 0.12), max(gl, body));
+            col.rgb = mix(col.rgb, vec3(1.0, 0.45, 0.45), cov(across - 0.6) * inB * 0.6);
+            col.a = max(col.a, max(gl, body));
+            gl_FragColor = col;
+            return;
+        }
         // the M5's hub (under the needle): a black disc in a chrome ring, light on the left and the bottom, and a red glow inside on the tail's side
         float rr = hr * 1.25;                    // the ring's middle
-        float rw = hr * 0.13;                    // its half width
+        float rw = hr * 0.13;                    // its half width (0.1 of its diameter)
         col.rgb = mix(col.rgb, vec3(0.0), cov(r - rr));
         col.a = max(col.a, cov(r - rr - rw));
         vec2 gc = -dir * rr * 0.62;
         float glowR = exp(-dot(q - gc, q - gc) / (rr * rr * 0.16)) * (1.0 - smoothstep(rr - rw - 2.0, rr - rw, r));
         col.rgb = mix(col.rgb, vec3(0.95, 0.06, 0.10), clamp(glowR * 0.95, 0.0, 1.0));
         vec2 nq = q / max(r, 0.001);
-        float lightK = clamp(0.5 + 0.5 * dot(nq, normalize(vec2(-0.75, 0.66))), 0.0, 1.0);
-        vec3 chrome = mix(vec3(0.16, 0.17, 0.19), vec3(0.92, 0.93, 0.96), pow(lightK, 1.4));
+        float hiK = max(clamp(dot(nq, normalize(vec2(-0.6, -0.8))), 0.0, 1.0), clamp(dot(nq, vec2(0.0, 1.0)), 0.0, 1.0) * 0.9);
+        vec3 chrome = mix(vec3(0.30, 0.32, 0.36), vec3(0.90, 0.92, 0.96), pow(hiK, 1.6));       // chrome (press photo): bright top left and bottom (~230), dark sides (~80)
         float band = 1.0 - abs(r - rr) / rw;                          // across the ring: a bright middle line, darker edges
         chrome *= 0.65 + 0.35 * clamp(band, 0.0, 1.0);
         float redSide = clamp(dot(nq, -dir), 0.0, 1.0);
         chrome = mix(chrome, vec3(0.85, 0.12, 0.14), redSide * redSide * 0.55);
         float ring = cov(abs(r - rr) - rw);
         col.rgb = mix(col.rgb, chrome, ring);
-        // the needle over it: a slim blade of constant width with bright silver edges and a dark glass middle, pointed behind the hub (the tail), solid red
-        // over the outer half towards the tip
-        float tail = u_n.y;
-        float w = u_n.z * 0.5;
-        float hwF = along >= 0.0 ? mix(w, w * 0.7, clamp(along / tip, 0.0, 1.0)) : w * clamp(1.0 - (-along - tail * 0.45) / (tail * 0.55), 0.0, 1.0);
-        float inL = step(-tail, along) * (1.0 - smoothstep(tip - 1.0, tip, along));
-        float body = cov(across - hwF) * inL;
-        float edge = cov(abs(across - (hwF - 0.9)) - 0.9) * inL;
-        float redK = smoothstep(tip * 0.30, tip * 0.40, along);          // the M5 F90: red from about a third out, inside white edges
-        vec3 glass = vec3(0.05, 0.06, 0.08) + vec3(0.10) * cov(abs(across) - 0.6) * step(0.0, -along + tip * 0.30);
-        vec3 bodyC = mix(glass, vec3(0.95, 0.10, 0.12), redK);
-        vec3 edgeC = mix(vec3(0.88, 0.90, 0.94), vec3(1.0, 0.78, 0.78), redK);
-        float nglow = exp(-max(across - hwF, 0.0) / 4.0) * inL * redK * 0.45;
-        col.rgb = mix(col.rgb, vec3(1.0, 0.1, 0.12), nglow);
-        col.a = max(col.a, nglow);
-        col.rgb = mix(col.rgb, bodyC, body);
-        col.rgb = mix(col.rgb, edgeC, edge * 0.95);
-        col.a = max(col.a, max(body, edge));
+        if (u_nt.x > 0.5) {
+            // the needle as the user's picture (IMG_8030), turned to the value and sampled smooth
+            float acrS = dot(q, vec2(-dir.y, dir.x));
+            vec2 tuv = vec2(u_nt.y + along / (along > 0.0 ? u_nt.z : u_nt2.x), 0.5 + acrS / u_nt.w);
+            if (tuv.x > 0.0 && tuv.x < 1.0 && tuv.y > 0.0 && tuv.y < 1.0) {
+                vec4 tx = texture2D(u_ntex, tuv);
+                col.rgb = mix(col.rgb, tx.rgb, tx.a / max(max(col.a, tx.a), 0.001));
+                col.a = max(col.a, tx.a);
+            }
+            gl_FragColor = col;
+            return;
+        }
+        // the needle over it (the M5 F90; rebuilt whole, Dec 14 2026, from the user's photos IMG_8018/8019/8027 and the press photo):
+        // front: as wide all along (u_n.z), a blunt end at the scale with round corners; two soft blue-silver rails with a dark see-through
+        // gap and a faint line down the middle; red as a gradient: full red over the last 0.25 R, through pink to silver by 0.55 R from the
+        // end, the rails pink-white there, a 2 px red glow. Behind the hub the rails converge straight from the centre over the whole tail
+        // into a narrow round loop (0.35 of the width).
+        float tailL = max(u_n.y, 1.0);
+        float hw = u_n.z * 0.5;
+        float padL = R * 0.08;
+        float aE = -(tailL - padL);                                              // where the loop closes
+        float tk = clamp(along / aE, 0.0, 1.0);                                  // 0 at the centre, 1 at the loop
+        float nhw = along < 0.0 ? hw * mix(1.0, 0.35, tk) : hw;
+        float rc = hw * 0.5;                                                     // the blunt end's corners
+        vec2 eq = vec2(along - (tip - rc), across - (nhw - rc));
+        float frontD = length(max(eq, 0.0)) + min(max(eq.x, eq.y), 0.0) - rc;
+        float loopD = length(vec2(along - aE, across)) - hw * 0.35;
+        float bodyD = along < aE ? loopD : frontD;
+        float inside = 1.0 - smoothstep(-0.7, 0.7, bodyD);
+        // red: a gradient from the end
+        float fromEnd = tip - along;
+        float redK = 1.0 - smoothstep(R * 0.33, R * 0.6, fromEnd);
+        // the red glow round the red part (2 px)
+        float glowN = exp(-max(bodyD, 0.0) / 3.0) * (1.0 - inside) * redK * step(-0.5, along) * 0.7;
+        col.rgb = mix(col.rgb, vec3(0.88, 0.06, 0.12), glowN / max(max(col.a, glowN), 0.001));
+        col.a = max(col.a, glowN);
+        // the rails: 2 px, soft edged, along the outline (round the loop and the blunt end too)
+        float tailK = clamp(-along / (R * 0.08), 0.0, 1.0);                     // behind the hub a little thinner
+        float railH = mix(1.2, 0.9, tailK);
+        float railD = abs(bodyD + 0.15 + railH) - railH;
+        float rail = 1.0 - smoothstep(-0.6, 0.6, railD);
+        float halo = exp(-max(bodyD, 0.0) / 1.2) * (1.0 - inside) * 0.35 * (1.0 - redK);       // a soft light off the silver rails
+        col.rgb = mix(col.rgb, vec3(0.70, 0.75, 0.86), halo / max(max(col.a, halo), 0.001));
+        col.a = max(col.a, halo);
+        float gapIn = inside * (1.0 - rail);
+        // between the rails: dark and see-through on the silver, red on the red with a lighter streak down the middle
+        float midL = (1.0 - smoothstep(0.2, 1.0, across)) * step(aE + hw, along);
+        vec3 gapC = mix(vec3(0.03, 0.032, 0.04), vec3(0.34, 0.36, 0.40), midL * 0.8);
+        vec3 redC = mix(vec3(0.88, 0.08, 0.14), vec3(1.0, 0.36, 0.40), midL * 0.3);
+        col.rgb = mix(col.rgb, mix(gapC, redC, redK), gapIn);
+        vec3 railC = mix(vec3(0.84, 0.88, 0.97), vec3(1.0, 0.67, 0.71), redK) * mix(1.0, 0.92, tailK);
+        col.rgb = mix(col.rgb, railC, rail * inside + rail * (1.0 - inside) * 0.0);
+        col.a = max(col.a, max(inside * mix(0.9, 1.0, redK), rail * inside));
     }
     gl_FragColor = col;
 }`;
@@ -3242,6 +3386,74 @@ void main() {
         col.a = max(col.a, a);
     }
     gl_FragColor = vec4(col.rgb / max(col.a, 0.0001), col.a);
+}`;
+
+// ---- M Dials' middle (layouts/m5.json): the M5 F90's lines between the dials in one effect layer.
+const M5MID = `// The M5 F90 cluster's middle in one cluster-render "effect" layer (GLSL ES 1.00): line segments, each with its colour, half width,
+// its strength at either end (a line fades along itself) and a glow (radius, strength), and one soft ellipse of light (the glow under the
+// road's red bar). Straight alpha out. v_uv (0,0) is the top-left.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_ln[32];     // a.xy, b.xy (px of the layer)
+uniform vec4 u_lc[32];     // colour (rgb), half width (px)
+uniform vec4 u_lf[32];     // strength at a, strength at b, glow radius (px), glow strength
+uniform float u_nl;
+uniform vec4 u_el;         // the ellipse: centre x, y, radii x, y (px; 0: none)
+uniform vec3 u_ec;         // its colour at the centre
+uniform vec3 u_fc;         // the floor either side of the road: colour at its brightest (0: none)
+uniform vec4 u_fh;         // its top, the horizon on the left: a.xy (by the road), b.xy (outer end) (px of the layer)
+uniform vec4 u_fe;         // its inner side, the road's left edge: a.xy (top), b.xy (bottom)
+uniform vec4 u_fr;         // fall-off from the edge, from the horizon (px), level far from both (0..1), its bottom y
+uniform float u_fcx;       // the middle (x), the right side mirrors the left
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+void main() {
+    vec2 p = v_uv * u_size;
+    vec3 acc = vec3(0.0);
+    float al = 0.0;
+    if (u_el.z > 0.0) {
+        vec2 e = (p - u_el.xy) / u_el.zw;
+        float k = exp(-dot(e, e) * 2.2);
+        acc += u_ec * k;
+        al = max(al, k * max(u_ec.r, max(u_ec.g, u_ec.b)));
+    }
+    if (u_fc.r + u_fc.g + u_fc.b > 0.0) {
+        // the floor: lit from the horizon down to the bottom row and out from the road's edge, brightest along both
+        vec2 fq = p;
+        if (fq.x > u_fcx) fq.x = 2.0 * u_fcx - fq.x;
+        float yh = mix(u_fh.y, u_fh.w, clamp((fq.x - u_fh.x) / (u_fh.z - u_fh.x), 0.0, 1.0));
+        float xe = mix(u_fe.x, u_fe.z, (fq.y - u_fe.y) / (u_fe.w - u_fe.y));
+        float dh = fq.y - yh, de = xe - fq.x;
+        float inF = smoothstep(-0.5, 2.5, dh) * smoothstep(-0.5, 2.5, de) * (1.0 - smoothstep(u_fr.w - 14.0, u_fr.w, fq.y))
+            * smoothstep(u_fh.z, u_fh.z + 180.0, fq.x);
+        // brightest along the road's edge half way down, half that at the bottom row; a thin light under the horizon
+        float down = clamp(dh / max(u_fr.w - yh, 1.0), 0.0, 1.0);
+        float vert = (0.35 + 0.65 * smoothstep(0.0, 0.5, down)) * (1.0 - 0.5 * smoothstep(0.5, 1.0, down));
+        float fk = inF * ((u_fr.z + (1.0 - u_fr.z) * exp(-de / u_fr.x)) * vert + 0.3 * exp(-dh / u_fr.y));
+        acc += u_fc * fk;
+        al = max(al, fk * max(u_fc.r, max(u_fc.g, u_fc.b)));
+    }
+    for (int i = 0; i < 32; i++) {
+        if (float(i) >= u_nl) break;
+        vec2 a = u_ln[i].xy, b = u_ln[i].zw;
+        vec2 pa = p - a, ba = b - a;
+        float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0);
+        float d = length(pa - ba * h);
+        float s = mix(u_lf[i].x, u_lf[i].y, h);
+        if (s <= 0.0) continue;
+        float on = cov(d - u_lc[i].w) * s;
+        float g = u_lf[i].w > 0.0 ? exp(-max(d - u_lc[i].w, 0.0) / max(u_lf[i].z, 0.5)) * u_lf[i].w * s : 0.0;
+        vec3 c = u_lc[i].rgb;
+        acc = acc * (1.0 - on) + c * on;           // the line over what is under it
+        acc += c * g * (1.0 - on);                 // its glow adds light
+        al = max(al, max(on, g * max(c.r, max(c.g, c.b))));
+    }
+    al = clamp(al, 0.0, 1.0);
+    gl_FragColor = vec4(min(acc / max(al, 0.0001), vec3(1.0)), al);
 }`;
 
 // ---- the Glass theme (layouts/glass.json, tools/gen_glass.py): two glass-ring dials with blue needles, a lit road in the middle.
@@ -5018,4 +5230,4 @@ void main() {
     gl_FragColor = vec4(col * u_a, u_a);
 }
 `;
-module.exports = { loader: LOADER, e36dash: E36DASH, e36econ: E36ECON, e36needles: E36NEEDLES, musiccard: MUSICCARD, speedarc: SPEEDARC, lcside: LCSIDE, lcmid: LCMID, lcband: LCBAND, radar: RADAR, neonarc: NEONARC, neonlamp: NEONLAMP, creamdial: CREAMDIAL, dewdrops: DEWDROPS, slant: SLANT, stars: STARS, ringfx: RINGFX, beam: BEAM, rails: RAILS, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, aview: ALPINA, cmap: CMAP, cview: CVIEW, eside: ESIDE, wdial: WDIAL, wgauge: WGAUGE, gdial: GDIAL, segarc: SEGARC, artmask: ARTMASK, gaugemask: GAUGEMASK, pneedle: PNEEDLE, gpoly: GPOLY, csky: CSKY, neon: NEON, mrain: MRAIN, aclock: ACLOCK, mband: MBAND, adial: ADIAL, apanel: APANEL, efloor: EFLOOR, lstrip: LSTRIP, lgauge: LGAUGE, vdash: VDASH };
+module.exports = { loader: LOADER, e36dash: E36DASH, e36econ: E36ECON, e36needles: E36NEEDLES, musiccard: MUSICCARD, speedarc: SPEEDARC, lcside: LCSIDE, lcmid: LCMID, lcband: LCBAND, radar: RADAR, neonarc: NEONARC, neonlamp: NEONLAMP, creamdial: CREAMDIAL, dewdrops: DEWDROPS, slant: SLANT, stars: STARS, ringfx: RINGFX, beam: BEAM, rails: RAILS, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, aview: ALPINA, cmap: CMAP, cview: CVIEW, eside: ESIDE, wdial: WDIAL, wgauge: WGAUGE, gdial: GDIAL, segarc: SEGARC, artmask: ARTMASK, gaugemask: GAUGEMASK, pneedle: PNEEDLE, gpoly: GPOLY, csky: CSKY, neon: NEON, mrain: MRAIN, aclock: ACLOCK, mband: MBAND, adial: ADIAL, apanel: APANEL, efloor: EFLOOR, lstrip: LSTRIP, lgauge: LGAUGE, vdash: VDASH, m5mid: M5MID };

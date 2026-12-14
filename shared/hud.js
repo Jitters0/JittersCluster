@@ -287,7 +287,7 @@
  * {{spd:<i>}} (speed scale label i of SPEED_SCALE: 0..200 mph, 0..320 km/h) {{range}} {{u:distLc}} (mi, km) {{u:dist}} (MI, KM) {{ambient}} (outside, signed: +75) {{u:speedLc}} (mph, km/h) {{speed2}} {{u:speed2Lc}} {{u:speed2}} (the speed in the other unit) {{gearN}} (P R N or the gear number) {{odo}} (the car's total distance; -- until a reading exists) {{rpmK}} (the revs in whole thousands) {{rpmH}} (in hundreds) {{mediaTitle}} {{mediaArtist}} {{mediaElapsed}} {{mediaLeft}} (now playing, HmiMediaState; empty without) {{ampmLc}} (am, pm) {{torque}} {{u:torque}} (lb-ft, Nm) {{torquePct}} {{powerPct}} (% of config.engine's peak) {{boostHi}} {{boostMid}}
  * (gauge labels for 1.4 / 0.7 bar in the display unit) {{stage}} (P R N, D / S / M by the shifter programme) {{gearInD}} (gear number while in D) {{mode}} (COMFORT, SPORT, SPORT PLUS, SPORT INDIVIDUAL, ECO PRO, ...)
  * {{trip}} (the E36 LCD's trip: 000.0 km or miles driven since the app started, rolling over at 1000)
- * {{temp:<deg C>}} (that temperature in the display unit, °F rounded to 10, for gauge labels) {{setup:engine|chassis|steering|gearbox}} (what that part is set to in the drive mode now)
+ * {{temp:<deg C>}} (that temperature in the display unit, °F rounded to 10, for gauge labels) {{setup:engine|chassis|steering|gearbox}} (what that part is set to in the drive mode now) {{modePop:0|1|2}} (Efficient, Sport, Sport Plus for 3 s after the drive mode changes, else ''; with "colorBy": "modePop" and "pick" the chosen one white, and "showWhen" modePop / !modePop, engineOff / !engineOff)
  * {{time}} {{ampm}} {{u:temp}} (°F / °C) {{gLat}} {{gLong}} (g, 2 decimals) {{gSide}} ("0.42 L", "0.42 R")
  * {{gFwd}} ("0.31 ACC", "0.31 BRK") {{gBest}} (the most g this drive) {{gMax}} (the G-meter's range, "1.2") {{signal:<car.data() key>}} (raw, 1 decimal).
  * Redline (shift_score.js): {{rpm10}} (rpm to 10) {{shiftAt}} {{lastShift}} {{lastGears}} (4 > 5)
@@ -423,6 +423,22 @@ const NEEDLE_W = 28;             // 1/s: a steady sweep trails the value by 2 / 
 const PATH_KEEP = 0.06;          // s
 const PATH_AHEAD = 0.07;         // s: then on to where the needle will be by then
 const PATH_COAST = 0.25, PATH_COAST_K = 0.5;   // s, and of its speed: then on a little further, for an update that comes late (e36.nextPath)
+/** Scale straight RGBA w x h in place about its centre by k (bilinear; what falls outside is cut): M Dials' swelling scale numbers. */
+function scaleRgba(buf, w, h, k) {
+    const src = Buffer.from(buf), cx = (w - 1) / 2, cy = (h - 1) / 2;
+    for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+            const sx = cx + (x - cx) / k, sy = cy + (y - cy) / k;
+            const x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0, o = (y * w + x) * 4;
+            for (let c = 0; c < 4; c++) {
+                const at = (xx, yy) => (xx < 0 || yy < 0 || xx >= w || yy >= h ? 0 : src[(yy * w + xx) * 4 + c]);
+                const v = (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
+                buf[o + c] = Math.round(v);
+            }
+        }
+    }
+}
+
 function mono() { const t = process.hrtime(); return t[0] * 1000 + t[1] / 1e6; }
 const TEXT_MS = 200;             // text re-draws at most 5 times a second (what BMW's own readouts do)
 const TARGET_SIZES = { hud: [800, 480], panel: [1920, 720] };
@@ -583,6 +599,9 @@ const SETUP = {
     // the car reports only that an Individual setup is on, not what each part is set to (no signal found yet)
     individual: { engine: 'INDIVIDUAL', chassis: 'INDIVIDUAL', steering: 'INDIVIDUAL', gearbox: 'INDIVIDUAL' },
 };
+// M Dials: the engine's three settings listed in the middle for MODE_POP_MS after the drive mode changes (the M5 F90's own list)
+const MODE_POP = ['EFFICIENT', 'SPORT', 'SPORT PLUS'];
+const MODE_POP_MS = 3000;
 const SETUP_LEVEL = { EFFICIENT: 1, COMFORT: 1, SPORT: 2, 'SPORT PLUS': 3, INDIVIDUAL: 0 };
 
 function driveModeOf(raw) {
@@ -1138,7 +1157,7 @@ class HudApp {
         this.tickTimer = setTimeout(tickLoop, TICK_MS);
         // Auto theme: check for sunrise / sunset once a minute; the status line too
         this.themeTimer = setInterval(() => this._guard('theme check', () => {
-            if (this._themeName() !== this.themeName || this._nightDim() !== this.nightOn || this._hudHoliday() !== (this.hudHoliday || null) ||
+            if (this._themeName() !== this.themeName || (this._nightDim() && !(this.theme && this.theme.nightKeep)) !== this.nightOn || this._hudHoliday() !== (this.hudHoliday || null) ||
                 this._holidayNow() !== (this.holidayAt || null)) this._autoRebuild('night colours / holiday');
             this._status();
             if (this.client.ready) this.client.status();      // the scene ids (scenesApart) can change: guard, update
@@ -1333,6 +1352,27 @@ class HudApp {
         const a = { ref, c, ci, bytes: d.w * d.h * 2 };
         this.atlases.set(key, a);
         this.log.info('art "' + name + '": ' + d.w + 'x' + d.h + ' R8 asset, ' + mib(a.bytes) + ' of pixel memory');
+        return a;
+    }
+
+    /**
+     * A sprite (hud/sprites/<name>.json, sprites.js) as an RGBA asset on a connection, sampled smooth, kept like the glyph atlases.
+     * With the json's "pivot", "front" and "aspect" (the M Dials needle). Null when it is missing or refused.
+     */
+    _spriteAsset(name, ci) {
+        const key = 'sprite:' + ci + ':' + name;
+        if (this.atlases.has(key)) return this.atlases.get(key);
+        const d = data.json('sprites/' + name + '.json');
+        if (!d || !d.z) { this.log.warn('sprite "' + name + '" is missing from hud/sprites'); return null; }
+        const px = zlibInflate(Buffer.from(d.z, 'base64'));
+        if (px.length !== d.w * d.h * 4) { this.log.warn('sprite "' + name + '": size does not match'); return null; }
+        const c = this._clientAt(ci);
+        const ref = c.asset({ target: this.target, format: 'rgba8', w: d.w, h: d.h, sampling: 'bilinear' });
+        if (!ref) { this.log.warn('sprite "' + name + '": asset refused (' + d.w + 'x' + d.h + ')'); return null; }
+        c.pixels(ref, null, px);
+        const a = { ref, c, ci, bytes: d.w * d.h * 8, pivot: d.pivot || [0, 0.5], front: d.front || 1, aspect: d.aspect || d.h / d.w };
+        this.atlases.set(key, a);
+        this.log.info('sprite "' + name + '": ' + d.w + 'x' + d.h + ' RGBA asset, ' + mib(a.bytes) + ' of pixel memory');
         return a;
     }
 
@@ -1633,6 +1673,7 @@ class HudApp {
         if (this.demoKeep) { this.demoKeep.mode = m; this.demoKeep.variant = variant; this.demoKeep.phev = phev; return; }   // the demo show has the mode; kept for after
         if (m === this.driveMode && variant === this.driveVariant && phev === this.drivePhev) return;
         this.log.info('drive mode ' + MODE_NAME[m] + (variant ? ' ' + variant : '') + (phev ? ' (' + phev + ')' : '') + ' (' + raw + ')');
+        if (this.driveMode) this.modePopAt = mono();          // a change, not the first word from the car: M Dials lists the settings a moment
         this.driveMode = m; this.driveVariant = variant; this.drivePhev = phev;
         if (this._layoutName() !== this.activeName) this._rebuild(); else this._status();
     }
@@ -2127,6 +2168,23 @@ class HudApp {
         return (w.revs && w.revs[this.setting('redline')]) || { dial: -1, map: null, ticks: [], zones: [] };
     }
 
+    /**
+     * "grow" { signal 'speed' | 'rpm', at (the label's value: km/h or mph as shown, or rpm) | atUs, step, max }: a scale number swells as the needle
+     * comes to it (M Dials, the owner's ask): max at the number, back to 1 a step either side along a cosine; in 0.02 steps.
+     */
+    _grow(w) {
+        const g = w.grow, us = this.setting('units') === 'us';
+        const raw = this._raw(g.signal);
+        if (!isNum(raw)) return 1;
+        const at = us && isNum(g.atUs) ? g.atUs : g.at;
+        if (!isNum(at)) return 1;
+        const v = g.signal === 'speed' && us ? raw * 0.621371 : raw;
+        const step = us && isNum(g.stepUs) ? g.stepUs : g.step;
+        const d = Math.min(1, Math.abs(v - at) / step);
+        const k = 1 + (g.max - 1) * 0.5 * (1 + Math.cos(Math.PI * d));
+        return Math.round(k * 50) / 50;
+    }
+
     /** The scale label nearest the value now: 'speed' (SPEED_SCALE index) or 'rpm' (thousands); null without data. */
     _nearMark(kind) {
         if (kind === 'rpm') { const r = this._raw('rpm'); return isNum(r) ? Math.round(r / 1000) : null; }
@@ -2144,6 +2202,13 @@ class HudApp {
     }
 
     /** The setup rows for the drive mode now, or null before the car has said. */
+    /** While M Dials lists the engine's settings after a drive mode change: the one chosen (0..2), else -1. */
+    _modePop() {
+        if (!this.modePopAt || mono() - this.modePopAt > MODE_POP_MS) return -1;
+        const s = this._setup();
+        return s ? MODE_POP.indexOf(s.engine === 'COMFORT' ? 'EFFICIENT' : s.engine) : -1;
+    }
+
     _setup() {
         if (!this.driveMode) return null;
         if (this.driveVariant === 'individual') return SETUP.individual;
@@ -2218,6 +2283,12 @@ class HudApp {
                 if (!isNum(v)) return '--';
                 const n = Math.round(usT ? v * 9 / 5 + 32 : v);
                 return (n > 0 ? '+' : '') + n;
+            }
+            case 'ambient1': {          // the M5 F90's strip: "+ 17.5" (tenths of a degree in °C, whole degrees in °F, a space after the sign)
+                const v = this._raw('ambient');
+                if (!isNum(v)) return '--';
+                const n = usT ? Math.round(v * 9 / 5 + 32) : Math.round(v * 10) / 10;
+                return (n >= 0 ? '+ ' : '- ') + (usT ? String(Math.abs(n)) : Math.abs(n).toFixed(1));
             }
             case 'u:torque': return us ? 'lb-ft' : 'Nm';
             case 'power': {          // kW from the crank torque and rpm; hp in US units or with the Power setting on hp
@@ -2313,6 +2384,7 @@ class HudApp {
             default:
                 if (tok.indexOf('spd:') === 0) { const v = SPEED_SCALE[us ? 'us' : 'metric'][Number(tok.slice(4))]; return v === undefined ? '' : String(v); }   // speed scale labels
                 if (tok.indexOf('temp:') === 0) { const c = Number(tok.slice(5)); return isNum(c) ? String(usT ? Math.round((c * 9 / 5 + 32) / 10) * 10 : Math.round(c)) : '--'; }   // gauge labels: °F to the 10
+                if (tok.indexOf('modePop:') === 0) return this._modePop() >= 0 ? MODE_POP[+tok.slice(8)] || '' : '';
                 if (tok.indexOf('setup:') === 0) { const s = this._setup(); return s ? s[tok.slice(6)] || '' : '--'; }
                 if (tok.indexOf('signal:') === 0) { const v = this._raw(tok.slice(7)); return isNum(v) ? (Math.round(v * 10) / 10).toString() : '--'; }
                 return '{{' + tok + '}}';
@@ -2565,7 +2637,7 @@ class HudApp {
         this.theme = THEMES[this.themeName] || THEMES.classic;
         this.hudHoliday = this._hudHoliday();      // the HUD's holiday colours (hud_holiday.js), null for none
         if (this.hudHoliday) this.theme = hudHoliday.theme(this.theme, this.hudHoliday);
-        this.nightOn = this._nightDim();
+        this.nightOn = this._nightDim() && !this.theme.nightKeep;      // "nightKeep": a theme that keeps its colours after sunset (M Dials)
         // a theme's "night": with "nightOnly" (E36) its own night roles replace it as a whole (aidac/apps); else its whites and greys
         // dim and its night roles replace those (Cream's backlit numerals)
         if (this.nightOn) { if (this.theme.night && this.theme.nightOnly) this.theme = nightTheme(this.theme, NIGHT_DIM); else { this.theme = dimTheme(this.theme, NIGHT_DIM); if (this.theme.night) Object.assign(this.theme, this.theme.night); } }
@@ -3214,6 +3286,20 @@ class HudApp {
             // display frame; else (u_pt never set) u_a's value as sent
             // "m5" [minor ticks red (1), trail strength, trail fade (degrees), -] (JittersCluster's M Dials): default none
             c.uniform(ref, 'u_m5', w.m5 || [0, 0, 0, 0]);
+            // "rim" [radius (fraction of the scale's), from, to (degrees clockwise from 12 o'clock), brightness] (M Dials): the metal rim outside the scale
+            c.uniform(ref, 'u_rim', w.rim || [0, 0, 0, 0]);
+            // "needleSprite": "<hud/sprites name>" (M Dials): the needle as a picture, turned to the value (an RGBA asset, smooth); its json's
+            // "pivot" [u, v] is the centre of turning, "front" the u of the needle's end and "aspect" its height over its length. The tip
+            // lands at needle[0] x the radius
+            const ns = w.needleSprite ? this._spriteAsset(w.needleSprite, x.ci) : null;
+            if (ns) {
+                // "needleScale" [front, tail]: the picture's natural size puts its end at the radius; front 0.94 brings the end in to
+                // the inner end of the 0 tick (M5 press photo) and the tail keeps its size
+                const sc = w.needleScale || [1, 1], len = w.radius / (ns.front - ns.pivot[0]);
+                c.bind(ref, 'u_ntex', ns.ref);
+                c.uniform(ref, 'u_nt', [1, ns.pivot[0], len * sc[0], len * ns.aspect]);
+                c.uniform(ref, 'u_nt2', [len * sc[1], 0, 0, 0]);
+            } else { c.uniform(ref, 'u_nt', [0, 0, 1, 1]); c.uniform(ref, 'u_nt2', [1, 0, 0, 0]); }
         } else if (w.type === 'apanel') {
             // the Classic theme's lit display (shaders.js APANEL): "rect" [x, y, w, h] and "radius" in target px, "top" / "bottom" colours, "ribs" [count, strength, first, dark top]
             const rgb = (a) => a.map((v) => v / 255);
@@ -3288,6 +3374,34 @@ class HudApp {
             c.uniform(ref, 'u_s', [s.rect[0] - w.x, s.rect[1] - w.y, s.rect[2], s.rect[3]]);
             c.uniform(ref, 'u_s2', [s.cells, s.slant, s.gap, 0]);
             c.uniform(ref, 'u_s3', [s.orange, s.magenta, 0, 0]);
+        } else if (w.type === 'm5mid') {
+            // M Dials' middle (shaders.js M5MID): "lines" [{ seg [x0, y0, x1, y1], color, half, fade [at a, at b] (default 1, 1),
+            // glow [radius, strength] }] in target px, "ellipse" { center, radii, color } (the light under the road's red bar)
+            const lines = (w.lines || []).slice(0, 32), ln = [], lc = [], lf = [];
+            lines.forEach((l) => {
+                ln.push(l.seg[0] - w.x, l.seg[1] - w.y, l.seg[2] - w.x, l.seg[3] - w.y);
+                lc.push(l.color[0] / 255, l.color[1] / 255, l.color[2] / 255, l.half);
+                const f = l.fade || [1, 1], g = l.glow || [0, 0];
+                lf.push(f[0], f[1], g[0], g[1]);
+            });
+            [ln, lc, lf].forEach((a) => { while (a.length < 128) a.push(0); });
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_ln', ln, { type: 'vec4' });
+            c.uniform(ref, 'u_lc', lc, { type: 'vec4' });
+            c.uniform(ref, 'u_lf', lf, { type: 'vec4' });
+            c.uniform(ref, 'u_nl', [lines.length]);
+            x.m5off = null;
+            const e = w.ellipse;
+            c.uniform(ref, 'u_el', e ? [e.center[0] - w.x, e.center[1] - w.y, e.radii[0], e.radii[1]] : [0, 0, 0, 0]);
+            c.uniform(ref, 'u_ec', e ? e.color.map((v) => v / 255) : [0, 0, 0]);
+            // "floor" { color, horizon [x0, y0, x1, y1], edge [x0, y0, x1, y1] (the left side, target px), fall [from the edge,
+            // from the horizon, level], bottom, mid }: the lit floor outside the road, mirrored about mid
+            const fl = w.floor, lx = (a) => [a[0] - w.x, a[1] - w.y, a[2] - w.x, a[3] - w.y];
+            c.uniform(ref, 'u_fc', fl ? fl.color.map((v) => v / 255) : [0, 0, 0]);
+            c.uniform(ref, 'u_fh', fl ? lx(fl.horizon) : [0, 0, 1, 0]);
+            c.uniform(ref, 'u_fe', fl ? lx(fl.edge) : [0, 0, 0, 1]);
+            c.uniform(ref, 'u_fr', fl ? [fl.fall[0], fl.fall[1], fl.fall[2], fl.bottom - w.y] : [1, 1, 0, 0]);
+            c.uniform(ref, 'u_fcx', [fl ? fl.mid - w.x : 0]);
         } else if (w.type === 'artmask') {
             // a baked one-channel picture (shaders.js ARTMASK): "art" names hud/art/<art>.json, "color" its colour
             const a = this._art(w.art, x.ci);
@@ -3847,6 +3961,13 @@ class HudApp {
             c.uniform(ref, 'u_color', rgba(color(t, w.color || 'bg')));
             c.uniform(ref, 'u_hole', this._hole(w));
             c.uniform(ref, 'u_holeR', [this._holeRadius(w)]);
+            // "glow" { center, radii, color }: a soft light added to the fill (M Dials' slate background, lighter low in the middle)
+            const g = w.glow;
+            c.uniform(ref, 'u_glow', g ? [g.center[0] - w.x, g.center[1] - w.y, g.radii[0], g.radii[1]] : [0, 0, 0, 0]);
+            c.uniform(ref, 'u_glowC', g ? g.color.map((v) => v / 255) : [0, 0, 0]);
+            const g2 = w.glow2;
+            c.uniform(ref, 'u_glow2', g2 ? [g2.center[0] - w.x, g2.center[1] - w.y, g2.radii[0], g2.radii[1]] : [0, 0, 0, 0]);
+            c.uniform(ref, 'u_glowC2', g2 ? g2.color.map((v) => v / 255) : [0, 0, 0]);
         } else if (w.type === 'box') {
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_fill', rgba(color(t, w.fill || 'panel')));
@@ -4020,7 +4141,17 @@ class HudApp {
         if (sw === '!media') return !this._mediaOn();
         if (sw === 'mapUp') return this.setting('mapUp') === true;
         if (sw === '!mapUp') return this.setting('mapUp') !== true;
+        if (sw === 'modePop') return this._modePop() >= 0;
+        if (sw === '!modePop') return this._modePop() < 0;
+        if (sw === 'engineOff') return this._engineOff();
+        if (sw === '!engineOff') return !this._engineOff();
         return true;
+    }
+
+    /** The engine is off: no engine speed, or under 100 rpm (the ignition on, the M5's OFF on its rev dial). */
+    _engineOff() {
+        const rpm = this._raw('rpm');
+        return !(isNum(rpm) && rpm >= 100);
     }
 
     /**
@@ -4257,6 +4388,7 @@ class HudApp {
             if (w.colorBy === 'verdict' && this.score.last) role = VERDICT[this.score.last.verdict] || role;
             // the cruise control's set speed and word (Highway): their own colour while it holds the speed, "pausedColor"
             // (role paused) while it is set but not holding
+            if (w.colorBy === 'modePop') role = this._modePop() === w.pick ? 'fg' : w.pickOff || 'dim';     // the chosen setting white, the others grey
             if (w.colorBy === 'cruise') { const c = this._cruiseNow(); if (c && !c.active) role = w.pausedColor || 'paused'; }
             // a tyre that is fine keeps the widget's own white: only an out of band corner is coloured
             if (w.colorBy === 'tyre' && w.corner) {
@@ -4272,10 +4404,12 @@ class HudApp {
                 if (w.hotWhen && sp[w.hotWhen]) role = 'hot';
             }
             role = smartTemps.role(this, w, role);       // temperature bands (cold, warming, hot), outside ice
+            if (w.offColor && role === (w.color || 'fg') && this._engineOff()) role = w.offColor;        // "offColor": dimmer with the engine off (the M5's scale numbers)
             // over its warning limit: the value flashes in the shift red
             // ("warnFlash": false: not on a tile that turns red itself, the Dyno theme's)
             if (w.warnFlash !== false && this._warning(w) && Math.floor(now / WARN_FLASH_MS) % 2 === 0) role = 'hot';
-            const key = s + '|' + role;
+            const grow = w.grow ? this._grow(w) : 1;
+            const key = s + '|' + role + '|' + grow;
             if (!force && key === x.last) return;
             x.last = key; x.lastPaint = now;
             // "fit": smaller fonts to fall back on when the text is wider than the box (a readout slot showing a
@@ -4306,6 +4440,7 @@ class HudApp {
             const buf = bd ? textRaster.tint(textRaster.bend(textRaster.mask(bd.w, bd.h, s, { ...topts, align: 'center' }), bd.w, bd.h, w.w, w.h,
                 bd.center[0] - w.x, bd.center[1] - w.y, bd.radius, bd.angle), w.w, w.h, topts) : textRaster.drawText(w.w, w.h, s, topts);
             if (w.lead && s) this._leadIcon(buf, w, s, font, color(this.theme, role));
+            if (grow !== 1) scaleRgba(buf, w.w, w.h, grow);
             this._blitDiff(x, w.angle ? textRaster.rotate(buf, w.w, w.h, w.angle) : buf);      // "angle": turned clockwise about the box's centre (a number on a dial)
         } else if (w.type === 'lamp') {
             // a warning lamp (Arc Digital): its icon or text in the lit colour while _lamp(id) says so, else in the dim one
@@ -4630,18 +4765,34 @@ class HudApp {
             x.last = key;
             x.c.uniform(x.ref, 'u_cm', [(w.marks || []).length, cut - w.y, w.bandY[1] - w.y, 1.6]);
             x.c.uniform(x.ref, 'u_b1', [w.bar.radius, q, w.bar.coldFrac, w.bar.thinOffset]);
+        } else if (w.type === 'm5mid') {
+            // "offLines": with the engine off only the first that many lines stay (the road goes: the M5 F90's middle is black then)
+            if (!isNum(w.offLines)) return;
+            const off = this._engineOff();
+            if (x.m5off === off) return;
+            x.m5off = off;
+            const e = w.ellipse;
+            x.c.uniform(x.ref, 'u_nl', [off ? w.offLines : Math.min(32, (w.lines || []).length)]);
+            x.c.uniform(x.ref, 'u_el', e && !off ? [e.center[0] - w.x, e.center[1] - w.y, e.radii[0], e.radii[1]] : [0, 0, 0, 0]);
+            if (w.floor) x.c.uniform(x.ref, 'u_fc', off ? [0, 0, 0] : w.floor.color.map((v) => v / 255));
         } else if (w.type === 'adial') {
             const us = this.setting('units') === 'us';
             const pick = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? (us ? v.us : v.metric) : v);
             const raw = this._raw(w.signal), mn = pick(w.min), mx = pick(w.max);
-            const v = this._welcome(isNum(raw) ? Math.min(1, Math.max(0, (raw - mn) / (mx - mn))) : 0);
+            // "off" (degrees): with the engine off the needle rests that far below the scale's start, and the redline goes (the M5 F90's rev dial)
+            const off = isNum(w.off) && this._engineOff();
+            const red = off || w.redFrom === undefined || w.redFrom === null ? 2 : w.redFrom;
+            const v = off ? -w.off / pick(w.sweep) : this._welcome(isNum(raw) ? Math.min(1, Math.max(0, (raw - mn) / (mx - mn))) : 0);
             const q = Math.round(v * 500) / 500;
+            if (isNum(w.off) && x.red !== red) { x.red = red; this._su(x, 'u_a', [w.start, pick(w.sweep), q, red]); }
+            // "offGrey": the inner ring's marks grey with the engine off (u_m5.x 2), red with it running (the M5 F90)
+            if (w.offGrey && w.m5) { const k = this._engineOff() ? 2 : 1; if (x.m5k !== k) { x.m5k = k; x.c.uniform(x.ref, 'u_m5', [k].concat(w.m5.slice(1))); } }
             if (w.path) {
                 // as the E36's needles (e36.nextPath): a path in the renderer's clock, played on every display frame, whatever the
                 // renderer's version (the M Dials' needles stepped at our 12 updates a second on the car, Dec 13 2026)
                 const tm = mono();
                 if (!isNum(x.t0)) x.t0 = tm;
-                const P = e36.nextPath(x.path, (tm - x.t0) / 1000, PATH_KEEP, PATH_AHEAD, q, { coast: PATH_COAST, k: PATH_COAST_K, lo: 0, hi: 1 });
+                const P = e36.nextPath(x.path, (tm - x.t0) / 1000, PATH_KEEP, PATH_AHEAD, q, { coast: PATH_COAST, k: PATH_COAST_K, lo: Math.min(0, q), hi: 1 });
                 if (!force && q === x.last && x.path && x.path.a.every((a) => a === q)) return;
                 x.last = q; x.path = P;
                 x.c.uniform(x.ref, 'u_pt', [P.t[0] % 3600, P.t[1], P.t[2], Math.max(1e-3, P.t[3])].map((t) => Math.round(t * 1e4) / 1e4));
@@ -4650,7 +4801,7 @@ class HudApp {
             }
             if (!force && q === x.last) return;
             x.last = q;
-            this._su(x, 'u_a', [w.start, pick(w.sweep), q, w.redFrom === undefined || w.redFrom === null ? 2 : w.redFrom]);
+            this._su(x, 'u_a', [w.start, pick(w.sweep), q, red]);
         } else if (w.type === 'mband') {
             const rpm = this._raw('rpm');
             const v = isNum(rpm) ? Math.min(1, Math.max(0, rpm / 8000)) : 0;

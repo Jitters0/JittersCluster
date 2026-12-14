@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bake the HUD's bitmap font atlases from the TTFs in tools/fonts-src/ (Barlow, Michroma, Orbitron, DSEG7, Outfit, Russo One, Titillium Web).
+"""Bake the HUD's bitmap font atlases from the TTFs in tools/fonts-src/ (Barlow, Michroma, Orbitron, DSEG7, Outfit, Russo One, Titillium Web, Roboto Condensed).
 
     UV_CACHE_DIR=... uv run --no-project --with pillow python tools/bake_fonts.py [app_id ...]
 
@@ -55,13 +55,21 @@ CLUSTER_FONTS = [
     ('badge', 'BarlowCondensed-SemiBold.ttf', 30, UPPER + LOWER + DIGITS + ' -'),   # the model badge (shared/badges.js)
     # M Dials (the M5 F90's cluster), both SIL OFL, the nearest open faces to BMW's own (which can't be shipped): Russo One,
     # heavy and squared, for the scale numbers, the speed and the gear; Titillium Web Bold, narrow, for the small print and the strip
-    ('m5_num', 'RussoOne-Regular.ttf', 37, DIGITS, 0, None, None, '', True, 1.2),
-    ('m5_rnum', 'RussoOne-Regular.ttf', 50, '12345678', 0, None, None, '', True, 1.15),   # the rev dial's single digits are bigger
-    ('m5_speed', 'RussoOne-Regular.ttf', 56, DIGITS + '-', 0, None, None, '', False, 1.35),
-    ('m5_gearb', 'RussoOne-Regular.ttf', 78, 'PRNDSM-' + DIGITS),
-    ('m5_lab', 'TitilliumWeb-Bold.ttf', 26, UPPER + LOWER + DIGITS + ' ./+-:°'),
-    ('m5_small', 'TitilliumWeb-Bold.ttf', 21, UPPER + LOWER + DIGITS + ' ./x°'),          # km/h, mph and 1/min x 1000 along the dials
-    ('m5_val', 'TitilliumWeb-Bold.ttf', 38, DIGITS + ' .:+-°C'),
+    ('m5_num', 'RussoOne-Regular.ttf', 38, DIGITS, 0, None, None, '', True, 1.11, {'one': 0.6}),
+    ('m5_snum', 'RussoOne-Regular.ttf', 21, DIGITS + '/', 0, None, None, '', True, 1.11, {'one': 0.6}),    # the side gauges' numbers (1, 1/2, 0, 170 ...)
+    ('m5_rng', 'RussoOne-Regular.ttf', 27, DIGITS + '-', 0, None, None, '', True, 1.11, {'one': 0.6}),     # the range under the fuel gauge
+    ('m5_rnum', 'RussoOne-Regular.ttf', 45, '12345678', 0, None, None, '', True, 1.52, {'one': 0.52}),   # the rev dial's digits: a little taller and much wider (photo)
+    ('m5_speed', 'RussoOne-Regular.ttf', 48, DIGITS + '-', 0, None, None, '', False, 1.46, {'one': 0.6}),
+    ('m5_gearb', 'RussoOne-Regular.ttf', 66, 'PRNDSM-' + DIGITS, 0, None, None, '', False, 1.0, {'one': 0.76, 'oneFlag': 0.25, 'oneCut': False}),
+    # the small print: Roboto Condensed (SIL OFL) drawn a little wider where BMW Type Next is (the setup row, the strip, the mode list)
+    ('m5_lab', 'RobotoCondensed[wght].ttf', 29, UPPER + LOWER + DIGITS + ' ./+-:°', 0, [600]),
+    ('m5_set', 'RobotoCondensed[wght].ttf', 21, UPPER + LOWER + DIGITS + ' -/', 0, [600], None, '', False, 1.14),        # the setup row (Sport, Comfort ...)
+    ('m5_small', 'RobotoCondensed[wght].ttf', 24, UPPER + LOWER + DIGITS + ' ./x°', 0, [700]),   # km/h, 1/min x 1000, TOTAL, TRIP, the units
+    ('m5_val', 'RobotoCondensed[wght].ttf', 40, DIGITS + ' .:+-°C', 0, [740], None, '', False, 0.97),                 # the strip's distances
+    ('m5_clk', 'RobotoCondensed[wght].ttf', 32, DIGITS + ' .:+-°CF', 0, [650], None, '', False, 1.05, {'space': 0.14}),   # the clock and the temperature
+    ('m5_tag', 'RobotoCondensed[wght].ttf', 22, UPPER + LOWER + ' °', 0, [650], None, '', False, 0.98),
+    ('m5_unit', 'RobotoCondensed[wght].ttf', 16, 'kmi°CF/h', 0, [700]),                       # the side gauges' small units
+    ('m5_pop', 'RobotoCondensed[wght].ttf', 29, UPPER + LOWER + ' ', 0, [420], None, '', False, 1.15),   # the drive mode list: regular, wider               # TOTAL, TRIP, the strip's units
     # M: the wide squared numbers (Michroma, SIL OFL) and Barlow for the small print
     ('m_num', 'Orbitron[wght].ttf', 36, DIGITS, 0, 'Black', {'0': 'O'}),
     ('m_gear', 'Orbitron[wght].ttf', 125, 'PRNDSM-' + DIGITS, 3, 'Black', {'0': 'O'}),
@@ -130,13 +138,40 @@ PAD = 2
 ATLAS_W = 1024
 
 
-def bake(out, name, file, size, chars, stroke=0, weight=None, subs=None, tuck='', prop=False, sx=1.0):
+def one_glyph(font, glyph, stroke, top, height, adv, width, flag=0.30, cut=True):
+    """The M figures' 1 (BMW M5 F90 cluster photo): a stem with a long flat flag to the left, its lower corner cut, no foot.
+    Drawn 4x and scaled down; the stem as wide as the face's own 1, the figure as tall as its 0."""
+    b0 = font.getbbox(glyph('0'), anchor='ls', stroke_width=stroke)
+    H = b0[3] - b0[1]
+    m = Image.new('L', (int(H * 2), int(H * 2)), 0)
+    ImageDraw.Draw(m).text((int(H * 0.5), int(H * 1.5)), glyph('1'), font=font, fill=255, anchor='ls', stroke_width=stroke)
+    cols = [x for x in range(m.width) if m.getpixel((x, int(H * 1.5) - max(2, int(H * 0.25)))) > 128]
+    stem = (max(cols) - min(cols) + 1) if cols else H * 0.3
+    Wd = width if width is not True else 0.76             # flag + stem, in heights (the photo's gear 1 is 0.76 H wide)
+    # flag: its thickness in heights; cut: its lower left corner cut (the scale's 1s), else square (the gear's 1)
+    poly = [(0, 0), (Wd, 0), (Wd, 1), (Wd - stem / H, 1), (Wd - stem / H, flag)] + ([(0.10, flag), (0, flag - 0.13)] if cut else [(0, flag)])
+    S = 4
+    pad = PAD
+    wpx = int(round(Wd * H)) + 2 * pad
+    big = Image.new('L', (wpx * S, height * S), 0)
+    y0 = (b0[1] - top) + pad                              # the 0's top in the cell
+    ImageDraw.Draw(big).polygon([((pad + x * H) * S, (y0 + y * H) * S) for x, y in poly], fill=255)
+    img = big.resize((wpx, height), Image.LANCZOS)
+    side = max(0.0, (adv - Wd * H) / 2)
+    return img, side, max(adv, Wd * H + 2 * side)
+
+
+def bake(out, name, file, size, chars, stroke=0, weight=None, subs=None, tuck='', prop=False, sx=1.0, opts=None):
     """stroke: px of extra weight round every glyph (Michroma has one weight). weight: a named instance of a
     variable font (Orbitron: Regular .. Black), for the M theme's squared BMW-style gear, speed and numbers.
     subs: {char: glyph drawn for it} (Orbitron's zero is slashed; the M8's is plain, so its O stands in).
     tuck: characters added to a font after layouts were built on its cell height (° on value / y_val, Nov 7 2026):
     they don't count towards the cell, and one that rises above it is drawn lower so its top meets the cell's.
-    sx: the glyphs drawn this much wider than the face's own (the M5's numbers are wider than any open face's)."""
+    sx: the glyphs drawn this much wider than the face's own (the M5's numbers are wider than any open face's).
+    opts: {'one': True} draws the 1 as BMW's M figures have it (a long flat flag to the left with its lower corner cut, no foot),
+    as tall as the 0 and as heavy as the face's own stem; {'one': w} makes it w heights wide; 'oneFlag' its flag's thickness (heights),
+    'oneCut': False a square flag."""
+    opts = opts or {}
     font = ImageFont.truetype(os.path.join(SRC, file), size)
     if isinstance(weight, (list, tuple)): font.set_variation_by_axes(list(weight))     # axes in the font's order (e.g. weight, width)
     elif weight: font.set_variation_by_name(weight)
@@ -155,12 +190,16 @@ def bake(out, name, file, size, chars, stroke=0, weight=None, subs=None, tuck=''
     for c in chars:
         adv = font.getlength(glyph(c)) + (2 * stroke if c != ' ' else 0)
         if c == ' ':
+            if opts.get('space'): adv = size * opts['space']           # a narrower space (the M5 strip's "+ 17.5")
             cells.append((c, None, 0, round((adv if adv else size * 0.25) * sx)))
             continue
         l, _, r, _ = boxes[c]
         w = r - l + 2 * PAD
         img = Image.new('L', (w, height), 0)
         ImageDraw.Draw(img).text((PAD - l, PAD - top + drop.get(c, 0)), glyph(c), font=font, fill=255, anchor='ls', stroke_width=stroke, stroke_fill=255)
+        if c == '1' and opts.get('one'):
+            img, l, adv = one_glyph(font, glyph, stroke, top, height, adv, opts['one'], opts.get('oneFlag', 0.30), opts.get('oneCut', True))
+            w = img.width
         if sx != 1.0:
             img = img.resize((max(1, round(w * sx)), height), Image.LANCZOS)
             l, adv = l * sx, adv * sx

@@ -43,6 +43,40 @@ const ICONS = {
         for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; d = Math.min(d, seg(x, y, 0.5 + 0.3 * Math.sin(a), 0.5 - 0.3 * Math.cos(a), 0.5 + 0.42 * Math.sin(a), 0.5 - 0.42 * Math.cos(a)) - 0.06); }
         return d;
     },
+    // M Dials (the M5 F90's setup row and gear, traced off the cluster photo): an open dial with a needle to one o'clock and a short
+    // inner arc, a shock absorber with its spring running from the top left down to the bottom right, a three-spoke wheel, and
+    // Drivelogic's three thick bars close together, each one's right end cut on a short slope, the lower ones a little longer
+    // (drawn 38 px: rims 3 px, the wheel's spokes 2.5 px and hub 6.5 px across, as the photo)
+    m5gauge: (x, y) => Math.min(arc(x, y, 0.5, 0.54, 0.38, -0.78 * Math.PI, 0.78 * Math.PI) - 0.0395, seg(x, y, 0.5 - 0.38 * Math.sin(0.78 * Math.PI), 0.54 - 0.38 * Math.cos(0.78 * Math.PI), 0.27, 0.74) - 0.0395,
+        seg(x, y, 0.5 + 0.38 * Math.sin(0.78 * Math.PI), 0.54 - 0.38 * Math.cos(0.78 * Math.PI), 0.73, 0.74) - 0.0395, arc(x, y, 0.5, 0.54, 0.2, -0.62 * Math.PI, -0.1 * Math.PI) - 0.03,
+        seg(x, y, 0.5, 0.54, 0.69, 0.3) - 0.032, disc(x, y, 0.5, 0.54, 0.06)),
+    m5shock: (x, y) => {
+        const ax = 0.16, ay = 0.06, bx = 0.86, by = 0.92, L = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L;
+        const t = (x - ax) * ux + (y - ay) * uy, n = -(x - ax) * uy + (y - ay) * ux;      // along the axis (0..L) and across it
+        const at = (k) => [ax + ux * k * L, ay + uy * k * L];
+        let d = seg(x, y, ...at(0.06), ...at(0.24)) - 0.12;                                 // the top: a fat rounded cylinder
+        for (let i = 0; i < 4; i++) d = Math.min(d, Math.max(Math.abs(t - L * (0.33 + i * 0.1)) - 0.042, Math.abs(n) - 0.165));   // the spring's turns
+        d = Math.min(d, seg(x, y, ...at(0.2), ...at(0.86)) - 0.05, ring(x, y, ...at(0.92), 0.06) - 0.045);                 // the rod, the eye at the foot
+        return d;
+    },
+    // the wheel (R8, x6 off the photo): a thick rim (0.12 of its width), a shield-shaped hub 0.4 wide that narrows downwards with a dark
+    // dot in it, short thick spokes left, right and down
+    m5wheel: (x, y) => {
+        let d = Math.min(ring(x, y, 0.5, 0.5, 0.3675) - 0.0525,
+            poly(x, y, [[0.3, 0.42], [0.7, 0.42], [0.67, 0.6], [0.5, 0.8], [0.33, 0.6]]),
+            seg(x, y, 0.13, 0.465, 0.5, 0.53) - 0.055, seg(x, y, 0.87, 0.465, 0.5, 0.53) - 0.055, seg(x, y, 0.5, 0.62, 0.5, 0.88) - 0.065);   // side spokes 10 deg down to the hub
+        return Math.max(d, -(Math.hypot(x - 0.5, y - 0.52) - 0.045), disc(x, y, 0.5, 0.5, 0.42));            // nothing past the rim
+    },
+    dlogic: (x, y) => {
+        const bar = (i, y0, y1) => poly(x, y, [[0.02, y0], [0.66 + 0.03 * i, y0], [0.92 + 0.03 * i, y1], [0.02, y1]]);       // the cut about as long as the bar is thick
+        return Math.min(bar(0, 0.02, 0.31), bar(1, 0.355, 0.645), bar(2, 0.69, 0.98));
+    },
+    // M Dials' side gauges (M5 photo): the pump with the filler flap's arrow on its right (drawn 38 x 24), and the oil can with a thermometer
+    // over it and waves under it
+    m5fuel: (x, y) => Math.min(ICONS.fuel(x / 0.64, y) * 0.64, poly(x, y, [[0.76, 0.3], [0.98, 0.5], [0.76, 0.7]])),
+    m5oil: (x, y) => Math.min(seg(x, y, 0.44, 0.06, 0.44, 0.36) - 0.045, disc(x, y, 0.44, 0.42, 0.075), seg(x, y, 0.5, 0.14, 0.58, 0.14) - 0.025,
+        seg(x, y, 0.5, 0.24, 0.58, 0.24) - 0.025, seg(x, y, 0.14, 0.64, 0.6, 0.64) - 0.095, seg(x, y, 0.6, 0.6, 0.88, 0.5) - 0.035,
+        disc(x, y, 0.9, 0.7, 0.04), seg(x, y, 0.08, 0.9, 0.26, 0.85) - 0.028, seg(x, y, 0.26, 0.85, 0.44, 0.9) - 0.028, seg(x, y, 0.44, 0.9, 0.62, 0.85) - 0.028),
     stack: (x, y) => Math.min(seg(x, y, 0.1, 0.22, 0.62, 0.22) - 0.055, seg(x, y, 0.1, 0.5, 0.78, 0.5) - 0.06, seg(x, y, 0.1, 0.8, 0.92, 0.8) - 0.075),
     therm: (x, y) => Math.min(seg(x, y, 0.42, 0.14, 0.42, 0.6) - 0.07, disc(x, y, 0.42, 0.74, 0.14), seg(x, y, 0.6, 0.24, 0.76, 0.24) - 0.035, seg(x, y, 0.6, 0.4, 0.76, 0.4) - 0.035),
     battery: (x, y) => Math.min(seg(x, y, 0.08, 0.3, 0.92, 0.3) - 0.045, seg(x, y, 0.08, 0.82, 0.92, 0.82) - 0.045, seg(x, y, 0.08, 0.3, 0.08, 0.82) - 0.045,
@@ -103,8 +137,39 @@ ICONS.cartop = (x, y) => Math.min(Math.abs(rbox(x, y, 0.5, 0.5, 0.2, 0.44, 0.13)
     rbox(x, y, 0.2, 0.27, 0.05, 0.1, 0.02), rbox(x, y, 0.8, 0.27, 0.05, 0.1, 0.02), rbox(x, y, 0.2, 0.73, 0.05, 0.1, 0.02), rbox(x, y, 0.8, 0.73, 0.05, 0.1, 0.02));
 
 // Multi-colour marks: { w, h (their units), layers: [[r, g, b], distance (x, y) in those units], bottom first }
+// The badge's wide, heavy letters (drawn to the M5 F90 cluster's badge, the owner's pick on Dec 14 2026): each as wide as the M or
+// wider than it is high, strokes ~9-10 of 28, flat bars, a square bowl with small rounded corners. x from the letter's left, y down, 28 high.
+const lbox = (px, py, x0, y0, x1, y1) => { const dx = Math.max(x0 - px, px - x1), dy = Math.max(y0 - py, py - y1);
+    return dx > 0 && dy > 0 ? Math.hypot(dx, dy) : Math.max(dx, dy); };
+const lrbox = (px, py, x0, y0, x1, y1, r) => lbox(px, py, x0 + r, y0 + r, x1 - r, y1 - r) - r;
+const BADGE_W = 46, BADGE_T = 7.5, BADGE_V = 10;
+const LETTERS = {
+    5: { w: BADGE_W, f: (x, y) => Math.min(lbox(x, y, 0, 0, BADGE_W, BADGE_T), lbox(x, y, 0, 0, BADGE_V, 15),
+        Math.max(lrbox(x, y, 0, 10.25, BADGE_W, 28, 4.5), -lrbox(x, y, -8, 10.25 + BADGE_T, BADGE_W - BADGE_V, 28 - BADGE_T, 1.5))) },
+    3: { w: BADGE_W, f: (x, y) => Math.max(lrbox(x, y, 0, 0, BADGE_W, 28, 4.5), -lrbox(x, y, -8, BADGE_T, BADGE_W - BADGE_V, 14 - BADGE_T / 2, 1.5),
+        -lrbox(x, y, -8, 14 + BADGE_T / 2, BADGE_W - BADGE_V, 28 - BADGE_T, 1.5), -lbox(x, y, -8, BADGE_T, 12, 28 - BADGE_T)) },
+    X: { w: 44, f: (x, y) => Math.min(poly(x, y, [[0, 0], [14, 0], [44, 28], [30, 28]]), poly(x, y, [[30, 0], [44, 0], [14, 28], [0, 28]])) },
+};
 // the /M badge's slant: 15 units right over its 28 high
 const mslant = (x0, x1) => [[x0, 28], [x0 + 15, 0], [x1 + 15, 0], [x1, 28]];
+/** The M badge: letters before the stripes (X3), the stripes and the M, letters after it (5), as LOGOS layers. */
+function mBadge(pre, post) {
+    const W = [246, 246, 248], word = (str, x0) => {
+        const at = []; let x = x0;
+        for (const ch of str) { at.push([ch, x]); x += LETTERS[ch].w + 4; }
+        return { at, end: x - 4 };
+    };
+    const a = word(pre, 0), o = pre ? a.end + 11 : 0, b = word(post, o + 88 + 8);
+    const layers = [
+        [[132, 206, 255], (x, y) => poly(x, y, mslant(o, o + 13.5))],          // light blue
+        [[38, 78, 214], (x, y) => poly(x, y, mslant(o + 14.5, o + 24))],       // dark blue
+        [[236, 44, 56], (x, y) => poly(x, y, mslant(o + 25, o + 36.5))],       // red
+        [W, (x, y) => poly(x, y, [[38, 28], [53, 0], [66, 0], [66, 9], [73, 0], [88, 0], [88, 28], [74, 28], [73.5, 20], [68, 28],
+            [52.5, 28], [52, 20], [48, 28]].map(([px, py]) => [px + o, py]))],      // the M
+    ];
+    a.at.concat(b.at).forEach(([ch, dx]) => layers.push([W, (x, y) => LETTERS[ch].f(x - dx, y)]));
+    return { w: post ? b.end : o + 88, h: 28, layers };
+}
 const LOGOS = {
     e36m: {
         w: 76, h: 28,
@@ -116,6 +181,11 @@ const LOGOS = {
                 [65.5, 0], [75.5, 0], [75.5, 28], [64, 28], [63.5, 21], [60, 28], [49, 28], [48.5, 21], [45, 28]])],   // the M
         ],
     },
+    // M Dials: the M5 F90 cluster's badge over the rev dial's hub (photo): the three M stripes, a wide slanted M, and the model's
+    // wide letters (LETTERS); "M Dials model" picks which
+    m5logo: mBadge('', '5'),
+    x3mlogo: mBadge('X3', ''),
+    x5mlogo: mBadge('X5', ''),
 };
 
 function paintLogo(L, w, h) {
