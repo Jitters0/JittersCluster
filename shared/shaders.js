@@ -2684,7 +2684,8 @@ void main() {
         float past = rel0 - u_a.y;
         float before = 360.0 - rel0;
         float d = min(past > 0.0 ? past : 1e3, before > 0.0 ? before : 1e3);
-        arcMask = rel0 <= u_a.y ? 1.0 : 1.0 - smoothstep(u_sh.y - 4.0, u_sh.y + 4.0, min(past, 360.0 - rel0));
+        float fe = u_m5.x > 0.5 ? 0.6 : 4.0;                              // the M5's scale line stops at its end ticks
+        arcMask = rel0 <= u_a.y ? 1.0 : 1.0 - smoothstep(u_sh.y - fe, u_sh.y + fe, min(past, 360.0 - rel0));
     }
     vec4 col = vec4(0.0);
     bool m5 = u_m5.x > 0.5 && u_r.w > 0.5;
@@ -2752,7 +2753,7 @@ void main() {
     steel *= 1.0 + u_gl.w * (0.55 * max(dot(normalize(q + vec2(0.001)), normalize(vec2(-0.6, -0.8))), 0.0) - 0.35 * max(dot(normalize(q + vec2(0.001)), normalize(vec2(0.6, 0.8))), 0.0));
     col.rgb = mix(col.rgb, steel, bz);
     if (m5 && u_c.w <= 0.0) col.a = max(col.a, bz);
-    col.rgb += vec3(0.5) * cov(abs(r - (R - 1.0)) - 0.7) * 0.5;
+    col.rgb += vec3(0.5) * cov(abs(r - (R - 1.0)) - 0.7) * 0.5 * (m5 ? arcMask : 1.0);     // (the M5: only along the scale, no full circle)
     if (u_r.w > 0.5) {                                                                // a soft light just outside the line, along the scale
         float halo = exp(-max(r - R, 0.0) / 2.4) * 0.30 * step(R, r) * step(rel0, u_a.y);
         col.rgb = mix(col.rgb, u_bc, halo);
@@ -2802,9 +2803,10 @@ void main() {
     float ang = degrees(atan(q.x, -q.y));
     float rel = mod(ang - u_a.x + 720.0, 360.0);
     float sweep = u_a.y;
-    if (rel <= sweep + 1.5 && r > R - bw - 6.0 - max(u_t.z, R * 0.1) && r < R + (u_m5.x > 0.5 ? 1.5 : 1.0 - bw)) {
+    if (u_m5.x > 0.5 && rel > 180.0 + sweep * 0.5) rel -= 360.0;        // the M5: just before the start too, so its first tick is whole
+    if (rel >= -3.0 && rel <= sweep + (u_m5.x > 0.5 ? 3.0 : 1.5) && r > R - bw - 6.0 - max(u_t.z, R * 0.1) && r < R + (u_m5.x > 0.5 ? 1.5 : 1.0 - bw)) {
         float steps = u_t.x * (u_t.y + 1.0);
-        float f = clamp(rel / sweep, 0.0, 1.0) * steps;
+        float f = (u_m5.x > 0.5 ? clamp(rel / sweep, -0.05, 1.05) : clamp(rel / sweep, 0.0, 1.0)) * steps;
         float nearest = floor(f + 0.5);
         float dAngle = abs(f - nearest) * sweep / steps;                     // degrees from the nearest tick
         float dPx = radians(dAngle) * r;
@@ -2826,10 +2828,10 @@ void main() {
             if (u_m5.w > 1.5 && nearest > steps - 0.5) tc = vec3(0.25, 0.62, 1.0);
             if (major) {
                 float u = outer - r;                                       // depth in from the edge
-                bool endT = nearest < 0.5 || nearest > steps - 0.5;
+                bool endT = nearest > steps - 0.5;                         // (the start's tick, 0 / READY, is a U as the numbers', M5 photos)
                 if (endT) {
-                    // the scale's ends (0 / 330, READY / 8): a solid wedge pointing in
-                    float vl = R * 0.07, hv = max(R * 0.0125 - max(bw * 0.5, 1.2), 0.8) * (1.0 - max(u, 0.0) / vl);
+                    // the scale's end (330 / 8): a solid wedge pointing in
+                    float vl = R * 0.045, hv = R * 0.018 * (1.0 - max(u, 0.0) / vl);               // a short wedge (M5 press photo)
                     float side = cov(dPx - hv) * step(-bw - 0.5, u) * step(u, vl);
                     col.rgb = mix(col.rgb, tc, side);
                     col.a = max(col.a, side);
@@ -2945,14 +2947,15 @@ void main() {
         float capD = length(vec2(max(along - tip, 0.0), across)) - nhw * 0.55;  // the round front end
         float bodyD = along <= tip ? across - nhw : capD;
         float inside = cov(bodyD + 0.2) * step(-tailL, along);
-        float railD = abs(bodyD + 1.35) - 1.25;                                // a rail 2.5 px wide along the outline
-        float rail = cov(railD) * step(-tailL, along) * step(along, tip + nhw);
         float redF = R * 0.53;                                                 // the red starts where the needle crosses the inner arc
         float redK = smoothstep(redF - 5.0, redF + 7.0, along);
+        float railH = mix(1.25, 1.5, redK);                                    // a rail 2.5 px wide along the outline, 3 px on the red (it stays in sight there)
+        float railD = abs(bodyD + 0.1 + railH) - railH;
+        float rail = cov(railD) * step(-tailL, along) * step(along, tip + nhw);
         float gapIn = inside * (1.0 - rail);
         // the silver part: the gap dark and see-through; the red part: red, a lighter streak down the middle
-        col.rgb = mix(col.rgb, vec3(0.17, 0.18, 0.20), gapIn * 0.55 * (1.0 - redK));
-        col.rgb = mix(col.rgb, vec3(0.36, 0.37, 0.40), gapIn * cov(across - 0.45) * kTail * step(along, tip - R * 0.05) * (1.0 - redK));
+        col.rgb = mix(col.rgb, vec3(0.07, 0.075, 0.085), gapIn * 0.8 * (1.0 - redK));
+        col.rgb = mix(col.rgb, vec3(0.30, 0.31, 0.34), gapIn * cov(across - 0.45) * kTail * step(along, tip - R * 0.05) * (1.0 - redK));
         float pinN = cov(across - 0.6) * step(tip, along) * step(along, tip + R * 0.03);   // a thin dark pin past the tip
         col.rgb = mix(col.rgb, vec3(0.20, 0.20, 0.22), pinN);
         col.a = max(col.a, pinN);
@@ -2960,10 +2963,10 @@ void main() {
         col.rgb = mix(col.rgb, redC, gapIn * redK);
         // the inner gap closes round where the red begins: a light bow across it
         float bow = cov(abs(length(vec2((along - redF) * 1.6, across)) - nhw + 0.95) - 0.8) * step(along, redF) * step(across, nhw);
-        vec3 railC = mix(vec3(0.84, 0.85, 0.88), vec3(1.0, 0.74, 0.76), redK);
-        railC *= 0.92 + 0.08 * kTail;
+        vec3 railC = mix(vec3(0.96, 0.97, 0.99), vec3(1.0, 0.9, 0.91), redK);
+        railC *= 0.9 + 0.1 * kTail;
         col.rgb = mix(col.rgb, railC, max(rail, bow * 0.5));
-        col.a = max(col.a, max(inside * mix(0.55, 1.0, redK), max(rail, bow * 0.5)));
+        col.a = max(col.a, max(inside * mix(0.8, 1.0, redK), max(rail, bow * 0.5)));
     }
     gl_FragColor = col;
 }`;
