@@ -52,6 +52,9 @@ class Cruise {
     }
 
     /** One field's value: every number in it by its path, the set speed, distance and active flag found by name. */
+    /** Has any value for these fields ever arrived from the car? (used to decide whether to run the catalog dump) */
+    heard() { return this.at > 0; }
+
     take(src, v) {
         this.raw[src] = v;
         this.at = Date.now();
