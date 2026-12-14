@@ -159,7 +159,7 @@ function mBadge(pre, post) {
         for (const ch of str) { at.push([ch, x]); x += LETTERS[ch].w + 4; }
         return { at, end: x - 4 };
     };
-    const a = word(pre, 0), o = pre ? a.end + 8 : 0, b = word(post, o + 88 + 8);
+    const a = word(pre, 0), o = pre ? a.end + 11 : 0, b = word(post, o + 88 + 8);
     const layers = [
         [[132, 206, 255], (x, y) => poly(x, y, mslant(o, o + 13.5))],          // light blue
         [[38, 78, 214], (x, y) => poly(x, y, mslant(o + 14.5, o + 24))],       // dark blue
