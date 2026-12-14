@@ -3289,10 +3289,13 @@ class HudApp {
             // lands at needle[0] x the radius
             const ns = w.needleSprite ? this._spriteAsset(w.needleSprite, x.ci) : null;
             if (ns) {
-                const tipPx = w.needle[0] * w.radius, len = tipPx / (ns.front - ns.pivot[0]);
+                // "needleScale" [front, tail]: the picture's natural size puts its end at the radius; front 0.94 brings the end in to
+                // the inner end of the 0 tick (M5 press photo) and the tail keeps its size
+                const sc = w.needleScale || [1, 1], len = w.radius / (ns.front - ns.pivot[0]);
                 c.bind(ref, 'u_ntex', ns.ref);
-                c.uniform(ref, 'u_nt', [1, -ns.pivot[0] * len, len, len * ns.aspect]);
-            } else c.uniform(ref, 'u_nt', [0, 0, 1, 1]);
+                c.uniform(ref, 'u_nt', [1, ns.pivot[0], len * sc[0], len * ns.aspect]);
+                c.uniform(ref, 'u_nt2', [len * sc[1], 0, 0, 0]);
+            } else { c.uniform(ref, 'u_nt', [0, 0, 1, 1]); c.uniform(ref, 'u_nt2', [1, 0, 0, 0]); }
         } else if (w.type === 'apanel') {
             // the Classic theme's lit display (shaders.js APANEL): "rect" [x, y, w, h] and "radius" in target px, "top" / "bottom" colours, "ribs" [count, strength, first, dark top]
             const rgb = (a) => a.map((v) => v / 255);

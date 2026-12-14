@@ -2660,7 +2660,8 @@ uniform vec4 u_pv;         // and their values 0..1. u_pt.w 0 (not set): no path
 uniform vec4 u_rim;        // the M5's metal rim outside the scale: its radius (fraction of R; 0 = none), where it starts and ends (degrees,
                            // clockwise from 12 o'clock, it runs clockwise from the one to the other), its brightness
 uniform sampler2D u_ntex;  // the M5's needle as a picture (hud.js "needleSprite"; RGBA, straight alpha, the tail at u 0)
-uniform vec4 u_nt;         // 1 = draw u_ntex as the needle, where u 0 lies along the needle (px, below 0: behind the centre), its length and height (px)
+uniform vec4 u_nt;         // 1 = draw u_ntex as the needle, the pivot's u, px per unit of u in front of the pivot, the picture's height (px)
+uniform vec4 u_nt2;        // px per unit of u behind the pivot (the tail keeps its size when the front is shortened), -, -, -
 uniform float u_time;      // the renderer's clock: seconds since the layer was attached, 0 .. 3600 and again
 const float PI = 3.14159265359;
 // the path's value now (shared/e36.js pathAt; the E36's needles' ang())
@@ -2941,7 +2942,7 @@ void main() {
         if (u_nt.x > 0.5) {
             // the needle as the user's picture (IMG_8030), turned to the value and sampled smooth
             float acrS = dot(q, vec2(-dir.y, dir.x));
-            vec2 tuv = vec2((along - u_nt.y) / u_nt.z, 0.5 + acrS / u_nt.w);
+            vec2 tuv = vec2(u_nt.y + along / (along > 0.0 ? u_nt.z : u_nt2.x), 0.5 + acrS / u_nt.w);
             if (tuv.x > 0.0 && tuv.x < 1.0 && tuv.y > 0.0 && tuv.y < 1.0) {
                 vec4 tx = texture2D(u_ntex, tuv);
                 col.rgb = mix(col.rgb, tx.rgb, tx.a / max(max(col.a, tx.a), 0.001));
