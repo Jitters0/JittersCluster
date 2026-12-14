@@ -137,26 +137,27 @@ ICONS.cartop = (x, y) => Math.min(Math.abs(rbox(x, y, 0.5, 0.5, 0.2, 0.44, 0.13)
     rbox(x, y, 0.2, 0.27, 0.05, 0.1, 0.02), rbox(x, y, 0.8, 0.27, 0.05, 0.1, 0.02), rbox(x, y, 0.2, 0.73, 0.05, 0.1, 0.02), rbox(x, y, 0.8, 0.73, 0.05, 0.1, 0.02));
 
 // Multi-colour marks: { w, h (their units), layers: [[r, g, b], distance (x, y) in those units], bottom first }
-// tools/bake_logo_glyphs.py: Russo One (OFL) at a cap height of 28, y down; w: the ink's width
-const GLYPHS = {"5":{"w":22.4,"c":[[[14.8,28.4],[12.53,28.38],[10.19,28.31],[7.76,28.2],[5.25,28.04],[2.67,27.84],[0.0,27.6],[0.0,22.2],[2.82,22.38],[5.4,22.53],[7.72,22.65],[9.8,22.73],[11.62,22.78],[13.2,22.8],[13.5,22.79],[13.77,22.74],[14.03,22.66],[14.26,22.56],[14.47,22.43],[14.66,22.26],[14.83,22.07],[14.96,21.86],[15.06,21.62],[15.14,21.37],[15.19,21.1],[15.2,20.8],[15.2,18.8],[15.13,18.07],[14.93,17.47],[14.6,17.0],[14.13,16.67],[13.53,16.47],[12.8,16.4],[1.2,16.4],[1.2,0.0],[20.4,0.0],[20.4,5.6],[8.4,5.6],[8.4,10.8],[14.8,10.8],[16.05,10.85],[17.18,11.0],[18.2,11.25],[19.1,11.59],[19.89,12.04],[20.56,12.58],[21.12,13.22],[21.58,13.97],[21.94,14.82],[22.2,15.78],[22.35,16.84],[22.4,18.0],[22.4,20.8],[22.35,22.05],[22.2,23.18],[21.94,24.2],[21.58,25.1],[21.12,25.89],[20.56,26.56],[19.89,27.12],[19.1,27.58],[18.2,27.94],[17.18,28.2],[16.05,28.35]]]},"3":{"w":22.4,"c":[[[14.8,28.4],[12.53,28.38],[10.19,28.31],[7.76,28.2],[5.25,28.04],[2.67,27.84],[0.0,27.6],[0.0,22.2],[2.82,22.38],[5.4,22.53],[7.72,22.65],[9.8,22.73],[11.62,22.78],[13.2,22.8],[13.5,22.79],[13.77,22.74],[14.03,22.66],[14.26,22.56],[14.47,22.43],[14.66,22.26],[14.83,22.07],[14.96,21.86],[15.06,21.62],[15.14,21.37],[15.19,21.1],[15.2,20.8],[15.2,19.2],[15.13,18.47],[14.93,17.87],[14.6,17.4],[14.13,17.07],[13.53,16.87],[12.8,16.8],[4.4,16.8],[4.4,11.2],[12.0,11.2],[12.73,11.13],[13.33,10.93],[13.8,10.6],[14.13,10.13],[14.33,9.53],[14.4,8.8],[14.4,8.0],[14.33,7.27],[14.13,6.67],[13.8,6.2],[13.33,5.87],[12.73,5.67],[12.0,5.6],[0.4,5.6],[0.4,0.0],[14.0,0.0],[15.25,0.05],[16.38,0.2],[17.4,0.45],[18.3,0.79],[19.09,1.24],[19.76,1.78],[20.32,2.42],[20.78,3.17],[21.14,4.02],[21.4,4.98],[21.55,6.04],[21.6,7.2],[21.57,7.97],[21.48,8.7],[21.32,9.38],[21.11,10.0],[20.84,10.57],[20.5,11.1],[20.11,11.57],[19.69,12.0],[19.23,12.38],[18.72,12.7],[18.18,12.97],[17.6,13.2],[18.62,13.56],[19.53,14.07],[20.32,14.72],[21.0,15.51],[21.56,16.44],[22.0,17.52],[22.12,17.94],[22.22,18.39],[22.3,18.86],[22.36,19.35],[22.39,19.86],[22.4,20.4],[22.4,20.8],[22.35,22.05],[22.2,23.18],[21.94,24.2],[21.58,25.1],[21.12,25.89],[20.56,26.56],[19.89,27.12],[19.1,27.58],[18.2,27.94],[17.18,28.2],[16.05,28.35]]]},"X":{"w":27.2,"c":[[[19.0,0.0],[27.0,0.0],[18.0,14.0],[27.2,28.0],[19.2,28.0],[13.6,19.2],[8.0,28.0],[0.0,28.0],[9.2,14.0],[0.2,0.0],[8.16,0.0],[13.6,8.8]]]}};
-/** Signed distance to a GLYPHS letter whose left side sits at dx (even-odd over its contours). */
-function glyph(px, py, ch, dx) {
-    let d = Infinity, inside = false;
-    GLYPHS[ch].c.forEach((pts) => {
-        const k = poly(px - dx, py, pts);
-        d = Math.min(d, Math.abs(k));
-        if (k < 0) inside = !inside;
-    });
-    return inside ? -d : d;
-}
+// The badge's wide, heavy letters (drawn to the M5 F90 cluster's badge, the owner's pick on Dec 14 2026): each as wide as the M or
+// wider than it is high, strokes ~7 of 28, flat bars, a square bowl with small rounded corners. x from the letter's left, y down, 28 high.
+const lbox = (px, py, x0, y0, x1, y1) => { const dx = Math.max(x0 - px, px - x1), dy = Math.max(y0 - py, py - y1);
+    return dx > 0 && dy > 0 ? Math.hypot(dx, dy) : Math.max(dx, dy); };
+const lrbox = (px, py, x0, y0, x1, y1, r) => lbox(px, py, x0 + r, y0 + r, x1 - r, y1 - r) - r;
+const BADGE_W = 46, BADGE_T = 6.5, BADGE_V = 7.5;
+const LETTERS = {
+    5: { w: BADGE_W, f: (x, y) => Math.min(lbox(x, y, 0, 0, BADGE_W, BADGE_T), lbox(x, y, 0, 0, BADGE_V, 14),
+        Math.max(lrbox(x, y, 0, 10.5, BADGE_W, 28, 4.5), -lrbox(x, y, -8, 10.5 + BADGE_T, BADGE_W - BADGE_V, 28 - BADGE_T, 1.5))) },
+    3: { w: BADGE_W, f: (x, y) => Math.max(lrbox(x, y, 0, 0, BADGE_W, 28, 4.5), -lrbox(x, y, -8, BADGE_T, BADGE_W - BADGE_V, 14 - BADGE_T / 2, 1.5),
+        -lrbox(x, y, -8, 14 + BADGE_T / 2, BADGE_W - BADGE_V, 28 - BADGE_T, 1.5), -lbox(x, y, -8, BADGE_T, 12, 28 - BADGE_T)) },
+    X: { w: 44, f: (x, y) => Math.min(poly(x, y, [[0, 0], [11.5, 0], [44, 28], [32.5, 28]]), poly(x, y, [[32.5, 0], [44, 0], [11.5, 28], [0, 28]])) },
+};
 // the /M badge's slant: 15 units right over its 28 high
 const mslant = (x0, x1) => [[x0, 28], [x0 + 15, 0], [x1 + 15, 0], [x1, 28]];
 /** The M badge: letters before the stripes (X3), the stripes and the M, letters after it (5), as LOGOS layers. */
 function mBadge(pre, post) {
     const W = [246, 246, 248], word = (str, x0) => {
         const at = []; let x = x0;
-        for (const ch of str) { at.push([ch, x]); x += GLYPHS[ch].w + 2.5; }
-        return { at, end: x - 2.5 };
+        for (const ch of str) { at.push([ch, x]); x += LETTERS[ch].w + 4; }
+        return { at, end: x - 4 };
     };
     const a = word(pre, 0), o = pre ? a.end + 8 : 0, b = word(post, o + 88 + 8);
     const layers = [
@@ -166,8 +167,8 @@ function mBadge(pre, post) {
         [W, (x, y) => poly(x, y, [[38, 28], [53, 0], [66, 0], [66, 9], [73, 0], [88, 0], [88, 28], [74, 28], [73.5, 20], [68, 28],
             [52.5, 28], [52, 20], [48, 28]].map(([px, py]) => [px + o, py]))],      // the M
     ];
-    a.at.concat(b.at).forEach(([ch, dx]) => layers.push([W, (x, y) => glyph(x, y, ch, dx)]));
-    return { w: post ? b.end : o + 88, h: 28.4, layers };
+    a.at.concat(b.at).forEach(([ch, dx]) => layers.push([W, (x, y) => LETTERS[ch].f(x - dx, y)]));
+    return { w: post ? b.end : o + 88, h: 28, layers };
 }
 const LOGOS = {
     e36m: {
@@ -181,7 +182,7 @@ const LOGOS = {
         ],
     },
     // M Dials: the M5 F90 cluster's badge over the rev dial's hub (photo): the three M stripes, a wide slanted M, and the model's
-    // digits and letters in Russo One, the face of the dials' numbers (the owner, Dec 14 2026); "M Dials model" picks which
+    // wide letters (LETTERS); "M Dials model" picks which
     m5logo: mBadge('', '5'),
     x3mlogo: mBadge('X3', ''),
     x5mlogo: mBadge('X5', ''),
