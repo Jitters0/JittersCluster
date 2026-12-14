@@ -17,6 +17,53 @@ const SKIP = /timeout|timer|lifetime|runtime|update|validat|candidate|intermedia
 const IFACE = /^[a-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+){2,}$/;
 const MAX = 120;
 
+// For the cruise control (1.3.6): dump the driver-assistance interfaces whole, since the fields that carry the cruise
+// state are not known. For every interface whose name matches ifaceRe, log its member / sub-field names.
+const CRUISE_IFACES = /(\.dass\.|driverassistance|XADAndSpeed|cruise|speedlimit|speedlock|foresight|adas)/i;
+const DUMP_MAX = 200;
+function dump(log, ifaceRe, prefix, file) {
+    file = file || CATALOG;
+    ifaceRe = ifaceRe || CRUISE_IFACES;
+    prefix = prefix || 'cruise';
+    let db;
+    try { db = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { log.info(prefix + ': can\'t read ' + file + ': ' + e.message); return []; }
+    const out = [];
+    // the names beneath an interface node (its fields, methods and the members of their value types), to about 6 deep
+    const members = (node) => {
+        const names = {}, take = (x, depth) => {
+            if (!x || typeof x !== 'object' || depth > 6) return;
+            Object.keys(x).forEach((k) => {
+                const sub = x[k];
+                const nm = Array.isArray(x) && sub && typeof sub.name === 'string' ? sub.name : k;
+                if (!IFACE.test(nm) && /^[A-Za-z]/.test(nm) && nm.length < 48) names[nm] = true;
+                take(sub, depth + 1);
+            });
+        };
+        take(node, 0);
+        return Object.keys(names);
+    };
+    const seen = {};
+    const walk = (v, depth) => {
+        if (!v || typeof v !== 'object' || depth > 10 || out.length >= DUMP_MAX) return;
+        Object.keys(v).forEach((k) => {
+            const sub = v[k];
+            if (IFACE.test(k) && ifaceRe.test(k) && !seen[k]) {
+                seen[k] = true;
+                out.push({ iface: k, members: members(sub) });
+            }
+            walk(sub, depth + 1);
+        });
+    };
+    walk(db, 0);
+    log.info(prefix + ': ' + out.length + ' driver-assistance interface(s) in the catalog');
+    out.forEach((o) => {
+        log.info(prefix + ': ' + o.iface);
+        // the members in rows of a few, so a line fits the screen
+        for (let i = 0; i < o.members.length; i += 4) log.info(prefix + ':   ' + o.members.slice(i, i + 4).join(', '));
+    });
+    return out;
+}
+
 function probe(log, file) {
     file = file || CATALOG;
     log.info('time: the head unit\'s clock says ' + new Date().toISOString() + ' (UTC)');
@@ -44,4 +91,4 @@ function probe(log, file) {
     return found;
 }
 
-module.exports = { probe, CATALOG };
+module.exports = { probe, dump, CATALOG };
