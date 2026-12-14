@@ -2949,7 +2949,7 @@ void main() {
         float inside = cov(bodyD + 0.2) * step(-tailL, along);
         float redF = R * 0.53;                                                 // the red starts where the needle crosses the inner arc
         float redK = smoothstep(redF - 5.0, redF + 7.0, along);
-        float railH = mix(1.25, 1.5, redK);                                    // a rail 2.5 px wide along the outline, 3 px on the red (it stays in sight there)
+        float railH = 1.25;                                                    // a rail 2.5 px wide along the outline, the same on the red
         float railD = abs(bodyD + 0.1 + railH) - railH;
         float rail = cov(railD) * step(-tailL, along) * step(along, tip + nhw);
         float gapIn = inside * (1.0 - rail);
@@ -2959,7 +2959,8 @@ void main() {
         float pinN = cov(across - 0.6) * step(tip, along) * step(along, tip + R * 0.03);   // a thin dark pin past the tip
         col.rgb = mix(col.rgb, vec3(0.20, 0.20, 0.22), pinN);
         col.a = max(col.a, pinN);
-        vec3 redC = mix(vec3(0.88, 0.08, 0.14), vec3(1.0, 0.45, 0.47), cov(across - 0.8) * 0.55);
+        vec3 redC = mix(vec3(0.80, 0.05, 0.10), vec3(1.0, 0.40, 0.43), cov(across - 0.8) * 0.5);
+        redC *= 0.55 + 0.45 * smoothstep(nhw - 4.2, nhw - 6.0, across);           // darker next to the rails, so they stand apart (R17-1)
         col.rgb = mix(col.rgb, redC, gapIn * redK);
         // the inner gap closes round where the red begins: a light bow across it
         float bow = cov(abs(length(vec2((along - redF) * 1.6, across)) - nhw + 0.95) - 0.8) * step(along, redF) * step(across, nhw);
