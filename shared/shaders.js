@@ -2960,22 +2960,22 @@ void main() {
         float redF = R * 0.53;                                                 // the red starts where the needle crosses the inner arc
         float redK = smoothstep(redF - 5.0, redF + 7.0, along);
         float tailK = smoothstep(R * 0.02, -R * 0.06, along);                   // behind the hub: thinner, dimmer rails
-        float railH = mix(1.25, 0.9, tailK);                                   // a rail 2.5 px wide along the outline (the same on the red), 1.8 on the tail
+        float railH = mix(1.1, 0.9, tailK);                                   // a rail 2.5 px wide along the outline (the same on the red), 1.8 on the tail
         float railD = abs(bodyD + 0.1 + railH) - railH;
         float rail = cov(railD) * step(along, tip + nhw);
         float gapIn = inside * (1.0 - rail);
         // the silver part: the gap dark and see-through; the red part: red, a lighter streak down the middle
-        col.rgb = mix(col.rgb, vec3(0.07, 0.075, 0.085), gapIn * 0.8 * (1.0 - redK));
-        col.rgb = mix(col.rgb, vec3(0.30, 0.31, 0.34), gapIn * cov(across - 0.45) * kTail * step(along, tip - R * 0.05) * (1.0 - redK));
+        col.rgb = mix(col.rgb, vec3(0.035, 0.037, 0.042), gapIn * 0.9 * (1.0 - redK));
+        col.rgb = mix(col.rgb, vec3(0.13, 0.135, 0.15), gapIn * cov(across - 0.45) * kTail * step(along, tip - R * 0.05) * (1.0 - redK));
         vec3 redC = mix(vec3(0.80, 0.05, 0.10), vec3(1.0, 0.40, 0.43), cov(across - 0.8) * 0.5);
-        redC *= 0.55 + 0.45 * smoothstep(nhw - 4.2, nhw - 6.0, across);           // darker next to the rails, so they stand apart (R17-1)
+        redC *= 0.55 + 0.45 * smoothstep(nhw - 3.4, nhw - 5.0, across);           // darker next to the rails, so they stand apart (R17-1)
         col.rgb = mix(col.rgb, redC, gapIn * redK);
         // the inner gap closes round where the red begins: a light bow across it
         float bow = cov(abs(length(vec2((along - redF) * 1.6, across)) - nhw + 0.95) - 0.8) * step(along, redF) * step(across, nhw);
         vec3 railC = mix(vec3(0.96, 0.97, 0.99), vec3(1.0, 0.9, 0.91), redK) * mix(1.0, 0.86, tailK);
         
         col.rgb = mix(col.rgb, railC, max(rail, bow * 0.5));
-        col.a = max(col.a, max(inside * mix(0.8, 1.0, redK), max(rail, bow * 0.5)));
+        col.a = max(col.a, max(inside * mix(0.9, 1.0, redK), max(rail, bow * 0.5)));
     }
     gl_FragColor = col;
 }`;
