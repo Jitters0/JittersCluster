@@ -138,17 +138,17 @@ ICONS.cartop = (x, y) => Math.min(Math.abs(rbox(x, y, 0.5, 0.5, 0.2, 0.44, 0.13)
 
 // Multi-colour marks: { w, h (their units), layers: [[r, g, b], distance (x, y) in those units], bottom first }
 // The badge's wide, heavy letters (drawn to the M5 F90 cluster's badge, the owner's pick on Dec 14 2026): each as wide as the M or
-// wider than it is high, strokes ~7 of 28, flat bars, a square bowl with small rounded corners. x from the letter's left, y down, 28 high.
+// wider than it is high, strokes ~9-10 of 28, flat bars, a square bowl with small rounded corners. x from the letter's left, y down, 28 high.
 const lbox = (px, py, x0, y0, x1, y1) => { const dx = Math.max(x0 - px, px - x1), dy = Math.max(y0 - py, py - y1);
     return dx > 0 && dy > 0 ? Math.hypot(dx, dy) : Math.max(dx, dy); };
 const lrbox = (px, py, x0, y0, x1, y1, r) => lbox(px, py, x0 + r, y0 + r, x1 - r, y1 - r) - r;
-const BADGE_W = 46, BADGE_T = 6.5, BADGE_V = 7.5;
+const BADGE_W = 46, BADGE_T = 7.5, BADGE_V = 10;
 const LETTERS = {
-    5: { w: BADGE_W, f: (x, y) => Math.min(lbox(x, y, 0, 0, BADGE_W, BADGE_T), lbox(x, y, 0, 0, BADGE_V, 14),
-        Math.max(lrbox(x, y, 0, 10.5, BADGE_W, 28, 4.5), -lrbox(x, y, -8, 10.5 + BADGE_T, BADGE_W - BADGE_V, 28 - BADGE_T, 1.5))) },
+    5: { w: BADGE_W, f: (x, y) => Math.min(lbox(x, y, 0, 0, BADGE_W, BADGE_T), lbox(x, y, 0, 0, BADGE_V, 15),
+        Math.max(lrbox(x, y, 0, 9.5, BADGE_W, 28, 4.5), -lrbox(x, y, -8, 9.5 + BADGE_T, BADGE_W - BADGE_V, 28 - BADGE_T, 1.5))) },
     3: { w: BADGE_W, f: (x, y) => Math.max(lrbox(x, y, 0, 0, BADGE_W, 28, 4.5), -lrbox(x, y, -8, BADGE_T, BADGE_W - BADGE_V, 14 - BADGE_T / 2, 1.5),
         -lrbox(x, y, -8, 14 + BADGE_T / 2, BADGE_W - BADGE_V, 28 - BADGE_T, 1.5), -lbox(x, y, -8, BADGE_T, 12, 28 - BADGE_T)) },
-    X: { w: 44, f: (x, y) => Math.min(poly(x, y, [[0, 0], [11.5, 0], [44, 28], [32.5, 28]]), poly(x, y, [[32.5, 0], [44, 0], [11.5, 28], [0, 28]])) },
+    X: { w: 44, f: (x, y) => Math.min(poly(x, y, [[0, 0], [14, 0], [44, 28], [30, 28]]), poly(x, y, [[30, 0], [44, 0], [14, 28], [0, 28]])) },
 };
 // the /M badge's slant: 15 units right over its 28 high
 const mslant = (x0, x1) => [[x0, 28], [x0 + 15, 0], [x1 + 15, 0], [x1, 28]];
