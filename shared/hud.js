@@ -423,6 +423,22 @@ const NEEDLE_W = 28;             // 1/s: a steady sweep trails the value by 2 / 
 const PATH_KEEP = 0.06;          // s
 const PATH_AHEAD = 0.07;         // s: then on to where the needle will be by then
 const PATH_COAST = 0.25, PATH_COAST_K = 0.5;   // s, and of its speed: then on a little further, for an update that comes late (e36.nextPath)
+/** Scale straight RGBA w x h in place about its centre by k (bilinear; what falls outside is cut): M Dials' swelling scale numbers. */
+function scaleRgba(buf, w, h, k) {
+    const src = Buffer.from(buf), cx = (w - 1) / 2, cy = (h - 1) / 2;
+    for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+            const sx = cx + (x - cx) / k, sy = cy + (y - cy) / k;
+            const x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0, o = (y * w + x) * 4;
+            for (let c = 0; c < 4; c++) {
+                const at = (xx, yy) => (xx < 0 || yy < 0 || xx >= w || yy >= h ? 0 : src[(yy * w + xx) * 4 + c]);
+                const v = (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
+                buf[o + c] = Math.round(v);
+            }
+        }
+    }
+}
+
 function mono() { const t = process.hrtime(); return t[0] * 1000 + t[1] / 1e6; }
 const TEXT_MS = 200;             // text re-draws at most 5 times a second (what BMW's own readouts do)
 const TARGET_SIZES = { hud: [800, 480], panel: [1920, 720] };
@@ -2125,6 +2141,23 @@ class HudApp {
      *  zones }, its ticks and zones added to the face's; none (the face's own) when the layout has no such face. */
     _e36Revs(w) {
         return (w.revs && w.revs[this.setting('redline')]) || { dial: -1, map: null, ticks: [], zones: [] };
+    }
+
+    /**
+     * "grow" { signal 'speed' | 'rpm', at (the label's value: km/h or mph as shown, or rpm) | atUs, step, max }: a scale number swells as the needle
+     * comes to it (M Dials, the owner's ask): max at the number, back to 1 a step either side along a cosine; in 0.02 steps.
+     */
+    _grow(w) {
+        const g = w.grow, us = this.setting('units') === 'us';
+        const raw = this._raw(g.signal);
+        if (!isNum(raw)) return 1;
+        const at = us && isNum(g.atUs) ? g.atUs : g.at;
+        if (!isNum(at)) return 1;
+        const v = g.signal === 'speed' && us ? raw * 0.621371 : raw;
+        const step = us && isNum(g.stepUs) ? g.stepUs : g.step;
+        const d = Math.min(1, Math.abs(v - at) / step);
+        const k = 1 + (g.max - 1) * 0.5 * (1 + Math.cos(Math.PI * d));
+        return Math.round(k * 50) / 50;
     }
 
     /** The scale label nearest the value now: 'speed' (SPEED_SCALE index) or 'rpm' (thousands); null without data. */
@@ -4330,7 +4363,8 @@ class HudApp {
             // over its warning limit: the value flashes in the shift red
             // ("warnFlash": false: not on a tile that turns red itself, the Dyno theme's)
             if (w.warnFlash !== false && this._warning(w) && Math.floor(now / WARN_FLASH_MS) % 2 === 0) role = 'hot';
-            const key = s + '|' + role;
+            const grow = w.grow ? this._grow(w) : 1;
+            const key = s + '|' + role + '|' + grow;
             if (!force && key === x.last) return;
             x.last = key; x.lastPaint = now;
             // "fit": smaller fonts to fall back on when the text is wider than the box (a readout slot showing a
@@ -4361,6 +4395,7 @@ class HudApp {
             const buf = bd ? textRaster.tint(textRaster.bend(textRaster.mask(bd.w, bd.h, s, { ...topts, align: 'center' }), bd.w, bd.h, w.w, w.h,
                 bd.center[0] - w.x, bd.center[1] - w.y, bd.radius, bd.angle), w.w, w.h, topts) : textRaster.drawText(w.w, w.h, s, topts);
             if (w.lead && s) this._leadIcon(buf, w, s, font, color(this.theme, role));
+            if (grow !== 1) scaleRgba(buf, w.w, w.h, grow);
             this._blitDiff(x, w.angle ? textRaster.rotate(buf, w.w, w.h, w.angle) : buf);      // "angle": turned clockwise about the box's centre (a number on a dial)
         } else if (w.type === 'lamp') {
             // a warning lamp (Arc Digital): its icon or text in the lit colour while _lamp(id) says so, else in the dim one

@@ -7,10 +7,11 @@ Newest first. Dates are when the build was pushed.
 - **M Dials closer to the M5 F90's own cluster**, measured against a press photo of the car (km/h) laid over the theme at the same scale, and a video of a real car with the engine off:
   - the dials sit where the car's do (hubs 858 px apart), with the car's start angles and sweeps, a dark glass bezel with a chrome rim outside the scale, and the inner ring as the car's: a thin bright line with a fainter one outside it and a short red mark at every number;
   - a number's tick is a narrow white wedge grown out of the scale's edge, the ticks between are short grey dashes; from about 7400 rpm the scale's edge itself turns red;
-  - the needle is the car's hollow silver blade with a round loop at the tail, red inside towards the tip, over a larger chrome hub ring;
+  - the needle as on close-up photos of the car: two thin silver rails with a dark see-through gap, the tail behind the hub a long wedge where the rails meet in a point, and from where it crosses the inner ring out to the tip the gap filled red with pink rails, over a larger chrome hub ring; the needles are drawn over the scale numbers, and a number swells (up to 1.3 times, about its own centre) as the needle comes to it and shrinks back as it goes;
   - the scale numbers, the speed and the gear in the car's square figures (the 1 with its long flat flag), the small print in a condensed face (Roboto Condensed, OFL);
   - with the engine off the rev needle rests below READY by an OFF, the scale numbers go grey and the redline goes, as on the car; the needles no longer sweep to the end and back when the theme comes up (the car's don't: the screen just comes up);
   - after a drive mode change the engine's settings (Efficient, Sport, Sport Plus) are listed in the middle for 3 s, the chosen one white, as on the car;
+  - the theme's layers spread so no connection to the renderer carries more than 8 (the car draws no more): the bottom row's boxes no longer overlap, which had stacked them into a layer each;
   - the setup row (engine, chassis, steering) with the car's icons, Drivelogic's three bars by the gear, the road ahead in white and M red lines, the M5 badge (M stripes) over the rev dial when no owner's badge is chosen, small fuel and oil temperature gauges outside the dials, and the bottom row with the clock, TOTAL, TRIP and the outside temperature in tenths.
 
 ## Dec 13 2026 (JittersCluster 1.3.9)

@@ -2690,6 +2690,7 @@ void main() {
     bool m5 = u_m5.x > 0.5 && u_r.w > 0.5;
     float rimR = u_rim.x * R;
     if (r > max(R + 2.0, rimR + 4.5)) { gl_FragColor = col; return; }
+    if (u_m5.y < -1.5 && r > R + 1.0) { gl_FragColor = col; return; }
     if (m5 && rimR > 0.0 && r > R + (u_c.w > 0.0 ? 1.0 : 2.0)) {
         // the M5 F90's rim: a thin metal arc a tenth of R outside the white line, dark glass between them and a faint line near the white one;
         // the light falls from the top left
@@ -2719,6 +2720,9 @@ void main() {
         gl_FragColor = vec4(c, a * on);
         return;
     }
+    // M Dials: u_m5.y -2 draws only the needle and its hub (a layer of its own over the scale's numbers), -1 the dial without them
+    bool needleOnly = u_m5.y < -1.5;
+    if (!needleOnly) {
     // the face
     float fk = clamp(r / R, 0.0, 1.0);
     vec3 face = mix(u_fc, u_fe, fk * fk);
@@ -2875,6 +2879,8 @@ void main() {
         col.rgb = mix(col.rgb, u_rc, inBand * 0.95);
         }
     }
+    }
+    if (u_m5.y < -0.5 && !needleOnly) { gl_FragColor = col; return; }
     // the needle: a tapered line from a tail behind the hub to the tip, with a glow
     float th = radians(u_a.x + u_a.y * clamp(val, -0.5, 1.0));          // below 0: the M5's rest with the engine off (adial "off")
     vec2 dir = vec2(sin(th), -cos(th));
@@ -2928,32 +2934,36 @@ void main() {
         chrome = mix(chrome, vec3(0.85, 0.12, 0.14), redSide * redSide * 0.55);
         float ring = cov(abs(r - rr) - rw);
         col.rgb = mix(col.rgb, chrome, ring);
-        // the needle over it (the M5 F90): a hollow blade, two bright silver edges with a thin line down the middle, the edges meeting in a round
-        // loop at the end of the tail and in a point at the tip; from about two fifths out to the tip the inside is lit red
-        float tail = u_n.y;
-        float w0 = u_n.z * 0.5;
-        // (M5 press photo, stage 2) as wide all along (0.06 R), narrowing only over the last 0.15 R at either end into a long round drop;
-        // across it two tubes: a light edge, a fill, a thin light middle line, a fill, an edge. Silver from the tail, then (over 0.1 R) a see-through
-        // salmon red to the tip, its edges pink; a thin dark pin 0.03 R past the tip; no halo
-        float tl = R * 0.15;
-        float kT = clamp((tip - along) / tl, 0.0, 1.0), kL = clamp((along + tail) / tl, 0.0, 1.0);
-        float nhw = w0 * sqrt(kT) * sqrt(kL);
-        float nIn = step(-tail, along) * step(along, tip);
-        float nd = (across - nhw) * nIn + (1.0 - nIn) * 99.0;             // < 0 inside
-        float inside = cov(nd + 0.3);
-        float edgeN = cov(abs(nd + 1.0) - 0.8) * nIn;
-        float midN = cov(across - 0.5) * nIn * step(0.3, kT) * step(0.3, kL);
-        float redK = smoothstep(tip * 0.17, tip * 0.27, along);      // red from about 0.78 R behind the tip, blended over 0.1 R
-        vec3 fillC = mix(vec3(0.19, 0.2, 0.22), vec3(0.92, 0.39, 0.43), redK);
-        vec3 edgeC = mix(vec3(0.86, 0.88, 0.9), vec3(1.0, 0.75, 0.77), redK);
-        vec3 midC = mix(vec3(0.72, 0.74, 0.77), vec3(1.0, 0.8, 0.82), redK);
-        float pin = cov(across - 0.7) * step(tip - 2.0, along) * step(along, tip + R * 0.03);
-        col.rgb = mix(col.rgb, vec3(0.16, 0.16, 0.18), pin);
-        col.a = max(col.a, pin);
-        col.rgb = mix(col.rgb, fillC, inside);
-        col.rgb = mix(col.rgb, midC, midN);
-        col.rgb = mix(col.rgb, edgeC, edgeN);
-        col.a = max(col.a, max(inside, edgeN));
+        // the needle over it (the M5 F90, rebuilt from close-ups, Dec 13 2026): two thin silver rails side by side with a dark see-through gap,
+        // as wide all along the front, the tail behind the hub a long wedge where the rails meet in a point; from a little under half way out
+        // to the tip the gap is filled red and the rails turn pink; the front end narrows a little and closes round. No glow.
+        float tailL = max(u_n.y, 1.0);
+        float hw0 = u_n.z * 0.5;
+        float kTail = clamp((along + tailL) / tailL, 0.0, 1.0);                   // 0 at the tail's point, 1 at the centre
+        float kTip = clamp((tip - along) / (R * 0.08), 0.0, 1.0);                // 0 at the tip, 1 from 0.08 R in
+        float nhw = hw0 * min(pow(kTail, 0.85), mix(0.5, 1.0, sqrt(kTip)));
+        float capD = length(vec2(max(along - tip, 0.0), across)) - nhw * 0.55;  // the round front end
+        float bodyD = along <= tip ? across - nhw : capD;
+        float inside = cov(bodyD + 0.2) * step(-tailL, along);
+        float railD = abs(bodyD + 1.1) - 1.0;                                  // a rail 2 px wide along the outline
+        float rail = cov(railD) * step(-tailL, along) * step(along, tip + nhw);
+        float redF = R * 0.53;                                                 // the red starts where the needle crosses the inner arc
+        float redK = smoothstep(redF - 5.0, redF + 7.0, along);
+        float gapIn = inside * (1.0 - rail);
+        // the silver part: the gap dark and see-through; the red part: red, a lighter streak down the middle
+        col.rgb = mix(col.rgb, vec3(0.17, 0.18, 0.20), gapIn * 0.55 * (1.0 - redK));
+        col.rgb = mix(col.rgb, vec3(0.36, 0.37, 0.40), gapIn * cov(across - 0.45) * kTail * step(along, tip - R * 0.05) * (1.0 - redK));
+        float pinN = cov(across - 0.6) * step(tip, along) * step(along, tip + R * 0.03);   // a thin dark pin past the tip
+        col.rgb = mix(col.rgb, vec3(0.20, 0.20, 0.22), pinN);
+        col.a = max(col.a, pinN);
+        vec3 redC = mix(vec3(0.88, 0.08, 0.14), vec3(1.0, 0.45, 0.47), cov(across - 0.8) * 0.55);
+        col.rgb = mix(col.rgb, redC, gapIn * redK);
+        // the inner gap closes round where the red begins: a light bow across it
+        float bow = cov(abs(length(vec2((along - redF) * 1.6, across)) - nhw + 0.95) - 0.8) * step(along, redF) * step(across, nhw);
+        vec3 railC = mix(vec3(0.84, 0.85, 0.88), vec3(1.0, 0.74, 0.76), redK);
+        railC *= 0.92 + 0.08 * kTail;
+        col.rgb = mix(col.rgb, railC, max(rail, bow * 0.5));
+        col.a = max(col.a, max(inside * mix(0.55, 1.0, redK), max(rail, bow * 0.5)));
     }
     gl_FragColor = col;
 }`;
