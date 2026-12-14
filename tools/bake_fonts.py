@@ -67,7 +67,7 @@ CLUSTER_FONTS = [
     ('m5_small', 'RobotoCondensed[wght].ttf', 24, UPPER + LOWER + DIGITS + ' ./x°', 0, [700]),   # km/h, 1/min x 1000, TOTAL, TRIP, the units
     ('m5_val', 'RobotoCondensed[wght].ttf', 40, DIGITS + ' .:+-°C', 0, [740], None, '', False, 0.97),                 # the strip's distances
     ('m5_clk', 'RobotoCondensed[wght].ttf', 32, DIGITS + ' .:+-°CF', 0, [650], None, '', False, 1.05, {'space': 0.14}),   # the clock and the temperature
-    ('m5_tag', 'RobotoCondensed[wght].ttf', 22, UPPER + LOWER + ' °', 0, [550], None, '', False, 1.08),
+    ('m5_tag', 'RobotoCondensed[wght].ttf', 22, UPPER + LOWER + ' °', 0, [650], None, '', False, 0.98),
     ('m5_unit', 'RobotoCondensed[wght].ttf', 16, 'kmi°CF/h', 0, [700]),                       # the side gauges' small units
     ('m5_pop', 'RobotoCondensed[wght].ttf', 29, UPPER + LOWER + ' ', 0, [420], None, '', False, 1.15),   # the drive mode list: regular, wider               # TOTAL, TRIP, the strip's units
     # M: the wide squared numbers (Michroma, SIL OFL) and Barlow for the small print
