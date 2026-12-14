@@ -97,7 +97,44 @@ function probe(log, file) {
 // interfaces themselves with their attributes, broadcasts and methods.
 const TIME_IFACES = /^(?!.*[Tt]ypes\.)(?=.*(autotime|timemanager|TimeManager|AutoTime))/;
 const DASS_IFACES = /^(?!.*[Tt]ypes\.)(?=.*(driverassistanceapplications|DriverAssistanceApplications|XADAndSpeed))/;
-function timeInterfaces(log, file) { return dump(log, TIME_IFACES, 'time', file); }
-function cruiseInterfaces(log, file) { return dump(log, DASS_IFACES, 'cruise', file); }
+// For a subscription the top-level names matter: an interface's attributes (broadcasts, methods) with their type's
+// name, and its instances. Lists of { name, type } under the interface node (any key, two levels down) are printed as
+// "<list>: <name> : <type>"; a key named like "instances" is printed whole.
+function typeName(t) {
+    if (typeof t === 'string') return t;
+    if (t && typeof t === 'object') return typeof t.name === 'string' ? t.name : typeof t.type === 'string' ? t.type : typeof t.dataRef === 'string' ? t.dataRef : JSON.stringify(t).slice(0, 80);
+    return String(t);
+}
+function topLevel(log, ifaceRe, prefix, file) {
+    let db;
+    try { db = JSON.parse(fs.readFileSync(file || CATALOG, 'utf8')); } catch (e) { return; }
+    const seen = {};
+    let n = 0;
+    const show = (iface, node) => {
+        const lists = (x, path, depth) => {
+            if (!x || typeof x !== 'object' || depth > 2) return;
+            Object.keys(x).forEach((k) => {
+                const v = x[k], where = path ? path + '.' + k : k;
+                if (/instance/i.test(k)) { log.info(prefix + ':   ' + where + ': ' + JSON.stringify(v).slice(0, 300)); return; }
+                if (Array.isArray(v) && v.length && v.every((e) => e && typeof e === 'object' && typeof e.name === 'string')) {
+                    v.forEach((e) => log.info(prefix + ':   ' + where + ': ' + e.name + ' : ' + typeName(e.type !== undefined ? e.type : e.dataRef)));
+                } else if (v && typeof v === 'object' && !Array.isArray(v)) lists(v, where, depth + 1);
+            });
+        };
+        log.info(prefix + ': ' + iface + ' (attributes with types)');
+        lists(node, '', 0);
+    };
+    const walk = (v, depth) => {
+        if (!v || typeof v !== 'object' || depth > 10 || n >= 60) return;
+        Object.keys(v).forEach((k) => {
+            const sub = v[k];
+            if (IFACE.test(k) && ifaceRe.test(k) && !seen[k] && n < 60) { seen[k] = true; n++; show(k, sub); }
+            walk(sub, depth + 1);
+        });
+    };
+    walk(db, 0);
+}
+function timeInterfaces(log, file) { topLevel(log, TIME_IFACES, 'time', file); return dump(log, TIME_IFACES, 'time', file); }
+function cruiseInterfaces(log, file) { topLevel(log, DASS_IFACES, 'cruise', file); return dump(log, DASS_IFACES, 'cruise', file); }
 
 module.exports = { probe, dump, timeInterfaces, cruiseInterfaces, CATALOG };
