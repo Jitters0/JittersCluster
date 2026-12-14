@@ -55,7 +55,7 @@ function dump(log, ifaceRe, prefix, file) {
         });
     };
     walk(db, 0);
-    log.info(prefix + ': ' + out.length + ' driver-assistance interface(s) in the catalog');
+    log.info(prefix + ': ' + out.length + ' interface(s) in the catalog match ' + ifaceRe);
     out.forEach((o) => {
         log.info(prefix + ': ' + o.iface);
         // the members in rows of a few, so a line fits the screen
@@ -91,4 +91,13 @@ function probe(log, file) {
     return found;
 }
 
-module.exports = { probe, dump, CATALOG };
+// 1.3.13: the real interfaces, not their *Types packages. A car's 1.3.12 log: AutoTime.current came as all zeros and
+// never again, and the cruise dump above listed 718 type definitions (DisplayDriverAssistanceLongitudinalStruct with
+// valueRequestedSpeed and dispXCC among them) but not which interface's attribute carries them. These list the
+// interfaces themselves with their attributes, broadcasts and methods.
+const TIME_IFACES = /^(?!.*[Tt]ypes\.)(?=.*(autotime|timemanager|TimeManager|AutoTime))/;
+const DASS_IFACES = /^(?!.*[Tt]ypes\.)(?=.*(driverassistanceapplications|DriverAssistanceApplications|XADAndSpeed))/;
+function timeInterfaces(log, file) { return dump(log, TIME_IFACES, 'time', file); }
+function cruiseInterfaces(log, file) { return dump(log, DASS_IFACES, 'cruise', file); }
+
+module.exports = { probe, dump, timeInterfaces, cruiseInterfaces, CATALOG };
