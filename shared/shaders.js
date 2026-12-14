@@ -2974,7 +2974,7 @@ void main() {
         vec3 gapC = mix(vec3(0.03, 0.032, 0.04), vec3(0.34, 0.36, 0.40), midL * 0.8);
         vec3 redC = mix(vec3(0.88, 0.08, 0.14), vec3(1.0, 0.36, 0.40), midL * 0.3);
         col.rgb = mix(col.rgb, mix(gapC, redC, redK), gapIn);
-        vec3 railC = mix(vec3(0.92, 0.94, 0.99), vec3(1.0, 0.67, 0.71), redK) * mix(1.0, 0.92, tailK);
+        vec3 railC = mix(vec3(0.84, 0.88, 0.97), vec3(1.0, 0.67, 0.71), redK) * mix(1.0, 0.92, tailK);
         col.rgb = mix(col.rgb, railC, rail * inside + rail * (1.0 - inside) * 0.0);
         col.a = max(col.a, max(inside * mix(0.9, 1.0, redK), rail * inside));
     }
