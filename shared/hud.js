@@ -4058,6 +4058,15 @@ class HudApp {
 
     _tick() {
         const now = Date.now();
+        // the car's clock set back (its time sync steps it, by seconds or more): every "repaint at most every N ms" stamp below is
+        // in the clock's future, and the text widgets (the M Dials' speed and gear digits) stood still until the clock caught up
+        // with them while the needles, on the monotonic clock, moved on (Dec 13 2026). Forget the stamps.
+        if (this.wallAt && now < this.wallAt - 1000) {
+            this.log.info('the car\'s clock went back ' + Math.round((this.wallAt - now) / 1000) + ' s: the readouts repaint now');
+            this.widgets.forEach((x) => { x.lastPaint = 0; });
+            this.bumpAt = 0;
+        }
+        this.wallAt = now;
         this._smoothRpm(now);
         this._recupTick(now);
         if (this.charging === true || (this.car.data().demo && process.env.KB_CHARGING && !this.charging)) this._chargeUpdate(now, null);
@@ -4225,6 +4234,7 @@ class HudApp {
 
     _update(x, now, force) {
         const w = x.w;
+        if (x.lastPaint > now) x.lastPaint = 0;          // painted "in the future": the car's clock was set back since (see _tick)
         if (w.type === 'atext') {
             if (!force && now - x.lastPaint < (w.rate || TEXT_MS)) return;
             const s = this._resolve(w.text);
