@@ -3430,9 +3430,10 @@ void main() {
         float dh = fq.y - yh, de = xe - fq.x;
         float inF = smoothstep(-0.5, 2.5, dh) * smoothstep(-0.5, 2.5, de) * (1.0 - smoothstep(u_fr.w - 14.0, u_fr.w, fq.y))
             * smoothstep(u_fh.z, u_fh.z + 180.0, fq.x);
-        // brightest along the road's edge and lower down, a thin light under the horizon, a little everywhere
-        float down = smoothstep(0.0, u_fr.w - yh, dh);
-        float fk = inF * ((u_fr.z + (1.0 - u_fr.z) * exp(-de / u_fr.x)) * (0.35 + 0.65 * down) + 0.3 * exp(-dh / u_fr.y));
+        // brightest along the road's edge half way down, half that at the bottom row; a thin light under the horizon
+        float down = clamp(dh / max(u_fr.w - yh, 1.0), 0.0, 1.0);
+        float vert = (0.35 + 0.65 * smoothstep(0.0, 0.5, down)) * (1.0 - 0.5 * smoothstep(0.5, 1.0, down));
+        float fk = inF * ((u_fr.z + (1.0 - u_fr.z) * exp(-de / u_fr.x)) * vert + 0.3 * exp(-dh / u_fr.y));
         acc += u_fc * fk;
         al = max(al, fk * max(u_fc.r, max(u_fc.g, u_fc.b)));
     }
