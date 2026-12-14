@@ -64,6 +64,13 @@ node deploy/mgu-install.js usb-repo <флешка> ../JittersCluster
 - **Стрелки дёргаются или тема тормозит:** Settings → **Cluster update rate** → Light, или тема полегче.
 - Последняя строка вкладки Settings пишет, что приложение делает и почему что-то не рисуется.
 - **Лог приложения прямо на экране:** Settings → **Log**. Фильтры All / Cruise / Warnings, листается контроллером или пальцем. Тот же лог лежит в `/var/opt/public/oap/oap_<uid>/data/jitters_cluster.log` (по SSH).
+- **Полный лог в файл (чтобы отправить целиком):** Settings → **Log**, справа вверху **Full log to file**: переключатель включает и выключает запись, **Clear** стирает файл и начинает заново. Пока запись включена, в `/var/opt/public/oap/oap_<uid>/data/jitters_cluster-full.log` идёт всё: строки приложения (и debug), SDK и console. Включённая запись переживает перезапуск и ловит следующий старт с первой строки. Больше 16 МБ файл не занимает: на 8 МБ он уходит в `jitters_cluster-full.log.1`, а прежний `.1` удаляется. Забрать одним файлом, старое сначала:
+
+  ```sh
+  ssh root@<IP ГУ> 'cat /var/opt/public/oap/oap_*/data/jitters_cluster-full.log.1 /var/opt/public/oap/oap_*/data/jitters_cluster-full.log 2>/dev/null' > jitters_cluster-full.log
+  ```
+
+  или оба файла как есть: `scp 'root@<IP ГУ>:/var/opt/public/oap/oap_*/data/jitters_cluster-full.log*' .`
 
 Подробно о темах и настройках: [apps/jitters_cluster/README.md](apps/jitters_cluster/README.md).
 

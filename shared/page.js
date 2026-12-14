@@ -112,6 +112,7 @@ class Page {
         const ctx = this.ctx;
         this.loop = ctx.loop('MAIN', 10, () => this.render());
         ctx.settings.onChange(() => this.kick());
+        if (ctx.fullLog && ctx.fullLog.onChange) ctx.fullLog.onChange(() => { this.fullSize = null; this.kick(); });
         ctx.onLayout(() => this.kick());
         this.hud.onStatus(() => this.kick());
         this.render();
@@ -241,7 +242,7 @@ class Page {
         this.rail(cv, bottom);
         const body = { look: this.lookTab, readouts: this.readoutsTab, position: this.positionTab, map: this.mapTab, colours: this.coloursTab, badge: this.badgeTab, alerts: this.alertsTab, gmeter: this.gmeterTab, settings: this.settingsTab, zeiger: this.zeigerTab, log: this.logTab }[this.tab];
         if (body) body.call(this, cv, bottom);
-        this.demoButton(cv);
+        if (this.tab !== 'log') this.demoButton(cv);           // the Log screen has the full log's buttons there
         cv.target = target;
         if (this.picker) this.drawPicker(cv, bottom);
         if (this.confirm) this.drawConfirm(cv, bottom);
@@ -778,9 +779,41 @@ class Page {
     /** Settings' "Log" row: opens the Log screen. */
     logRow(cv, x, y, w, h) {
         const base = this.rowBox(cv, x, y, w, 'Log', h);
-        cv.text('The app\'s recent lines', x + w - 40, base, 19, C.blueHi, { align: 'right', font: 'bold', literal: true });
+        const full = this.fullLog() && this.fullLog().on;
+        cv.text(full ? 'Recent lines · full log on' : 'The app\'s recent lines', x + w - 40, base, 19, C.blueHi, { align: 'right', font: 'bold', literal: true });
         chevron(cv, x + w - 24, y + h / 2, C.dim);
         cv.target(x, y, w, h, () => { this.tab = 'log'; this.logView.off = 0; this.logView.read = 0; this.kick(); }, 'log:open', 14);
+    }
+
+    /** The kit's full log (kit/runtime/fulllog.js), null where the kit has none. */
+    fullLog() { return this.ctx.fullLog || null; }
+    /**
+     * The Log screen's "Full log to file" controls, top right: everything the app, the SDK and the console write
+     * (debug too) goes to data/<app id>-full.log while it is on, to be taken off by SSH (README). Two buttons: the
+     * switch (the hidden setting "fullLog", so it stays on over a restart and takes the next start from its first
+     * line) and Clear (both files deleted, a new first line). It never takes more than 16 MB: at 8 MB it goes on
+     * to .1, the older one dropped. Here and not as a Settings row: the Settings tab has no room for another.
+     */
+    fullLogControls(cv, by, bh) {
+        const F = this.fullLog();
+        if (!F) return;
+        const on = F.on, now = Date.now();
+        if (!this.fullSize || now - this.fullSize.t > 1000) this.fullSize = { t: now, n: F.size() };
+        // the switch, at the right edge
+        const tx = CR - 66, ty = by + (bh - 32) / 2;
+        cv.roundRect(tx, ty, 66, 32, 16, on ? C.blue : '#ffffff1f');
+        cv.circle(on ? tx + 50 : tx + 16, ty + 16, 12, on ? '#ffffff' : '#c9d1dc');
+        cv.target(tx - 6, by, 72, bh, () => { this.set('fullLog', !on); this.fullSize = null; }, 'fulllog:switch', 16);
+        // Clear (only when there is something to clear)
+        const n = this.fullSize.n, has = n > 0;
+        const ct = 'Clear', cw = cv.textWidth(ct, 15, { font: 'bold', literal: true }) + 32, ch = bh - 4, cx = tx - 14 - cw, cy = by + 2;
+        cv.roundRect(cx, cy, cw, ch, ch / 2, has ? '#ffffff1a' : '#ffffff0a');
+        cv.text(ct, cx + cw / 2, cy + ch / 2 + 6, 15, has ? C.text : '#ffffff40', { align: 'center', font: 'bold', literal: true });
+        if (has) cv.target(cx, cy, cw, ch, () => { F.clear(); this.fullSize = null; this.kick(); }, 'fulllog:clear', ch / 2);
+        // what it is and how big
+        const size = n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n >= 1024 ? Math.round(n / 1024) + ' KB' : has ? n + ' B' : '';
+        const st = 'Full log to file: ' + (on ? 'recording' : 'off') + (size ? ' · ' + size : '');
+        cv.text(st, cx - 14, by + bh / 2 + 6, 16, on ? C.blueHi : C.dim, { align: 'right', font: 'bold', literal: true });
     }
 
     /* ---------- Log (from Settings) ---------- */
@@ -839,6 +872,7 @@ class Page {
             cv.target(fx, by + 2, fw, bh - 4, () => { L.filter = f[0]; L.off = 0; this.kick(); }, 'log:filter:' + f[0], (bh - 4) / 2);
             fx += fw + 8;
         });
+        this.fullLogControls(cv, by, bh);
         // the lines, wrapped to the card; rows made again only when the lines or the filter change
         const x = CX, y = 90, w = CW, h = bottom - 30 - y, rh = 20, tx = x + 16, tw = w - 48;
         glass(cv, x, y, w, h, false);

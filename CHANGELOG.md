@@ -2,6 +2,10 @@
 
 Newest first. Dates are when the build was pushed.
 
+## Dec 14 2026 (JittersCluster 1.3.11)
+
+- **Full log to file, to send whole.** Settings > Log has a **Full log to file** switch and a **Clear** button top right (where Play demo sits on the other tabs). While it is on, every line goes to `data/jitters_cluster-full.log`: the app's own (debug too, which the usual log leaves out), the SDK's at every level, and console lines from the shared modules. The usual `jitters_cluster.log` (256 KB, info and up) is unchanged. The switch is a hidden setting (`fullLog`), so the full log stays on over a restart and takes the next start from its first line; its first line says the version, Node, the run and the saved settings. Lines are written once a second, not one write each. At 8 MB the file goes on to `.log.1` (the older `.1` deleted), so it never takes more than about 16 MB; Clear deletes both and starts again. Take it off with `ssh root@<car> 'cat /var/opt/public/oap/oap_*/data/jitters_cluster-full.log.1 /var/opt/public/oap/oap_*/data/jitters_cluster-full.log 2>/dev/null' > jitters_cluster-full.log`. In `kit/runtime/fulllog.js`, wired in `kit/runtime/mgu.js` (and the bench's `kit/tools/hu-stub.js`). The Settings tab's Log row says "full log on" while it records.
+
 ## Dec 13 2026 (JittersCluster 1.3.10)
 
 - **M Dials closer to the M5 F90's own cluster**, measured against a press photo of the car (km/h) laid over the theme at the same scale, and a video of a real car with the engine off:

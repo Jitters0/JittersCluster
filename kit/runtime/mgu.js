@@ -40,20 +40,54 @@ const LOG_FILE = path.join(DATA_DIR, SPEC.id + '.log');
 const RUN_TAG = Date.now().toString(36);
 // drop drawn frames left by earlier runs
 try { fs.readdirSync(RHMI_RES).filter((f) => /^dyn_/.test(f)).forEach((f) => { try { fs.unlinkSync(path.join(RHMI_RES, f)); } catch (e) {} }); } catch (e) {}
-function fileLog(level, msg) {
+// the full log (fulllog.js): every line, debug and the SDK's too, while the hidden setting "fullLog" is on; read from
+// settings.json here already, so a start's first lines go in (the Settings listener in runInner follows changes)
+const { FullLog } = require('./fulllog');
+const full = new FullLog(path.join(DATA_DIR, SPEC.id + '-full.log'), () => {
+    let saved = '';
+    try { saved = fs.readFileSync(path.join(DATA_DIR, 'settings.json'), 'utf8').replace(/\s+/g, ' '); } catch (e) { /* defaults */ }
+    return SPEC.id + ' ' + SPEC.version + ', node ' + process.version + ', pid ' + process.pid + ', run ' + RUN_TAG + ', settings ' + saved;
+});
+try { if (JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'settings.json'), 'utf8')).fullLog === true) full.set(true, 'app start'); } catch (e) { /* off */ }
+function fileLog(level, msg, notFull) {
+    if (!notFull) full.line(level, msg);
     try {
         const st = fs.existsSync(LOG_FILE) ? fs.statSync(LOG_FILE) : null;
         if (st && st.size > 256 * 1024) fs.renameSync(LOG_FILE, LOG_FILE + '.1');
         fs.appendFileSync(LOG_FILE, new Date().toISOString() + ' ' + level + ' ' + msg + '\n');
     } catch (e) { /* data dir not writable (host preview) */ }
 }
+let inSdk = 0;
+// every SDK line to the full log (while it is on: nothing is formatted otherwise); the app's own lines come through
+// log below and are not taken twice
+['error', 'warn', 'info', 'debug', 'trace'].forEach((level) => {
+    const original = sdkLog[level];
+    if (typeof original !== 'function') return;
+    sdkLog[level] = (...args) => {
+        if (full.on) {
+            const message = args.map((x) => x && x.stack || (typeof x === 'object' ? safeJson(x) : String(x))).join(' ');
+            if (message.indexOf(SPEC.id + ': ') !== 0) full.line('SDK_' + level.toUpperCase(), message);
+        }
+        inSdk++;                 // the SDK's logger may print to the console: not taken a second time below
+        try { return original.apply(sdkLog, args); } finally { inSdk--; }
+    };
+});
+// console.log / warn / error (shared modules' own lines) to the full log as well
+['log', 'info', 'warn', 'error'].forEach((level) => {
+    const original = console[level];
+    console[level] = (...args) => {
+        if (full.on && !inSdk) full.line('CONSOLE_' + level.toUpperCase(), args.map((x) => x && x.stack || (typeof x === 'object' ? safeJson(x) : String(x))).join(' '));
+        return original.apply(console, args);
+    };
+});
+function safeJson(x) { try { return JSON.stringify(x); } catch (e) { return String(x); } }
 // The SDK can swallow the first RHMI resource error and fail later with a misleading
 // null entry-point factory. Preserve the original warnings/errors in the app log.
 ['warn', 'error'].forEach((level) => {
     const original = sdkLog[level];
     sdkLog[level] = (...args) => {
         const message = args.map((x) => x && x.stack || String(x)).join(' ');
-        if (message.indexOf(SPEC.id + ': ') !== 0) fileLog('SDK_' + level.toUpperCase(), message);
+        if (message.indexOf(SPEC.id + ': ') !== 0) fileLog('SDK_' + level.toUpperCase(), message, true);
         return original.apply(sdkLog, args);
     };
 });
@@ -63,7 +97,7 @@ function fileLog(level, msg) {
     const original = sdkLog.info;
     sdkLog.info = (...args) => {
         const message = args.map((x) => x && x.stack || String(x)).join(' ');
-        if (/conditionalLoading|_createRhmiApplication/.test(message) && message.indexOf(SPEC.id + ': ') !== 0) fileLog('SDK_INFO', message);
+        if (/conditionalLoading|_createRhmiApplication/.test(message) && message.indexOf(SPEC.id + ': ') !== 0) fileLog('SDK_INFO', message, true);
         return original.apply(sdkLog, args);
     };
 }
@@ -73,12 +107,13 @@ const log = {};
         const msg = a.map((x) => (x && x.stack) ? x.stack : (typeof x === 'object' ? JSON.stringify(x) : String(x))).join(' ');
         try { sdkLog[lvl](SPEC.id + ': ' + msg); } catch (e) {}
         if (lvl !== 'debug' || process.env.MGU_DEBUG) fileLog(lvl.toUpperCase(), msg);
+        else full.line('DEBUG', msg);
     };
 });
 
 // crashes otherwise only reach DLT; keep the reason next to the app's log
 process.on('uncaughtException', (e) => { fileLog('FATAL', 'uncaught: ' + (e && e.stack || e)); process.exit(1); });
-process.on('exit', (code) => fileLog(code ? 'FATAL' : 'INFO', 'exit code ' + code + ' rss=' + Math.round(process.memoryUsage().rss / 1048576) + 'MB'));
+process.on('exit', (code) => { fileLog(code ? 'FATAL' : 'INFO', 'exit code ' + code + ' rss=' + Math.round(process.memoryUsage().rss / 1048576) + 'MB'); full.flush(); });
 
 /* ---------------- settings (persisted in data/settings.json) ---------------- */
 class Settings {
@@ -516,13 +551,14 @@ async function runInner(impl) {
     await app.start();
     active();
     const settings = new Settings(SPEC.settings);
+    settings.onChange((key, value) => { if (key === 'fullLog') full.set(value === true, 'turned on'); });
     // impl.background(bg): what the app does with or without its screens (app.json "autostart": true, an app the
     // platform starts by itself); bg = { app, log, settings, signals, spec, dataDir }. What it returns is
     // ctx.background for impl.start. From the upstream MGU App Kit (issue #16).
     let background = null;
     if (impl && impl.background) {
         try {
-            background = await impl.background({ app, log, settings, signals: require('./signals'), spec: SPEC, dataDir: DATA_DIR });
+            background = await impl.background({ app, log, settings, signals: require('./signals'), spec: SPEC, dataDir: DATA_DIR, fullLog: full });
         } catch (e) { log.error('background start: ' + (e && e.stack || e)); }
         if (!app.rhmiApplication) { log.info('no screens for this start: running in the background'); return; }
     }
@@ -540,6 +576,8 @@ async function runInner(impl) {
     ui.display = display;
     const ctx = {
         app, ui, settings, log, spec: SPEC, dataDir: DATA_DIR, display, widget, background,
+        /** The full log (fulllog.js): fullLog.file, .on, .size(), .clear(); on / off with the "fullLog" setting. */
+        fullLog: full,
         signals: require('./signals'),
         theme: () => themes.theme(settings.get('theme')),
         /**
@@ -738,4 +776,4 @@ async function runInner(impl) {
     return ctx;
 }
 
-module.exports = { run, log, Settings, SPEC };
+module.exports = { run, log, Settings, SPEC, fullLog: full };
