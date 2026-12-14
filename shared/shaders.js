@@ -2711,8 +2711,8 @@ void main() {
             return;
         }
         float glass = step(R + 1.0, r) * (1.0 - smoothstep(rimR - 1.0, rimR + 0.5, r));
-        vec3 c = vec3(0.02, 0.022, 0.028) * (0.7 + 0.5 * lightK);
-        float a = glass * 0.7;
+        vec3 c = vec3(0.012, 0.016, 0.028) * (0.7 + 0.5 * lightK);
+        float a = glass * 0.35;                                       // (R18-2) faint: no edge where it meets the backdrop
         float faint = cov(abs(r - (R + 0.055 * R)) - 0.6) * (0.22 + 0.12 * lightK);
         c = mix(c, vec3(0.75, 0.78, 0.82), faint);
         float rim = cov(abs(r - rimR) - 1.4);                          // a thin silver edge (0.01 R), 120..160 of 255
