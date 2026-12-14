@@ -1438,7 +1438,7 @@
       "needleSprite": "m5-needle",
       "needleScale": [
         0.94,
-        1.0
+        1.5
       ]
     },
     {
@@ -1540,7 +1540,7 @@
       "needleSprite": "m5-needle",
       "needleScale": [
         0.94,
-        1.0
+        1.5
       ]
     },
     {
