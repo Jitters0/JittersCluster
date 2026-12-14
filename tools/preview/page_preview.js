@@ -61,6 +61,12 @@ const ctx = {
     settings: { get: (k) => store[k], set: (k, v) => { store[k] = v; }, item: (k) => spec.settings.find((s) => s.key === k) || null, onChange() {} },
     log: { info() {}, warn() {}, error() {} },
 };
+// Settings > Full log to file: the kit's real full log in a temporary folder (PREVIEW_FULLLOG=1: on, with some lines)
+{
+    const { FullLog } = require(path.join(stage, 'kit', 'fulllog'));
+    ctx.fullLog = new FullLog(path.join(stage, spec.id + '-full.log'), () => spec.id + ' ' + spec.version);
+    if (process.env.PREVIEW_FULLLOG) { ctx.fullLog.set(true); for (let i = 0; i < 3000; i++) ctx.fullLog.line('DEBUG', 'preview line ' + i); ctx.fullLog.flush(); store.fullLog = true; }
+}
 const hud = quiet({
     // PREVIEW_DRIVE=sport[:plus|:individual]: the drive mode the car is in (byMode cells, the list's tabs)
     driveMode: (process.env.PREVIEW_DRIVE || '').split(':')[0] || null, driveVariant: (process.env.PREVIEW_DRIVE || '').split(':')[1] || null, drivePhev: null, phevSeen: false,

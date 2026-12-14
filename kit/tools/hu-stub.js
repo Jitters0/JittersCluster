@@ -25,7 +25,20 @@ function headUnit(stage, o) {
     const live = !!o.live, out = o.dataDir;
     const kitDir = path.join(stage, 'source', 'javascript', 'kit');
     const spec = JSON.parse(fs.readFileSync(path.join(kitDir, 'app-spec.json'), 'utf8'));
-    const log = o.log || { info: console.log, warn: console.warn, error: console.error, debug: () => {} };
+    const baseLog = o.log || { info: console.log, warn: console.warn, error: console.error, debug: () => {} };
+    // as kit/mgu.js: the full log (fulllog.js) in the data folder, on with the "fullLog" setting (live only)
+    let full = null;
+    try {
+        const { FullLog } = require(path.join(kitDir, 'fulllog'));
+        if (live && out) full = new FullLog(path.join(out, spec.id + '-full.log'), () => spec.id + ' ' + spec.version + ' (bench)');
+    } catch (e) { /* a kit without it */ }
+    const log = {};
+    ['info', 'warn', 'error', 'debug'].forEach((l) => {
+        log[l] = (...a) => {
+            if (full) full.line(l.toUpperCase(), a.map((x) => x && x.stack || (typeof x === 'object' ? JSON.stringify(x) : String(x))).join(' '));
+            return baseLog[l].apply(baseLog, a);
+        };
+    });
     const src = fs.readFileSync(path.join(kitDir, 'mgu.js'), 'utf8').replace(/\r\n/g, '\n');
     const { Settings } = (() => {
         // reuse the real Settings class without loading the SDK
@@ -70,6 +83,11 @@ function headUnit(stage, o) {
     const themeFn = () => require(path.join(kitDir, 'themes')).theme(settings.get('theme'));
     const { Display } = require(path.join(kitDir, 'display'));
     settings.onChange = settings.onChange || (() => {});
+    if (full) {
+        if (settings.get('fullLog') === true) full.set(true, 'app start');
+        settings.onChange((k, v) => { if (k === 'fullLog') full.set(v === true, 'turned on'); });
+        process.on('exit', () => full.flush());
+    }
     display = hu.display = new Display(ui, log, spec, settings, themeFn);
     if (live) ui.display = display;
     else {
@@ -80,7 +98,7 @@ function headUnit(stage, o) {
     const WIDGETS = hu.WIDGETS = [{ spawnId: 1, big: false, size: 1, visible: true }, { spawnId: 2, big: true, size: 2, visible: true }];
     hu.widgetFn = null;
     const ctx = hu.ctx = {
-        ui, settings, spec, dataDir: out, log, display,
+        ui, settings, spec, dataDir: out, log, display, fullLog: full,
         canvas: (w, h) => display.canvas(w, h),
         onTab(fn) { display.onTab = fn; },
         // as kit/mgu.js: the kit's own screen (tabs, page buttons, sheets, scrolling) where the renderer has the app
