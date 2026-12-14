@@ -221,16 +221,17 @@ if (require.main === module) {
             let lay;
             try { lay = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch (e) { console.log('X ' + app + '/' + f + ': ' + e.message); worst = 'crash'; return; }
             (lay.widgets || []).forEach((w) => {
-                const src = shaders[w.type];
+                const kind = w.type === 'adial' && w.art ? 'm5dial' : w.type;     // M Dials' baked dials (1.3.13)
+                const src = shaders[kind];
                 if (!src) return;
-                if (compiler && !(w.type in compiled)) {
+                if (compiler && !(kind in compiled)) {
                     const b = compile(src);
                     if (b.missing) { compiler = false; console.log('! glslangValidator not found (brew install glslang): shaders not compiled'); }
-                    else compiled[w.type] = b;
+                    else compiled[kind] = b;
                 }
-                const b = compiled[w.type], broken = b && !b.ok;
+                const b = compiled[kind], broken = b && !b.ok;
                 const r = layer(src, w.w, w.h, app === 'idrive_hud_widgets' ? 'hud' : 'panel');
-                (used[w.type] = used[w.type] || new Set()).add(app === 'idrive_hud_widgets' ? 'hud' : 'cluster');
+                (used[kind] = used[kind] || new Set()).add(app === 'idrive_hud_widgets' ? 'hud' : 'cluster');
                 if (broken || r.level === 'crash') worst = 'crash';
                 if (r.level === 'ok' && !broken && !process.argv.includes('--all')) return;
                 console.log((broken || r.level === 'crash' ? 'X ' : r.level === 'warn' ? '! ' : '  ') + (app.replace('idrive_hud_widgets', 'hud').replace('jitters_cluster', 'cluster') + '/' + f.replace('.json', '') + ' ' + w.id + ' (' + w.type + ' ' + w.w + 'x' + w.h + ')').padEnd(44) + r.text + (broken ? ', does not compile' : ''));

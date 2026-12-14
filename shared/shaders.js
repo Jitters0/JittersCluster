@@ -2995,6 +2995,166 @@ void main() {
     }
     gl_FragColor = col;
 }`;
+// ---- M Dials' dials, light (1.3.13): the still parts are a baked picture (tools/bake_m5.js, from ADIAL above), this draws only
+// what moves. The KOMBI's display went ~2 s after the whole ADIAL dials showed (1.3.10 .. 1.3.13).
+const M5DIAL = `// One M Dials dial in a cluster-render "effect" layer (GLSL ES 1.00): the scale, its rings, marks and rim come from u_art (one
+// channel: how bright each pixel is, as the full ADIAL drew it with the marks red and no redline); the colour comes back from where
+// the pixel is (rim, white line, ticks, inner ring, marks), the redline, the marks' grey with the engine off, the needle and the hub
+// are drawn here. Straight alpha out; a big dial's disc is opaque. v_uv (0,0) is the top-left.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform sampler2D u_art;   // the baked scale (R8, the layer's own size)
+uniform vec4 u_c;          // centre x, y, outer radius, hub radius (px; hub 0: a side gauge, no disc, a bar needle)
+uniform vec4 u_a;          // the scale's start angle and sweep (degrees, clockwise from 12 o'clock), the value 0..1, the redline start 0..1 (>= 1: none)
+uniform vec4 u_t;          // major ticks (intervals), minor ticks between two majors, -, -
+uniform vec4 u_n;          // the needle's length (fraction of the radius), its tail (px), its width (px), -
+uniform vec4 u_r;          // the inner ring's radius (fraction; 0 = none), -, the bezel's width (px), -
+uniform vec3 u_tc;         // tick colour
+uniform vec3 u_rc;         // redline colour (ticks)
+uniform vec3 u_bc;         // the white line's colour
+uniform vec3 u_fc;         // the face's colour (a big dial's disc)
+uniform vec4 u_m5;         // 1 marks red (engine running), 2 grey; -, -, the end ticks (as baked: 1 fuel, 2 oil)
+uniform vec4 u_pt;         // the value as a path in the renderer's clock (shared/e36.js nextPath): its keys' times
+uniform vec4 u_pv;         // and their values 0..1 (u_pt.w 0: no path, u_a.z as sent)
+uniform float u_time;      // the renderer's clock
+float pathVal(vec4 T, vec4 A) {
+    float s = u_time - T.x;
+    s -= 3600.0 * floor((s + 1800.0) / 3600.0);
+    if (s < -0.25) return A.x;
+    if (s < T.y) return A.x + (A.y - A.x) * s / max(T.y, 0.0001);
+    if (s < T.z) return A.y + (A.z - A.y) * (s - T.y) / max(T.z - T.y, 0.0001);
+    return A.z + (A.w - A.z) * min(1.0, (s - T.z) / max(T.w - T.z, 0.0001));
+}
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+float mx3(vec3 c) { return max(c.r, max(c.g, c.b)); }
+void main() {
+    vec2 q = v_uv * u_size - u_c.xy;
+    float r = length(q);
+    float R = u_c.z, hr = u_c.w, bw = u_r.z, ir = u_r.x * R;
+    if (r > R * 1.12 + 5.0) { gl_FragColor = vec4(0.0); return; }
+    float I = texture2D(u_art, v_uv).r;
+    float ang = degrees(atan(q.x, -q.y));
+    float rel = mod(ang - u_a.x + 720.0, 360.0);
+    float sweep = u_a.y;
+    if (rel > 180.0 + sweep * 0.5) rel -= 360.0;
+    // the colour the baked brightness stands for, by where the pixel is
+    vec3 tint = vec3(0.935, 0.957, 1.0);                                  // the rim
+    if (r <= R + 3.0) tint = u_bc / mx3(u_bc);                            // the white line and its halo
+    if (r < R + 0.5) {                                                    // the ticks (a number's grows out of the white line)
+        float steps = u_t.x * (u_t.y + 1.0);
+        float f = clamp(rel / sweep, -0.05, 1.05) * steps;
+        float k = floor(f + 0.5);
+        bool major = mod(k, u_t.y + 1.0) < 0.5;
+        bool red = k / steps >= u_a.w - 0.001;
+        float bm = mx3(u_tc) * (major ? 1.0 : 0.62);
+        vec3 c = red ? u_rc : (major ? u_tc : u_tc * 0.62);
+        bool own = red;
+        if (u_m5.w > 0.5 && k < (u_m5.w > 1.5 ? 2.5 : 0.5)) { c = vec3(1.0, 0.16, 0.2); bm = 1.0; own = true; }
+        if (u_m5.w > 1.5 && k > steps - 0.5) { c = vec3(0.25, 0.62, 1.0); bm = 1.0; own = true; }
+        // on the white line only a coloured tick keeps its colour, within its width
+        float dPx = radians(abs(f - k) * sweep / steps) * r;
+        if (r < R - bw - 1.5 || (own && major && dPx < max(R * 0.0175, 4.6) + 0.7)) tint = c / bm;
+    }
+    if (ir > 0.0 && r < ir + 12.0) {                                      // the inner double ring and its marks
+        vec3 ring = r < ir + 2.25 ? vec3(0.887, 0.928, 1.0) : vec3(0.806, 0.871, 1.0);
+        float seg = sweep / max(u_t.x, 1.0);
+        float km = floor(rel / seg + 0.5);
+        float dk = abs(rel - km * seg) * 0.0174533 * r;
+        float m = cov(dk - 1.0) * smoothstep(ir - 1.5, ir - 0.5, r) * (1.0 - smoothstep(ir + 9.0, ir + 10.5, r)) * step(0.5, km) * step(km, u_t.x + 0.1);
+        vec3 mark = (u_m5.x > 1.5 ? vec3(0.52, 0.55, 0.6) : vec3(0.95, 0.12, 0.16)) / 0.95;
+        tint = mix(ring, mark, m);
+    }
+    float disc = hr > 0.0 ? cov(r - R) : 0.0;
+    float a = max(disc, I);
+    vec4 col = vec4((tint * I + u_fc * max(disc - I, 0.0)) / max(a, 0.001), a);
+    // the redline: the white line red from there on, a little past the end, glowing inwards
+    if (u_a.w < 1.0) {
+        float lo = u_a.x + sweep * u_a.w;
+        float rr = mod(ang - lo + 720.0, 360.0);
+        float span = sweep * (1.0 - u_a.w) + 5.0;
+        float inR = step(rr, span) * smoothstep(0.0, 1.5, rr) * (1.0 - smoothstep(span - 3.0, span, rr));
+        float line = smoothstep(R - bw - 1.0, R - bw, r) * cov(r - R);
+        float glowIn = exp(-max(R - bw - r, 0.0) / 3.0) * step(r, R - bw) * 0.3;
+        float k = clamp(line + glowIn, 0.0, 1.0) * inR;
+        col.rgb = mix(col.rgb, vec3(1.0, 0.13, 0.17), k);
+        col.a = max(col.a, k);
+    }
+    if (r > R + (hr > 0.0 ? 1.0 : 2.0)) { gl_FragColor = col; return; }  // (the needle stops at the rim, as in ADIAL)
+    // the needle
+    float val = u_pt.w > 0.0 ? pathVal(u_pt, u_pv) : u_a.z;
+    float th = radians(u_a.x + sweep * clamp(val, -0.5, 1.0));             // below 0: the rest with the engine off
+    vec2 dir = vec2(sin(th), -cos(th));
+    float along = dot(q, dir);
+    float across = abs(dot(q, vec2(-dir.y, dir.x)));
+    float tip = u_n.x * R;
+    if (hr <= 0.0) {
+        // a side gauge: a red bar from its inner end (-tail) to the tip, with a glow
+        float st = max(-u_n.y, 0.0);
+        float inB = smoothstep(st - 1.0, st + 6.0, along) * (1.0 - smoothstep(tip - 1.0, tip, along));
+        float hb = u_n.z * 0.5 * mix(1.0, 0.12, clamp((along - st) / max(tip - st, 1.0), 0.0, 1.0));
+        float body = cov(across - hb) * inB;
+        float gl = exp(-max(across - hb, 0.0) / max(u_n.w, 0.5)) * inB * 0.5;
+        col.rgb = mix(col.rgb, vec3(1.0, 0.08, 0.12), max(gl, body));
+        col.rgb = mix(col.rgb, vec3(1.0, 0.45, 0.45), cov(across - 0.6) * inB * 0.6);
+        col.a = max(col.a, max(gl, body));
+        gl_FragColor = col;
+        return;
+    }
+    // the hub: a black disc in a chrome ring, light on the left and the bottom, a red glow inside on the tail's side
+    float rr = hr * 1.25, rw = hr * 0.13;
+    if (r < rr + rw + 2.0) {
+        col.rgb = mix(col.rgb, vec3(0.0), cov(r - rr));
+        col.a = max(col.a, cov(r - rr - rw));
+        vec2 gc = -dir * rr * 0.62;
+        float glowR = exp(-dot(q - gc, q - gc) / (rr * rr * 0.16)) * (1.0 - smoothstep(rr - rw - 2.0, rr - rw, r));
+        col.rgb = mix(col.rgb, vec3(0.95, 0.06, 0.10), clamp(glowR * 0.95, 0.0, 1.0));
+        vec2 nq = q / max(r, 0.001);
+        float hiK = max(clamp(dot(nq, normalize(vec2(-0.6, -0.8))), 0.0, 1.0), clamp(dot(nq, vec2(0.0, 1.0)), 0.0, 1.0) * 0.9);
+        vec3 chrome = mix(vec3(0.30, 0.32, 0.36), vec3(0.90, 0.92, 0.96), pow(hiK, 1.6));
+        chrome *= 0.65 + 0.35 * clamp(1.0 - abs(r - rr) / rw, 0.0, 1.0);
+        float redSide = clamp(dot(nq, -dir), 0.0, 1.0);
+        chrome = mix(chrome, vec3(0.85, 0.12, 0.14), redSide * redSide * 0.55);
+        col.rgb = mix(col.rgb, chrome, cov(abs(r - rr) - rw));
+    }
+    // the needle over it: as wide all along, a blunt end with round corners; two soft rails with a dark gap, red from the end through
+    // pink to silver, a red glow; behind the hub the rails meet in a narrow round loop
+    float hw = u_n.z * 0.5;
+    if (across > hw + 14.0 || along > tip + 14.0) { gl_FragColor = col; return; }
+    float aE = -(max(u_n.y, 1.0) - R * 0.08);
+    float tk = clamp(along / aE, 0.0, 1.0);
+    float nhw = along < 0.0 ? hw * mix(1.0, 0.35, tk) : hw;
+    float rc = hw * 0.5;
+    vec2 eq = vec2(along - (tip - rc), across - (nhw - rc));
+    float frontD = length(max(eq, 0.0)) + min(max(eq.x, eq.y), 0.0) - rc;
+    float loopD = length(vec2(along - aE, across)) - hw * 0.35;
+    float bodyD = along < aE ? loopD : frontD;
+    float inside = 1.0 - smoothstep(-0.7, 0.7, bodyD);
+    float redK = 1.0 - smoothstep(R * 0.33, R * 0.6, tip - along);
+    float glowN = exp(-max(bodyD, 0.0) / 3.0) * (1.0 - inside) * redK * step(-0.5, along) * 0.7;
+    col.rgb = mix(col.rgb, vec3(0.88, 0.06, 0.12), glowN / max(max(col.a, glowN), 0.001));
+    col.a = max(col.a, glowN);
+    float tailK = clamp(-along / (R * 0.08), 0.0, 1.0);
+    float railH = mix(1.2, 0.9, tailK);
+    float rail = 1.0 - smoothstep(-0.6, 0.6, abs(bodyD + 0.15 + railH) - railH);
+    float halo = exp(-max(bodyD, 0.0) / 1.2) * (1.0 - inside) * 0.35 * (1.0 - redK);
+    col.rgb = mix(col.rgb, vec3(0.70, 0.75, 0.86), halo / max(max(col.a, halo), 0.001));
+    col.a = max(col.a, halo);
+    float gapIn = inside * (1.0 - rail);
+    float midL = (1.0 - smoothstep(0.2, 1.0, across)) * step(aE + hw, along);
+    vec3 gapC = mix(vec3(0.03, 0.032, 0.04), vec3(0.34, 0.36, 0.40), midL * 0.8);
+    vec3 redC = mix(vec3(0.88, 0.08, 0.14), vec3(1.0, 0.36, 0.40), midL * 0.3);
+    col.rgb = mix(col.rgb, mix(gapC, redC, redK), gapIn);
+    vec3 railC = mix(vec3(0.84, 0.88, 0.97), vec3(1.0, 0.67, 0.71), redK) * mix(1.0, 0.92, tailK);
+    col.rgb = mix(col.rgb, railC, rail * inside);
+    col.a = max(col.a, max(inside * mix(0.9, 1.0, redK), rail * inside));
+    gl_FragColor = col;
+}`;
+
 const APANEL = `// The Classic theme's display in the middle in one cluster-render "effect" layer (GLSL ES 1.00): a rounded panel with a vertical
 // red gradient and soft horizontal ribs, as the analog cluster's lit window. Straight alpha out. v_uv (0,0) is the top-left.
 #ifdef GL_FRAGMENT_PRECISION_HIGH
@@ -5230,4 +5390,4 @@ void main() {
     gl_FragColor = vec4(col * u_a, u_a);
 }
 `;
-module.exports = { loader: LOADER, e36dash: E36DASH, e36econ: E36ECON, e36needles: E36NEEDLES, musiccard: MUSICCARD, speedarc: SPEEDARC, lcside: LCSIDE, lcmid: LCMID, lcband: LCBAND, radar: RADAR, neonarc: NEONARC, neonlamp: NEONLAMP, creamdial: CREAMDIAL, dewdrops: DEWDROPS, slant: SLANT, stars: STARS, ringfx: RINGFX, beam: BEAM, rails: RAILS, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, aview: ALPINA, cmap: CMAP, cview: CVIEW, eside: ESIDE, wdial: WDIAL, wgauge: WGAUGE, gdial: GDIAL, segarc: SEGARC, artmask: ARTMASK, gaugemask: GAUGEMASK, pneedle: PNEEDLE, gpoly: GPOLY, csky: CSKY, neon: NEON, mrain: MRAIN, aclock: ACLOCK, mband: MBAND, adial: ADIAL, apanel: APANEL, efloor: EFLOOR, lstrip: LSTRIP, lgauge: LGAUGE, vdash: VDASH, m5mid: M5MID };
+module.exports = { loader: LOADER, e36dash: E36DASH, e36econ: E36ECON, e36needles: E36NEEDLES, musiccard: MUSICCARD, speedarc: SPEEDARC, lcside: LCSIDE, lcmid: LCMID, lcband: LCBAND, radar: RADAR, neonarc: NEONARC, neonlamp: NEONLAMP, creamdial: CREAMDIAL, dewdrops: DEWDROPS, slant: SLANT, stars: STARS, ringfx: RINGFX, beam: BEAM, rails: RAILS, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, aview: ALPINA, cmap: CMAP, cview: CVIEW, eside: ESIDE, wdial: WDIAL, wgauge: WGAUGE, gdial: GDIAL, segarc: SEGARC, artmask: ARTMASK, gaugemask: GAUGEMASK, pneedle: PNEEDLE, gpoly: GPOLY, csky: CSKY, neon: NEON, mrain: MRAIN, aclock: ACLOCK, mband: MBAND, adial: ADIAL, m5dial: M5DIAL, apanel: APANEL, efloor: EFLOOR, lstrip: LSTRIP, lgauge: LGAUGE, vdash: VDASH, m5mid: M5MID };

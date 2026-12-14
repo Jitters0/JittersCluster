@@ -131,6 +131,8 @@
  *             centre line, bottom to top), "axis" (the mirror x), "halfWidth", "inner", "lines", "redFrom", "tickSpacing", "edge", "orange", "fill"
  *   adial     effect layer; a round analog dial (shaders.js ADIAL, the Classic theme): "center" [x, y] (target px; default the box's middle), "radius", "hub", "start" / "sweep", "majors" / "minors" /
  *             "tickLen", "redFrom", "needle", "ring", "bezelColor", "innerDisc" [radius fraction, r, g, b], "shadow" [strength, margin deg, soft deg, arc 0 | 1] (the face goes dark between the start of the scale and the needle; arc 1 makes the face an arc), colours; "signal" with "min" / "max" (each a number or { us, metric })
+ *             "art": "<hud/art name>" (or { us, metric }; M Dials): the still parts are that baked picture (tools/bake_m5.js) under the
+ *             light shader shaders.js M5DIAL, which draws only the needle, the hub, the redline and the marks' colour
  *   apanel    effect layer; the Classic theme's lit display in the middle (shaders.js APANEL): "rect", "radius", "top" / "bottom", "ribs"
  *   efloor    effect layer; the Eco theme's glowing perspective floor (shaders.js EFLOOR): "vp" [x, y] the vanishing point, "half" its
  *             half width at the layer's bottom, "color" / "glow" (rgb)
@@ -3022,7 +3024,9 @@ class HudApp {
     _paintSprite(x) {
         const w = x.w;
         x.blit = this._iconColor(w);
-        const buf = sprites.paint(w.name, w.w, w.h, x.blit);
+        // "showWhen" (as a text's: "!engineOff" for M Dials' road): blank while it doesn't hold
+        x.shown = this._shownNow(w);
+        const buf = x.shown ? sprites.paint(w.name, w.w, w.h, x.blit) : Buffer.alloc(w.w * w.h * 4);
         if (!buf) { this.log.warn('widget "' + w.id + '": no sprite "' + w.name + '"'); return; }
         this._blit(x, null, buf);
     }
@@ -3038,7 +3042,7 @@ class HudApp {
             if (isNum(w.rotate) && w.rotate) base.rotate = w.rotate;
             if (IMAGE_TYPES[w.type]) ref = c.image(Object.assign({ iw: w.w, ih: w.h }, w.type === 'nav' ? this._navImage(w) : null, base));
             // the E36's needles read the renderer's clock (u_time): they are sent as paths in it
-            else ref = c.effect(Object.assign({ fs: w.type === 'swatch' ? calibration.SWATCH : shaders[w.type] }, w.type === 'e36needles' || (w.type === 'adial' && w.path) ? { time: true } : null, base));
+            else ref = c.effect(Object.assign({ fs: w.type === 'swatch' ? calibration.SWATCH : w.type === 'adial' && w.art ? shaders.m5dial : shaders[w.type] }, w.type === 'e36needles' || (w.type === 'adial' && w.path) ? { time: true } : null, base));
             if (!ref) { this.log.warn('widget "' + w.id + '": layer refused'); return; }
             this.placed.push({ c, ref, x: w.x, y: w.y, w: w.w, h: w.h });
         }
@@ -3292,6 +3296,19 @@ class HudApp {
             c.uniform(ref, 'u_t', [pick(w.majors), pick(w.minors), w.tickLen[0], w.tickLen[1]]);
             c.uniform(ref, 'u_n', w.needle);
             c.uniform(ref, 'u_tc', rgb(w.tickColor));
+            if (w.art) {
+                // "art": "<hud/art name>" (or { us, metric }; M Dials, 1.3.13): the still parts are that baked picture (tools/bake_m5.js) and
+                // the shader is shaders.js M5DIAL (only the needle, the hub, the redline and the marks' colour are drawn); it takes only these
+                const a = this._art(pick(w.art), x.ci);
+                if (a) c.bind(ref, 'u_art', a.ref);
+                c.uniform(ref, 'u_rc', rgb(w.redColor || w.tickColor));
+                c.uniform(ref, 'u_r', [w.ring[0], w.ring[1], w.ring[2], pick(w.ring[3]) || 0]);
+                c.uniform(ref, 'u_bc', rgb(w.bezelColor || [176, 188, 206]));
+                c.uniform(ref, 'u_fc', rgb(w.faceColor));
+                c.uniform(ref, 'u_m5', w.m5 || [1, 0, 0, 0]);
+                this._update(x, tnow(), true);
+                return;
+            }
             c.uniform(ref, 'u_nc', rgb(w.needleColor));
             c.uniform(ref, 'u_rc', rgb(w.redColor || w.tickColor));
             c.uniform(ref, 'u_fc', rgb(w.faceColor));
@@ -4392,6 +4409,7 @@ class HudApp {
             x.last = s; x.lastPaint = now;
             x.c.uniform(x.ref, 'u_text', this._atlasCodes(x, s), { type: 'vec4' });
         } else if (w.type === 'icon' || w.type === 'sprite') {
+            if (w.type === 'sprite' && w.showWhen) { if (this._shownNow(w) !== x.shown) this._paintSprite(x); return; }
             if (w.grade !== 'tyre' || !w.corner) return;
             const c = this._iconColor(w);
             if (x.blit && c.join() === x.blit.join()) return;   // still the same band: nothing to redraw
