@@ -2943,23 +2943,24 @@ void main() {
         float hw0 = u_n.z * 0.5;
         // (user + R20) the short end behind the hub: the rails run on nearly parallel and close in a narrow round loop (0.7 of the width,
         // 0.04 R of narrowing), and past the loop a dim see-through grey paddle (0.09 R, round end) to the old length
-        float padL = R * 0.09;
+        float padL = R * 0.11;
         float aE = -(tailL - padL);                                              // where the loop closes
-        float kTail = clamp((along - aE) / (R * 0.07), 0.0, 1.0);
+        float kTail = smoothstep(0.0, 1.0, clamp((along - aE) / (R * 0.15), 0.0, 1.0));
         float kTip = clamp((tip - along) / (R * 0.08), 0.0, 1.0);                // 0 at the tip, 1 from 0.08 R in
-        float nhw = hw0 * min(mix(0.65, 1.0, sqrt(kTail)), mix(0.5, 1.0, sqrt(kTip)));
+        float nhw = hw0 * min(mix(0.5, 1.0, kTail), mix(0.5, 1.0, sqrt(kTip)));
         float capD = length(vec2(max(along - tip, 0.0), across)) - nhw * 0.55;  // the round front end
-        float loopD = length(vec2(along - aE, across)) - hw0 * 0.65;            // the loop's round end
+        float loopD = length(vec2(along - aE, across)) - hw0 * 0.5;            // the loop's round end
         float bodyD = along > tip ? capD : (along < aE ? loopD : across - nhw);
         float inside = cov(bodyD + 0.2);
-        float prp = hw0 * mix(0.3, 0.55, clamp((along + tailL) / padL, 0.0, 1.0));     // narrower than the loop, narrowing to a round end
-        float padD = length(vec2(along - clamp(along, -tailL + hw0 * 0.3, aE), across)) - prp;
+        float prp = hw0 * 0.5;                                                   // as wide as the loop, a round end
+        float padD = length(vec2(along - clamp(along, -tailL + prp, aE), across)) - prp;
         float pad = cov(padD + 0.3) * (1.0 - inside) * step(along, aE + 1.0);
-        col.rgb = mix(col.rgb, vec3(0.30, 0.31, 0.35), pad * 0.7);
+        col.rgb = mix(col.rgb, vec3(0.43, 0.45, 0.49), pad);
         col.a = max(col.a, pad * 0.55);
         float redF = R * 0.53;                                                 // the red starts where the needle crosses the inner arc
         float redK = smoothstep(redF - 5.0, redF + 7.0, along);
-        float railH = 1.25;                                                    // a rail 2.5 px wide along the outline, the same on the red
+        float tailK = smoothstep(R * 0.02, -R * 0.06, along);                   // behind the hub: thinner, dimmer rails
+        float railH = mix(1.25, 0.9, tailK);                                   // a rail 2.5 px wide along the outline (the same on the red), 1.8 on the tail
         float railD = abs(bodyD + 0.1 + railH) - railH;
         float rail = cov(railD) * step(along, tip + nhw);
         float gapIn = inside * (1.0 - rail);
@@ -2971,7 +2972,7 @@ void main() {
         col.rgb = mix(col.rgb, redC, gapIn * redK);
         // the inner gap closes round where the red begins: a light bow across it
         float bow = cov(abs(length(vec2((along - redF) * 1.6, across)) - nhw + 0.95) - 0.8) * step(along, redF) * step(across, nhw);
-        vec3 railC = mix(vec3(0.96, 0.97, 0.99), vec3(1.0, 0.9, 0.91), redK);
+        vec3 railC = mix(vec3(0.96, 0.97, 0.99), vec3(1.0, 0.9, 0.91), redK) * mix(1.0, 0.86, tailK);
         
         col.rgb = mix(col.rgb, railC, max(rail, bow * 0.5));
         col.a = max(col.a, max(inside * mix(0.8, 1.0, redK), max(rail, bow * 0.5)));
