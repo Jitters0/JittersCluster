@@ -145,7 +145,7 @@ const lrbox = (px, py, x0, y0, x1, y1, r) => lbox(px, py, x0 + r, y0 + r, x1 - r
 const BADGE_W = 46, BADGE_T = 7.5, BADGE_V = 10;
 const LETTERS = {
     5: { w: BADGE_W, f: (x, y) => Math.min(lbox(x, y, 0, 0, BADGE_W, BADGE_T), lbox(x, y, 0, 0, BADGE_V, 15),
-        Math.max(lrbox(x, y, 0, 9.5, BADGE_W, 28, 4.5), -lrbox(x, y, -8, 9.5 + BADGE_T, BADGE_W - BADGE_V, 28 - BADGE_T, 1.5))) },
+        Math.max(lrbox(x, y, 0, 10.25, BADGE_W, 28, 4.5), -lrbox(x, y, -8, 10.25 + BADGE_T, BADGE_W - BADGE_V, 28 - BADGE_T, 1.5))) },
     3: { w: BADGE_W, f: (x, y) => Math.max(lrbox(x, y, 0, 0, BADGE_W, 28, 4.5), -lrbox(x, y, -8, BADGE_T, BADGE_W - BADGE_V, 14 - BADGE_T / 2, 1.5),
         -lrbox(x, y, -8, 14 + BADGE_T / 2, BADGE_W - BADGE_V, 28 - BADGE_T, 1.5), -lbox(x, y, -8, BADGE_T, 12, 28 - BADGE_T)) },
     X: { w: 44, f: (x, y) => Math.min(poly(x, y, [[0, 0], [14, 0], [44, 28], [30, 28]]), poly(x, y, [[30, 0], [44, 0], [14, 28], [0, 28]])) },
