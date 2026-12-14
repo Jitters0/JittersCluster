@@ -3405,6 +3405,11 @@ uniform vec4 u_lf[32];     // strength at a, strength at b, glow radius (px), gl
 uniform float u_nl;
 uniform vec4 u_el;         // the ellipse: centre x, y, radii x, y (px; 0: none)
 uniform vec3 u_ec;         // its colour at the centre
+uniform vec3 u_fc;         // the floor either side of the road: colour at its brightest (0: none)
+uniform vec4 u_fh;         // its top, the horizon on the left: a.xy (by the road), b.xy (outer end) (px of the layer)
+uniform vec4 u_fe;         // its inner side, the road's left edge: a.xy (top), b.xy (bottom)
+uniform vec4 u_fr;         // fall-off from the edge, from the horizon (px), level far from both (0..1), its bottom y
+uniform float u_fcx;       // the middle (x), the right side mirrors the left
 float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
 void main() {
     vec2 p = v_uv * u_size;
@@ -3415,6 +3420,21 @@ void main() {
         float k = exp(-dot(e, e) * 2.2);
         acc += u_ec * k;
         al = max(al, k * max(u_ec.r, max(u_ec.g, u_ec.b)));
+    }
+    if (u_fc.r + u_fc.g + u_fc.b > 0.0) {
+        // the floor: lit from the horizon down to the bottom row and out from the road's edge, brightest along both
+        vec2 fq = p;
+        if (fq.x > u_fcx) fq.x = 2.0 * u_fcx - fq.x;
+        float yh = mix(u_fh.y, u_fh.w, clamp((fq.x - u_fh.x) / (u_fh.z - u_fh.x), 0.0, 1.0));
+        float xe = mix(u_fe.x, u_fe.z, (fq.y - u_fe.y) / (u_fe.w - u_fe.y));
+        float dh = fq.y - yh, de = xe - fq.x;
+        float inF = smoothstep(-0.5, 2.5, dh) * smoothstep(-0.5, 2.5, de) * (1.0 - smoothstep(u_fr.w - 14.0, u_fr.w, fq.y))
+            * smoothstep(u_fh.z, u_fh.z + 180.0, fq.x);
+        // brightest along the road's edge and lower down, a thin light under the horizon, a little everywhere
+        float down = smoothstep(0.0, u_fr.w - yh, dh);
+        float fk = inF * ((u_fr.z + (1.0 - u_fr.z) * exp(-de / u_fr.x)) * (0.35 + 0.65 * down) + 0.3 * exp(-dh / u_fr.y));
+        acc += u_fc * fk;
+        al = max(al, fk * max(u_fc.r, max(u_fc.g, u_fc.b)));
     }
     for (int i = 0; i < 32; i++) {
         if (float(i) >= u_nl) break;

@@ -3390,6 +3390,14 @@ class HudApp {
             const e = w.ellipse;
             c.uniform(ref, 'u_el', e ? [e.center[0] - w.x, e.center[1] - w.y, e.radii[0], e.radii[1]] : [0, 0, 0, 0]);
             c.uniform(ref, 'u_ec', e ? e.color.map((v) => v / 255) : [0, 0, 0]);
+            // "floor" { color, horizon [x0, y0, x1, y1], edge [x0, y0, x1, y1] (the left side, target px), fall [from the edge,
+            // from the horizon, level], bottom, mid }: the lit floor outside the road, mirrored about mid
+            const fl = w.floor, lx = (a) => [a[0] - w.x, a[1] - w.y, a[2] - w.x, a[3] - w.y];
+            c.uniform(ref, 'u_fc', fl ? fl.color.map((v) => v / 255) : [0, 0, 0]);
+            c.uniform(ref, 'u_fh', fl ? lx(fl.horizon) : [0, 0, 1, 0]);
+            c.uniform(ref, 'u_fe', fl ? lx(fl.edge) : [0, 0, 0, 1]);
+            c.uniform(ref, 'u_fr', fl ? [fl.fall[0], fl.fall[1], fl.fall[2], fl.bottom - w.y] : [1, 1, 0, 0]);
+            c.uniform(ref, 'u_fcx', [fl ? fl.mid - w.x : 0]);
         } else if (w.type === 'artmask') {
             // a baked one-channel picture (shaders.js ARTMASK): "art" names hud/art/<art>.json, "color" its colour
             const a = this._art(w.art, x.ci);
@@ -4762,6 +4770,7 @@ class HudApp {
             const e = w.ellipse;
             x.c.uniform(x.ref, 'u_nl', [off ? w.offLines : Math.min(32, (w.lines || []).length)]);
             x.c.uniform(x.ref, 'u_el', e && !off ? [e.center[0] - w.x, e.center[1] - w.y, e.radii[0], e.radii[1]] : [0, 0, 0, 0]);
+            if (w.floor) x.c.uniform(x.ref, 'u_fc', off ? [0, 0, 0] : w.floor.color.map((v) => v / 255));
         } else if (w.type === 'adial') {
             const us = this.setting('units') === 'us';
             const pick = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? (us ? v.us : v.metric) : v);
