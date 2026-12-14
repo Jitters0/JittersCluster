@@ -67,7 +67,8 @@
     "e36.js",
     "cruise.js",
     "cartime.js",
-    "timeprobe.js"
+    "timeprobe.js",
+    "diaglog.js"
   ],
   "signals": {
     "de.bmw.infotainment.vehicle.CDS": {
@@ -108,7 +109,8 @@
       "statusRangeTankStatus": "rs",
       "statusBordcomputerTravelData": "rs",
       "statusBordcomputerAverage": "rs",
-      "statusKombiSelection": "s"
+      "statusKombiSelection": "s",
+      "statusShowTimeDate": "rs"
     },
     "de.bmw.infotainment.vehicle.Vehicle": {
       "statusNewCurrentUnitsStatusExt": "rs",
@@ -188,6 +190,14 @@
       "_instances": "Inst1",
       "current": "rs",
       "_optional": "the car's own local date and time for the clock (the head unit's Linux clock can be months off); from snorkmitzumi/idrive-apps (MIT)"
+    },
+    "de.bmw.infotainment.connectivity.telephony.ConnectivityAggregator": {
+      "aggregatedCallState": "rs",
+      "_optional": "calls (the one-drive listening test, diaglog.js); from cauliflowermossgrape's idrive7-apps live_data (MIT)"
+    },
+    "de.bmw.infotainment.displaydataserver.DisplayDataServer": {
+      "functionalLibraryData": "rs",
+      "_optional": "the cluster's display data (gear and more), for the listening test; from cauliflowermossgrape's idrive7-apps (MIT)"
     }
   },
   "screens": [
@@ -4654,5 +4664,35 @@
       "torqueNm": 500,
       "powerKw": 285
     }
-  }
+  },
+  "diagSignals": [
+    {
+      "match": "autotime|timemanager|TimeManager|AutoTime",
+      "why": "the car's clock"
+    },
+    {
+      "match": "dass\\.driverassistanceapplications|XAD|HMIControlAD|[Ss]peed[Ll]imit|[Cc]ruise|Longitudinal",
+      "why": "cruise control first"
+    },
+    {
+      "match": "\\.dass\\.",
+      "why": "cruise control, ACC, speed limit (driver assistance)"
+    },
+    {
+      "match": "telephon|Telephon",
+      "why": "calls"
+    },
+    {
+      "match": "hmimediastate|mediaplayer|MediaPlayer",
+      "why": "music"
+    },
+    {
+      "match": "KombiInterface|displaydata|DisplayData|KombiIF",
+      "why": "what the cluster shows"
+    },
+    {
+      "match": "navigation\\.guiding",
+      "why": "navigation"
+    }
+  ]
 }

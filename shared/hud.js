@@ -356,6 +356,7 @@ const DemoShow = require('./demo_script');
 const Garland = require('./garland');               // the holiday light string (widget type "garland")
 const e36 = require('./e36');                       // the E36 theme's needle and economy maths (widget e36dash)
 const { Cruise } = require('./cruise');
+const { DiagLog } = require('./diaglog');     // the one-drive listening test (1.3.13)
 const { CarTime, IFACE: CarTimeIF, INSTANCE: CarTimeInst, FIELD: CarTimeField } = require('./cartime');   // the car's own clock (Highway and every theme's time)
 const DEMO_AMBER = [255, 176, 40];      // the DEMO tag's colour
 const CAL_LAYOUTS = { grid: true, wincal: true, mapcal: true };
@@ -911,6 +912,8 @@ class HudApp {
             'de.bmw.infotainment.KombiIF': {
                 // BMW's Check Control pop-ups show through the theme while the cluster lists one (_ccmWindow)
                 statusMenuCCMessage: (v) => this._ccmWindow(v),
+                // the time the cluster shows (BMW's strip): the theme clock's first source (cartime.js feedKombi)
+                statusShowTimeDate: (v) => { this._diagValue('KombiIF.statusShowTimeDate', v); this.cartime.feedKombi(v); },
                 statusRangeTankStatus: (v) => {
                     const f = v && v.fluidLevelFuelTank, r = v && v.range;
                     this.fuelL = isNum(f) && f >= 0 && f < 255 ? f : null;
@@ -1001,7 +1004,7 @@ class HudApp {
         // The instance is HMI_CID (the front screen; HMI_FoMo_Left / _Right are the rear screens): asking for "1" in the
         // manifest made the app manager refuse the whole app (issues #17 to #20); app.json allows any instance ("*")
         // the car's own local time (cartime.js): the head unit's Linux clock can be months off, this is the car's clock
-        extra[CarTimeIF] = { $instance: CarTimeInst, [CarTimeField]: (v) => this.cartime.feed(v) };
+        extra[CarTimeIF] = { $instance: CarTimeInst, [CarTimeField]: (v) => { this._diagValue('AutoTime.current', v); this.cartime.feed(v); } };
         extra[MEDIA_IF] = {
             $instance: 'HMI_CID',        // the front screen (the unit names its instances; there is no "1")
             playerMetadata: (v) => this._mediaFeed('meta', v),
@@ -1013,11 +1016,17 @@ class HudApp {
         this.car = this.demo.car;
         this.cruise = new Cruise(this.ctx, this.log);   // subscribed the first time a widget asks (_cruiseNow)
         this.cartime = new CarTime(this.log);           // the car's own clock (AutoTime), fed in _setupVehicleData
+        // one drive's worth of everything that might matter, to the full log (diaglog.js; build.py diagSignals)
+        this.diag = new DiagLog(this.log);
+        if (this.ctx.dataDir) this._guard('diag', () => this.diag.start(this.ctx.signals));
         // 25 s in: if the car's clock hasn't arrived, log the catalog's time entries; if the cruise control was never
         // heard, dump the driver-assistance interfaces so the real cruise fields can be found (timeprobe.js, tests)
         if (this.ctx.dataDir) setTimeout(() => {
-            if (!this.cartime.available()) this._guard('time probe', () => { require('./timeprobe').timeInterfaces(this.log); require('./timeprobe').probe(this.log); });
-            if (!this.cruise.heard()) this._guard('cruise probe', () => { require('./timeprobe').cruiseInterfaces(this.log); require('./timeprobe').dump(this.log); });
+            // 1.3.13, the listening test: the interfaces with their attributes always (one drive answers it all)
+            this._guard('time interfaces', () => require('./timeprobe').timeInterfaces(this.log));
+            this._guard('cruise interfaces', () => require('./timeprobe').cruiseInterfaces(this.log));
+            if (!this.cartime.available()) this._guard('time probe', () => require('./timeprobe').probe(this.log));
+            if (!this.cruise.heard()) this._guard('cruise probe', () => require('./timeprobe').dump(this.log));
         }, 25000);
         this.car.setRedline(this.setting('redline'));
         this.gBuf = [];                  // [t, lat, long] of the last G_AVG_MS
@@ -2416,6 +2425,9 @@ class HudApp {
      * "timeZone" setting wins (minutes from UTC, or a named zone with its own daylight saving: shared/tz.js;
      * TZ_AUTO = the unit's own), then config.utcOffsetMinutes.
      */
+    /** A raw value for the full log (diaglog.js), rate-limited there. */
+    _diagValue(key, v) { if (this.diag) this._guard('diag value', () => this.diag.value(key, v)); }
+
     _now() {
         const ct = this.cartime && this.cartime.now();      // the car's own clock wins when it has answered
         if (ct) return { getHours: () => ct.h, getMinutes: () => ct.mi };
@@ -2430,7 +2442,7 @@ class HudApp {
     /** Today's local date { y, m (1..12), d } by the same time zone as the clock (_now). */
     _localDate() {
         const ct = this.cartime && this.cartime.now();
-        if (ct) return { y: ct.y, m: ct.mo, d: ct.d };
+        if (ct && isNum(ct.y)) return { y: ct.y, m: ct.mo, d: ct.d };
         const setting = this.ctx.settings.item('timeZone') ? this.setting('timeZone') : TZ_AUTO;
         const zoned = tz.offset(setting);
         const off = isNum(zoned) ? zoned : this.config.utcOffsetMinutes;
