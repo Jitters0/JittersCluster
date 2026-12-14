@@ -501,6 +501,7 @@ const THEMES = {
     // M Dials (layout m5.json): black, white and the M red.
     m5: {
         name: 'M Dials',
+        nightKeep: true,     // no night colours: the M5 dims the whole screen at night and keeps its whites (grey numbers only with the engine off)
         fg: [244, 245, 250, 255], dim: [150, 154, 162, 255], track: [52, 54, 60, 255], arc: [255, 28, 40, 255],
         glow: 0, stripe: false,
         bar: { low: [255, 255, 255], mid: [255, 150, 40], high: [255, 28, 40], midAt: 'shift' },

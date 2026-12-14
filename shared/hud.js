@@ -1153,7 +1153,7 @@ class HudApp {
         this.tickTimer = setTimeout(tickLoop, TICK_MS);
         // Auto theme: check for sunrise / sunset once a minute; the status line too
         this.themeTimer = setInterval(() => this._guard('theme check', () => {
-            if (this._themeName() !== this.themeName || this._nightDim() !== this.nightOn || this._hudHoliday() !== (this.hudHoliday || null) ||
+            if (this._themeName() !== this.themeName || (this._nightDim() && !(this.theme && this.theme.nightKeep)) !== this.nightOn || this._hudHoliday() !== (this.hudHoliday || null) ||
                 this._holidayNow() !== (this.holidayAt || null)) this._autoRebuild('night colours / holiday');
             this._status();
             if (this.client.ready) this.client.status();      // the scene ids (scenesApart) can change: guard, update
@@ -2612,7 +2612,7 @@ class HudApp {
         this.theme = THEMES[this.themeName] || THEMES.classic;
         this.hudHoliday = this._hudHoliday();      // the HUD's holiday colours (hud_holiday.js), null for none
         if (this.hudHoliday) this.theme = hudHoliday.theme(this.theme, this.hudHoliday);
-        this.nightOn = this._nightDim();
+        this.nightOn = this._nightDim() && !this.theme.nightKeep;      // "nightKeep": a theme that keeps its colours after sunset (M Dials)
         // a theme's "night": with "nightOnly" (E36) its own night roles replace it as a whole (aidac/apps); else its whites and greys
         // dim and its night roles replace those (Cream's backlit numerals)
         if (this.nightOn) { if (this.theme.night && this.theme.nightOnly) this.theme = nightTheme(this.theme, NIGHT_DIM); else { this.theme = dimTheme(this.theme, NIGHT_DIM); if (this.theme.night) Object.assign(this.theme, this.theme.night); } }
