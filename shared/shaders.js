@@ -2921,61 +2921,70 @@ void main() {
         }
         // the M5's hub (under the needle): a black disc in a chrome ring, light on the left and the bottom, and a red glow inside on the tail's side
         float rr = hr * 1.25;                    // the ring's middle
-        float rw = hr * 0.15;                    // its half width
+        float rw = hr * 0.13;                    // its half width (0.1 of its diameter)
         col.rgb = mix(col.rgb, vec3(0.0), cov(r - rr));
         col.a = max(col.a, cov(r - rr - rw));
         vec2 gc = -dir * rr * 0.62;
         float glowR = exp(-dot(q - gc, q - gc) / (rr * rr * 0.16)) * (1.0 - smoothstep(rr - rw - 2.0, rr - rw, r));
         col.rgb = mix(col.rgb, vec3(0.95, 0.06, 0.10), clamp(glowR * 0.95, 0.0, 1.0));
         vec2 nq = q / max(r, 0.001);
-        float lightK = clamp(0.5 + 0.5 * dot(nq, normalize(vec2(-0.75, 0.66))), 0.0, 1.0);
-        vec3 chrome = mix(vec3(0.16, 0.17, 0.19), vec3(0.92, 0.93, 0.96), pow(lightK, 1.4));
+        float lightK = clamp(0.5 + 0.5 * dot(nq, normalize(vec2(-1.0, -0.15))), 0.0, 1.0);
+        vec3 chrome = mix(vec3(0.20, 0.23, 0.28), vec3(0.70, 0.75, 0.83), pow(lightK, 1.2));       // steel, blue-grey (IMG_8027), not white
         float band = 1.0 - abs(r - rr) / rw;                          // across the ring: a bright middle line, darker edges
         chrome *= 0.65 + 0.35 * clamp(band, 0.0, 1.0);
         float redSide = clamp(dot(nq, -dir), 0.0, 1.0);
         chrome = mix(chrome, vec3(0.85, 0.12, 0.14), redSide * redSide * 0.55);
         float ring = cov(abs(r - rr) - rw);
         col.rgb = mix(col.rgb, chrome, ring);
-        // the needle over it (the M5 F90, rebuilt from close-ups, Dec 13 2026): two thin silver rails side by side with a dark see-through gap,
-        // as wide all along the front, the tail behind the hub a long wedge where the rails meet in a point; from a little under half way out
-        // to the tip the gap is filled red and the rails turn pink; the front end narrows a little and closes round. No glow.
+        // the needle over it (the M5 F90; rebuilt whole, Dec 14 2026, from the user's photos IMG_8018/8019/8027 and the press photo):
+        // front: as wide all along (u_n.z), a blunt end at the scale with round corners; two soft blue-silver rails with a dark see-through
+        // gap and a faint line down the middle; red as a gradient: full red over the last 0.25 R, through pink to silver by 0.55 R from the
+        // end, the rails pink-white there, a 2 px red glow. Behind the hub the rails converge straight from the centre over the whole tail
+        // into a narrow round loop (0.35 of the width) and a faint grey paddle past it (0.08 R).
         float tailL = max(u_n.y, 1.0);
-        float hw0 = u_n.z * 0.5;
-        // (user + R20) the short end behind the hub: the rails run on nearly parallel and close in a narrow round loop (0.7 of the width,
-        // 0.04 R of narrowing), and past the loop a dim see-through grey paddle (0.09 R, round end) to the old length
+        float hw = u_n.z * 0.5;
         float padL = R * 0.08;
         float aE = -(tailL - padL);                                              // where the loop closes
-        float kTail = clamp((along - aE) / (R * 0.15), 0.0, 1.0);                 // straight in to the loop
-        float kTip = clamp((tip - along) / (R * 0.08), 0.0, 1.0);                // 0 at the tip, 1 from 0.08 R in
-        float nhw = hw0 * min(mix(0.5, 1.0, kTail), mix(0.5, 1.0, sqrt(kTip)));
-        float capD = length(vec2(max(along - tip, 0.0), across)) - nhw * 0.55;  // the round front end
-        float loopD = length(vec2(along - aE, across)) - hw0 * 0.5;            // the loop's round end
-        float bodyD = along > tip ? capD : (along < aE ? loopD : across - nhw);
-        float inside = cov(bodyD + 0.2);
-        float prp = hw0 * 0.5 * mix(0.7, 1.0, clamp((along + tailL) / padL, 0.0, 1.0));   // the loop's width, narrowing to 0.7 at a round end
-        float padD = length(vec2(along - clamp(along, -tailL + hw0 * 0.35, aE), across)) - prp;
-        float pad = (1.0 - smoothstep(-1.0, 1.0, padD)) * (1.0 - inside) * step(along, aE + 1.0) * 0.3;     // faint, soft edged
+        float tk = clamp(along / aE, 0.0, 1.0);                                  // 0 at the centre, 1 at the loop
+        float nhw = along < 0.0 ? hw * mix(1.0, 0.35, tk) : hw;
+        float rc = hw * 0.5;                                                     // the blunt end's corners
+        vec2 eq = vec2(along - (tip - rc), across - (nhw - rc));
+        float frontD = length(max(eq, 0.0)) + min(max(eq.x, eq.y), 0.0) - rc;
+        float loopD = length(vec2(along - aE, across)) - hw * 0.35;
+        float bodyD = along < aE ? loopD : frontD;
+        float inside = 1.0 - smoothstep(-0.7, 0.7, bodyD);
+        // the paddle past the loop: faint, soft, narrowing a little to a round end
+        float prp = hw * 0.35 * mix(0.7, 1.0, clamp((along + tailL) / padL, 0.0, 1.0));
+        float padD = length(vec2(along - clamp(along, -tailL + hw * 0.25, aE), across)) - prp;
+        float pad = (1.0 - smoothstep(-1.0, 1.0, padD)) * (1.0 - inside) * step(along, aE + 1.0) * 0.3;
+        // red: a gradient from the end
+        float fromEnd = tip - along;
+        float redK = 1.0 - smoothstep(R * 0.33, R * 0.6, fromEnd);
+        // the red glow round the red part (2 px)
+        float glowN = exp(-max(bodyD, 0.0) / 2.2) * (1.0 - inside) * redK * step(-0.5, along) * 0.7;
+        col.rgb = mix(col.rgb, vec3(0.88, 0.06, 0.12), glowN / max(max(col.a, glowN), 0.001));
+        col.a = max(col.a, glowN);
         col.rgb = mix(col.rgb, vec3(0.43, 0.45, 0.49), pad / max(max(col.a, pad), 0.001));
         col.a = max(col.a, pad);
-        float redF = R * 0.53;                                                 // the red starts where the needle crosses the inner arc
-        float redK = smoothstep(redF - 5.0, redF + 7.0, along);
-        float tailK = smoothstep(R * 0.02, -R * 0.06, along);                   // behind the hub: thinner, dimmer rails
-        float railH = mix(1.1, 0.9, tailK);                                   // a rail 2.5 px wide along the outline (the same on the red), 1.8 on the tail
-        float railD = abs(bodyD + 0.1 + railH) - railH;
-        float rail = cov(railD) * step(along, tip + nhw);
+        // the rails: 2 px, soft edged, along the outline (round the loop and the blunt end too)
+        float tailK = clamp(-along / (R * 0.08), 0.0, 1.0);                     // behind the hub a little thinner
+        float railH = mix(1.2, 0.9, tailK);
+        float railD = abs(bodyD + 0.15 + railH) - railH;
+        float rail = 1.0 - smoothstep(-0.6, 0.6, railD);
+        float halo = exp(-max(bodyD, 0.0) / 1.2) * (1.0 - inside) * 0.35 * (1.0 - redK);       // a soft light off the silver rails
+        col.rgb = mix(col.rgb, vec3(0.70, 0.75, 0.86), halo / max(max(col.a, halo), 0.001));
+        col.a = max(col.a, halo);
         float gapIn = inside * (1.0 - rail);
-        // the silver part: the gap dark and see-through; the red part: red, a lighter streak down the middle
-        col.rgb = mix(col.rgb, vec3(0.035, 0.037, 0.042), gapIn * 0.9 * (1.0 - redK));
-        col.rgb = mix(col.rgb, vec3(0.13, 0.135, 0.15), gapIn * cov(across - 0.45) * kTail * step(along, tip - R * 0.05) * (1.0 - redK));
-        vec3 redC = mix(vec3(0.80, 0.05, 0.10), vec3(1.0, 0.40, 0.43), cov(across - 0.8) * 0.5);
-        redC *= 0.55 + 0.45 * smoothstep(nhw - 3.4, nhw - 5.0, across);           // darker next to the rails, so they stand apart (R17-1)
-        col.rgb = mix(col.rgb, redC, gapIn * redK);
-        // the inner gap closes round where the red begins: a light bow across it
-        float bow = cov(abs(length(vec2((along - redF) * 1.6, across)) - nhw + 0.95) - 0.8) * step(along, redF) * step(across, nhw);
-        vec3 railC = mix(vec3(0.96, 0.97, 0.99), vec3(1.0, 0.9, 0.91), redK) * mix(1.0, 0.86, tailK);
-        
-        col.rgb = mix(col.rgb, railC, max(rail, bow * 0.5));
-        col.a = max(col.a, max(inside * mix(0.9, 1.0, redK), max(rail, bow * 0.5)));
+        // between the rails: dark and see-through on the silver, red on the red with a lighter streak down the middle
+        float midL = (1.0 - smoothstep(0.2, 1.0, across)) * step(aE + hw, along);
+        vec3 gapC = mix(vec3(0.03, 0.032, 0.04), vec3(0.34, 0.36, 0.40), midL * 0.8);
+        float inL = (1.0 - smoothstep(0.3, 0.9, abs(across - nhw * 0.42))) * step(aE + hw * 2.0, along) * 0.7;   // the two tubes' inner lines (IMG_8027)
+        gapC = mix(gapC, vec3(0.70, 0.75, 0.86), inL);
+        vec3 redC = mix(vec3(0.88, 0.08, 0.14), vec3(1.0, 0.42, 0.46), midL * 0.6);
+        col.rgb = mix(col.rgb, mix(gapC, redC, redK), gapIn);
+        vec3 railC = mix(vec3(0.84, 0.88, 0.96), vec3(1.0, 0.80, 0.82), redK) * mix(1.0, 0.92, tailK);
+        col.rgb = mix(col.rgb, railC, rail * inside + rail * (1.0 - inside) * 0.0);
+        col.a = max(col.a, max(inside * mix(0.9, 1.0, redK), rail * inside));
     }
     gl_FragColor = col;
 }`;
