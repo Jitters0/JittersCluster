@@ -2945,7 +2945,7 @@ void main() {
         float capD = length(vec2(max(along - tip, 0.0), across)) - nhw * 0.55;  // the round front end
         float bodyD = along <= tip ? across - nhw : capD;
         float inside = cov(bodyD + 0.2) * step(-tailL, along);
-        float railD = abs(bodyD + 1.1) - 1.0;                                  // a rail 2 px wide along the outline
+        float railD = abs(bodyD + 1.35) - 1.25;                                // a rail 2.5 px wide along the outline
         float rail = cov(railD) * step(-tailL, along) * step(along, tip + nhw);
         float redF = R * 0.53;                                                 // the red starts where the needle crosses the inner arc
         float redK = smoothstep(redF - 5.0, redF + 7.0, along);
