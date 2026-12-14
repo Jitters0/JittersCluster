@@ -1434,7 +1434,8 @@
         62.0,
         0.7
       ],
-      "conn": 3
+      "conn": 3,
+      "needleSprite": "m5-needle"
     },
     {
       "id": "rev_n",
@@ -1531,7 +1532,8 @@
         158.0,
         0.7
       ],
-      "off": 52
+      "off": 52,
+      "needleSprite": "m5-needle"
     },
     {
       "id": "ready",

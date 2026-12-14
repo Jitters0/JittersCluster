@@ -2659,6 +2659,8 @@ uniform vec4 u_pv;         // and their values 0..1. u_pt.w 0 (not set): no path
                            // cluster-render refused the dials while they had one (Dec 13 2026)
 uniform vec4 u_rim;        // the M5's metal rim outside the scale: its radius (fraction of R; 0 = none), where it starts and ends (degrees,
                            // clockwise from 12 o'clock, it runs clockwise from the one to the other), its brightness
+uniform sampler2D u_ntex;  // the M5's needle as a picture (hud.js "needleSprite"; RGBA, straight alpha, the tail at u 0)
+uniform vec4 u_nt;         // 1 = draw u_ntex as the needle, where u 0 lies along the needle (px, below 0: behind the centre), its length and height (px)
 uniform float u_time;      // the renderer's clock: seconds since the layer was attached, 0 .. 3600 and again
 const float PI = 3.14159265359;
 // the path's value now (shared/e36.js pathAt; the E36's needles' ang())
@@ -2936,6 +2938,18 @@ void main() {
         chrome = mix(chrome, vec3(0.85, 0.12, 0.14), redSide * redSide * 0.55);
         float ring = cov(abs(r - rr) - rw);
         col.rgb = mix(col.rgb, chrome, ring);
+        if (u_nt.x > 0.5) {
+            // the needle as the user's picture (IMG_8030), turned to the value and sampled smooth
+            float acrS = dot(q, vec2(-dir.y, dir.x));
+            vec2 tuv = vec2((along - u_nt.y) / u_nt.z, 0.5 + acrS / u_nt.w);
+            if (tuv.x > 0.0 && tuv.x < 1.0 && tuv.y > 0.0 && tuv.y < 1.0) {
+                vec4 tx = texture2D(u_ntex, tuv);
+                col.rgb = mix(col.rgb, tx.rgb, tx.a / max(max(col.a, tx.a), 0.001));
+                col.a = max(col.a, tx.a);
+            }
+            gl_FragColor = col;
+            return;
+        }
         // the needle over it (the M5 F90; rebuilt whole, Dec 14 2026, from the user's photos IMG_8018/8019/8027 and the press photo):
         // front: as wide all along (u_n.z), a blunt end at the scale with round corners; two soft blue-silver rails with a dark see-through
         // gap and a faint line down the middle; red as a gradient: full red over the last 0.25 R, through pink to silver by 0.55 R from the

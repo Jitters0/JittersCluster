@@ -1351,6 +1351,27 @@ class HudApp {
         return a;
     }
 
+    /**
+     * A sprite (hud/sprites/<name>.json, sprites.js) as an RGBA asset on a connection, sampled smooth, kept like the glyph atlases.
+     * With the json's "pivot", "front" and "aspect" (the M Dials needle). Null when it is missing or refused.
+     */
+    _spriteAsset(name, ci) {
+        const key = 'sprite:' + ci + ':' + name;
+        if (this.atlases.has(key)) return this.atlases.get(key);
+        const d = data.json('sprites/' + name + '.json');
+        if (!d || !d.z) { this.log.warn('sprite "' + name + '" is missing from hud/sprites'); return null; }
+        const px = zlibInflate(Buffer.from(d.z, 'base64'));
+        if (px.length !== d.w * d.h * 4) { this.log.warn('sprite "' + name + '": size does not match'); return null; }
+        const c = this._clientAt(ci);
+        const ref = c.asset({ target: this.target, format: 'rgba8', w: d.w, h: d.h, sampling: 'bilinear' });
+        if (!ref) { this.log.warn('sprite "' + name + '": asset refused (' + d.w + 'x' + d.h + ')'); return null; }
+        c.pixels(ref, null, px);
+        const a = { ref, c, ci, bytes: d.w * d.h * 8, pivot: d.pivot || [0, 0.5], front: d.front || 1, aspect: d.aspect || d.h / d.w };
+        this.atlases.set(key, a);
+        this.log.info('sprite "' + name + '": ' + d.w + 'x' + d.h + ' RGBA asset, ' + mib(a.bytes) + ' of pixel memory');
+        return a;
+    }
+
     _atlasBytes() {
         let n = 0;
         this.atlases.forEach((a) => { n += a.bytes; });
@@ -3263,6 +3284,15 @@ class HudApp {
             c.uniform(ref, 'u_m5', w.m5 || [0, 0, 0, 0]);
             // "rim" [radius (fraction of the scale's), from, to (degrees clockwise from 12 o'clock), brightness] (M Dials): the metal rim outside the scale
             c.uniform(ref, 'u_rim', w.rim || [0, 0, 0, 0]);
+            // "needleSprite": "<hud/sprites name>" (M Dials): the needle as a picture, turned to the value (an RGBA asset, smooth); its json's
+            // "pivot" [u, v] is the centre of turning, "front" the u of the needle's end and "aspect" its height over its length. The tip
+            // lands at needle[0] x the radius
+            const ns = w.needleSprite ? this._spriteAsset(w.needleSprite, x.ci) : null;
+            if (ns) {
+                const tipPx = w.needle[0] * w.radius, len = tipPx / (ns.front - ns.pivot[0]);
+                c.bind(ref, 'u_ntex', ns.ref);
+                c.uniform(ref, 'u_nt', [1, -ns.pivot[0] * len, len, len * ns.aspect]);
+            } else c.uniform(ref, 'u_nt', [0, 0, 1, 1]);
         } else if (w.type === 'apanel') {
             // the Classic theme's lit display (shaders.js APANEL): "rect" [x, y, w, h] and "radius" in target px, "top" / "bottom" colours, "ribs" [count, strength, first, dark top]
             const rgb = (a) => a.map((v) => v / 255);
