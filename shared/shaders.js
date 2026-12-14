@@ -2928,8 +2928,8 @@ void main() {
         float glowR = exp(-dot(q - gc, q - gc) / (rr * rr * 0.16)) * (1.0 - smoothstep(rr - rw - 2.0, rr - rw, r));
         col.rgb = mix(col.rgb, vec3(0.95, 0.06, 0.10), clamp(glowR * 0.95, 0.0, 1.0));
         vec2 nq = q / max(r, 0.001);
-        float lightK = clamp(0.5 + 0.5 * dot(nq, normalize(vec2(-1.0, -0.15))), 0.0, 1.0);
-        vec3 chrome = mix(vec3(0.20, 0.23, 0.28), vec3(0.70, 0.75, 0.83), pow(lightK, 1.2));       // steel, blue-grey (IMG_8027), not white
+        float hiK = max(clamp(dot(nq, normalize(vec2(-0.6, -0.8))), 0.0, 1.0), clamp(dot(nq, vec2(0.0, 1.0)), 0.0, 1.0) * 0.9);
+        vec3 chrome = mix(vec3(0.30, 0.32, 0.36), vec3(0.90, 0.92, 0.96), pow(hiK, 1.6));       // chrome (press photo): bright top left and bottom (~230), dark sides (~80)
         float band = 1.0 - abs(r - rr) / rw;                          // across the ring: a bright middle line, darker edges
         chrome *= 0.65 + 0.35 * clamp(band, 0.0, 1.0);
         float redSide = clamp(dot(nq, -dir), 0.0, 1.0);
@@ -2940,7 +2940,7 @@ void main() {
         // front: as wide all along (u_n.z), a blunt end at the scale with round corners; two soft blue-silver rails with a dark see-through
         // gap and a faint line down the middle; red as a gradient: full red over the last 0.25 R, through pink to silver by 0.55 R from the
         // end, the rails pink-white there, a 2 px red glow. Behind the hub the rails converge straight from the centre over the whole tail
-        // into a narrow round loop (0.35 of the width) and a faint grey paddle past it (0.08 R).
+        // into a narrow round loop (0.35 of the width).
         float tailL = max(u_n.y, 1.0);
         float hw = u_n.z * 0.5;
         float padL = R * 0.08;
@@ -2953,19 +2953,13 @@ void main() {
         float loopD = length(vec2(along - aE, across)) - hw * 0.35;
         float bodyD = along < aE ? loopD : frontD;
         float inside = 1.0 - smoothstep(-0.7, 0.7, bodyD);
-        // the paddle past the loop: faint, soft, narrowing a little to a round end
-        float prp = hw * 0.35 * mix(0.7, 1.0, clamp((along + tailL) / padL, 0.0, 1.0));
-        float padD = length(vec2(along - clamp(along, -tailL + hw * 0.25, aE), across)) - prp;
-        float pad = (1.0 - smoothstep(-1.0, 1.0, padD)) * (1.0 - inside) * step(along, aE + 1.0) * 0.3;
         // red: a gradient from the end
         float fromEnd = tip - along;
         float redK = 1.0 - smoothstep(R * 0.33, R * 0.6, fromEnd);
         // the red glow round the red part (2 px)
-        float glowN = exp(-max(bodyD, 0.0) / 2.2) * (1.0 - inside) * redK * step(-0.5, along) * 0.7;
+        float glowN = exp(-max(bodyD, 0.0) / 3.0) * (1.0 - inside) * redK * step(-0.5, along) * 0.7;
         col.rgb = mix(col.rgb, vec3(0.88, 0.06, 0.12), glowN / max(max(col.a, glowN), 0.001));
         col.a = max(col.a, glowN);
-        col.rgb = mix(col.rgb, vec3(0.43, 0.45, 0.49), pad / max(max(col.a, pad), 0.001));
-        col.a = max(col.a, pad);
         // the rails: 2 px, soft edged, along the outline (round the loop and the blunt end too)
         float tailK = clamp(-along / (R * 0.08), 0.0, 1.0);                     // behind the hub a little thinner
         float railH = mix(1.2, 0.9, tailK);
@@ -2978,11 +2972,9 @@ void main() {
         // between the rails: dark and see-through on the silver, red on the red with a lighter streak down the middle
         float midL = (1.0 - smoothstep(0.2, 1.0, across)) * step(aE + hw, along);
         vec3 gapC = mix(vec3(0.03, 0.032, 0.04), vec3(0.34, 0.36, 0.40), midL * 0.8);
-        float inL = (1.0 - smoothstep(0.3, 0.9, abs(across - nhw * 0.42))) * step(aE + hw * 2.0, along) * 0.7;   // the two tubes' inner lines (IMG_8027)
-        gapC = mix(gapC, vec3(0.70, 0.75, 0.86), inL);
-        vec3 redC = mix(vec3(0.88, 0.08, 0.14), vec3(1.0, 0.42, 0.46), midL * 0.6);
+        vec3 redC = mix(vec3(0.88, 0.08, 0.14), vec3(1.0, 0.36, 0.40), midL * 0.3);
         col.rgb = mix(col.rgb, mix(gapC, redC, redK), gapIn);
-        vec3 railC = mix(vec3(0.84, 0.88, 0.96), vec3(1.0, 0.80, 0.82), redK) * mix(1.0, 0.92, tailK);
+        vec3 railC = mix(vec3(0.92, 0.94, 0.99), vec3(1.0, 0.67, 0.71), redK) * mix(1.0, 0.92, tailK);
         col.rgb = mix(col.rgb, railC, rail * inside + rail * (1.0 - inside) * 0.0);
         col.a = max(col.a, max(inside * mix(0.9, 1.0, redK), rail * inside));
     }
