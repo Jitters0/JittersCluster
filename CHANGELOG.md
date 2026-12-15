@@ -2,6 +2,10 @@
 
 Newest first. Dates are when the build was pushed.
 
+## Dec 15 2026 (JittersCluster 1.3.17)
+
+- **Highway:** reads the cruise set speed, state and ACC distance from the cluster's `DisplayDataServer2` signal. The Cruise log shows the received values for comparison with the BMW display. Checked with simulated signals.
+
 ## Dec 15 2026 (JittersCluster 1.3.16)
 
 - **M Dials:** align the rows of the R8 gauge textures to eight bytes to avoid diagonal streaks when the cluster reads padded rows. The shader samples the original area, preserving the scale artwork in both km/h and mph. Verified on the bench. The fix still needs a check on the car.

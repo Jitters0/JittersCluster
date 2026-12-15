@@ -121,7 +121,7 @@ The motorway screen: what you need at a glance on a long drive, nothing else.
 - **Right:** the clock, the gear, the outside temperature from the car's own sensor (blue at 3 °C and under), and the range with a fuel bar (its last 15 % red).
 - **Bottom** (full screen): your average speed and this drive's distance. Everything above ends at BMW's strip, so "Leave BMW's bottom strip clear" changes only the strip.
 
-**The cruise control is not confirmed on a car yet.** It is read the way Zeiger reads it (BMW's own cluster display of it, `StatusDisplayXADAndSpeed`), but the names of its fields on these cars are not known, so the app recognises them by name and logs every value it gets ("cruise raw: ..."). Until the car sends something the theme simply shows no cruise control. Drive once with the cruise control on and send the log to get it working.
+Highway reads the set speed and state from `DisplayDataServer2.functionalLibraryData`. Settings → Log → Cruise shows the received speed, unit, icon, state and ACC distance. The signal still needs a check on the car.
 
 <p align="center"><img src="../../docs/images/cluster-highway-map.png" width="900" alt="Highway theme with the Waze map"></p>
 <p align="center"><img src="../../docs/images/cluster-highway.png" width="900" alt="Highway theme without the map"></p>

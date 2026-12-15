@@ -111,9 +111,19 @@ setInterval(() => {
     // (a number such as 10, 12, 5, or a name such as 'FAHREN'): without it the app sees no state, as on an older car
     if (manual.condition !== undefined && manual.condition !== null) hu.feed('de.bmw.infrastructure.VehicleCondition', 'VehicleCondition', { statusConditionVehicle: manual.condition });
     // the cruise control (shared/cruise.js), only when the POST carries `cruise`: { set (km/h), active (1 / 0) }, or null for off.
-    // The car's real field names are not known yet: these are names cruise.js recognises, not BMW's
-    if (manual.cruise !== undefined) hu.feed('de.bmw.dass.driverassistanceapplications.StatusDisplayXADAndSpeed', 'statusDisplaySpeed',
-        manual.cruise ? { targetSpeed: Math.round(num2(manual.cruise.set, 130)), statusActive: manual.cruise.active ? 1 : 0 } : { targetSpeed: 0, statusActive: 0 });
+    if (manual.cruise !== undefined) {
+        const cruise = manual.cruise;
+        hu.feed('de.bmw.infotainment.displaydata.DisplayDataServer2', 'functionalLibraryData', {
+            speed: { unitFirstSpeed: 1 },
+            ldmSetSpeed: {
+                ldmSetSpeedValue: cruise ? Math.round(num2(cruise.set, 130)) : 0,
+                ldmSetSpeedColour: cruise ? (cruise.active ? 1 : 2) : 0,
+            },
+            ldmIconId: cruise ? (cruise.dist ? 5 : 3) : 0,
+            ldmIconState: cruise ? (cruise.active ? 2 : 1) : 0,
+            ldmAccBars: cruise ? num2(cruise.dist, 0) : 0,
+        });
+    }
     hu.feed('de.bmw.infrastructure.EnvironmentalInformation', 'ExteriorTemperature', { temperatureExterior: Math.round((num('ambient', 22) + 40) / 0.5) });
     // the car's display units (bar, C), so the tyre values below read as 0.1 bar and C + 40; the shifter programme from `program` (S / M)
     hu.feed('de.bmw.infotainment.vehicle.Vehicle', 'statusNewCurrentUnitsStatusExt', { unitOfMeasurementAirPressure: 1, unitOfMeasurementTemperature: 1 });
