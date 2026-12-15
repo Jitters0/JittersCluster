@@ -263,7 +263,7 @@ function sendPixels(l, only) {
     sendRect(l, 0, 0, l.iw, l.ih, only);
 }
 function sendRect(l, x, y, w, h, only) {
-    send({ t: 'px', key: l.key, iw: l.iw, ih: l.ih, x, y, w, h }, only);
+    send({ t: 'px', key: l.key, iw: l.iw, ih: l.ih, x, y, w, h, asset: l.kind === 'asset' }, only);
 }
 /** GET /px?key=&x=&y=&w=&h=: that rect of the layer's image, raw RGBA rows. */
 function pixelRect(q) {

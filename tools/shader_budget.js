@@ -221,8 +221,12 @@ if (require.main === module) {
             let lay;
             try { lay = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch (e) { console.log('X ' + app + '/' + f + ': ' + e.message); worst = 'crash'; return; }
             (lay.widgets || []).forEach((w) => {
-                const kind = w.type === 'adial' && w.art ? 'm5dial' : w.type === 'adial' && w.needleOnly ? 'm5needle' : w.type;     // M Dials' baked dials (1.3.13)
-                const src = shaders[kind];
+                let kind = w.type === 'adial' && w.art ? 'm5dial' : w.type === 'adial' && w.needleOnly ? 'm5needle' : w.type;
+                let src = shaders[kind];
+                if (w.type === 'aview' && w.lookup) {
+                    kind = 'aview-lookup';
+                    src = '#define ALPINA_LOOKUP\n' + src;
+                }
                 if (!src) return;
                 if (compiler && !(kind in compiled)) {
                     const b = compile(src);

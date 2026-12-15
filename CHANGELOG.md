@@ -2,6 +2,12 @@
 
 Newest first. Dates are when the build was pushed.
 
+## Dec 15 2026 (JittersCluster 1.3.15)
+
+- **Alpina:** the renderer reuses a baked texture for the scales, panels and wordmark. The needles and redline still respond to live data. The Waze window opens and closes without rebuilding the theme. If the texture is unavailable, Alpina uses the previous shader and its lower update rate.
+- **Highway:** the map and no-map layouts switch without a rebuild, the background uses a simpler shader, and the speed readout uses native text when supported. Older renderers still draw the speed as pixels.
+- **Update rate:** changing the setting takes effect without rebuilding the theme. Smooth reached 20 updates per second on the bench, and Fast reached about 29 with both themes. BMW G30 behavior still needs a check on the car.
+
 ## Dec 15 2026 (JittersCluster 1.3.14)
 
 - **Installs again.** 1.3.13 didn't install on the car: BMW's app manager refused it in its SOME/IP step (`UPDATE_FAILED: generateSomeipInterfaces::generateSomeipInterfaces(...)`), and the Store kept 1.3.12. The only thing 1.3.13 changed there was the listening test: up to 90 extra interfaces from the unit's catalog (`diagSignals`), plus calls' `ConnectivityAggregator` and the cluster's `DisplayDataServer`. All of that is gone from the manifest; it is now 1.3.12's plus KombiIF `statusShowTimeDate` (the cluster's own clock, a field of an interface the app already used). Everything else from 1.3.13 stays: the theme clock from the cluster, steady Highway, the light M Dials with the needle picture. The 25-second interface listings stay too (they read the catalog file, not SOME/IP), so a log still names every time and driver-assistance interface with its fields' types; `diaglog.js` now listens only to what the app already declares.

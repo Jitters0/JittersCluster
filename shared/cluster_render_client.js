@@ -963,9 +963,9 @@ class ClusterRender extends EventEmitter {
 
     /* A layer or an asset; an asset a layer samples stays (the service
      * refuses it). */
-    drop(ref) {
+    drop(ref, neverCreated) {
         if (!this.layers.has(ref)) return;
-        const held = this._held(ref);   /* never sent: nothing to drop */
+        const held = neverCreated || this._held(ref);   /* refused or never sent: nothing to drop */
         let sampled = false;
         this.layers.forEach((l) => Object.keys(l.binds).forEach((k) => { sampled = sampled || l.binds[k].asset === ref; }));
         /* a canvas with layers in it stays too; a font a text layer draws

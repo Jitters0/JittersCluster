@@ -333,6 +333,7 @@ const sun = require('./sun');
 const textRaster = require('./hud_text');
 const { paintIcon } = require('./icons');
 const sprites = require('./sprites');
+const alpinaGeometry = require('./alpina_geometry');
 const tyreGrade = require('./tyre_grade');
 const shaders = require('./shaders');
 const calibration = require('./calibration');
@@ -769,6 +770,8 @@ class HudApp {
             if ((THEME_KEYS_ALL.indexOf(key) >= 0 || key === 'byMode') && this.screen.yielded) this.screen.release();
             if (PLACE_KEYS.indexOf(key) >= 0) this._guard('place', () => this._place());
             else if (LIVE_KEYS.indexOf(key) >= 0) this.widgets.forEach((x) => { x.last = null; });
+            else if (key === 'mapInTheme' && this.mapLive) this._guard('map host', () => this._wazeWant());
+            else if (key === 'updateRate') this._status();  // read by the update loop on its next tick
             else if (key === 'autoStart') { /* read by main.js at the next start only */ }
             else if (key !== 'demo') this._rebuild(); else this._status();
         });
@@ -1116,6 +1119,18 @@ class HudApp {
         c.on('refused', (op, ref, reason) => {
             const w = this._widgetOf(ci, ref);
             this.log.warn('refused ' + op + ' on ' + ref + tag + (w ? ' (' + w + ')' : '') + ': ' + reason);
+            const lookup = op === 'asset' && Array.from(this.atlases.values()).find((a) => a.alpina && a.c === c && a.ref === ref);
+            if (lookup || op === 'bind' && Array.from(this.widgets.values()).some((x) => x.alpinaLookup && x.c === c && x.ref === ref)) {
+                if (lookup) lookup.neverCreated = true;
+                if (!this.alpinaLookupRejected) {
+                    this.alpinaLookupRejected = true;
+                    this.alpinaBaked = false;
+                    setImmediate(() => {
+                        if (this.started && this.activeName === 'alpina') this._rebuild('Alpina lookup refused; using the procedural shader');
+                    });
+                }
+                return;
+            }
             if (!this.refused) this.refused = (w || op) + ': ' + reason;   // the first one, until the next rebuild
             this._statusSoon();
         });
@@ -1168,7 +1183,7 @@ class HudApp {
             // on a fixed beat (each update planned one period after the last plan, not after the last update ended), so
             // the update's own time and a late timer don't add up: 11.8 a second came of 12.5 asked that way. Behind by
             // more than a period (the thread was held up), the beat starts again from now.
-            const period = Math.max(TICK_RATES[this.setting('updateRate')] || TICK_MS, HEAVY_TICK[this.activeName] || 0), now = mono();
+            const period = this._tickPeriod(), now = mono();
             this.tickPlan = this.tickPlan && now - this.tickPlan < period ? this.tickPlan + period : now + period;
             this.tickTimer = setTimeout(tickLoop, Math.max(0, this.tickPlan - now));
         };
@@ -1352,6 +1367,33 @@ class HudApp {
         return a;
     }
 
+    /** Use the original bitmap and glyph advances for the speed readout, with one string per change. */
+    _createDigits(w, c, base) {
+        const key = 'digits:' + this._connOf(w) + ':' + w.font;
+        let atlas = this.atlases.get(key);
+        if (!atlas) {
+            const font = textRaster.loadFont(w.font), m = font.metrics;
+            const glyphs = '-0123456789'.split('').filter((ch) => m.glyphs[ch]).map((ch) => {
+                const g = m.glyphs[ch];
+                return ch.charCodeAt(0) + ':' + [g.x, g.y, g.w, g.h, Math.round(g.ox), 0, Math.round(g.advance)].join(',');
+            }).join(' ');
+            const h = font.alpha.length / font.width, width = Math.ceil(font.width / 8) * 8;
+            let pixels = font.alpha;
+            if (width !== font.width) {
+                pixels = Buffer.alloc(width * h);
+                for (let y = 0; y < h; y++) font.alpha.copy(pixels, y * width, y * font.width, (y + 1) * font.width);
+            }
+            const ref = c.font({ target: this.target, w: width, h, pixels, line: m.cellHeight, glyphs });
+            if (!ref) return 0;
+            atlas = { c, ref, bytes: width * h * 2, size: m.cellHeight, layoutOnly: true };
+            this.atlases.set(key, atlas);
+        }
+        return c.text(Object.assign({
+            font: atlas.ref, max: 8, align: w.align || 'left', spacing: w.spacing || 0,
+            size: atlas.size, color: rgba(color(this.theme, w.color || 'fg'))
+        }, base));
+    }
+
     /**
      * A baked one-channel picture (hud/art/<name>.json { w, h, z }) as an R8 asset on a connection, kept like the glyph atlases
      * (the client sends it again after a reconnect; the cache is cleared with them). Null when it is missing or refused.
@@ -1385,10 +1427,12 @@ class HudApp {
         const px = zlibInflate(Buffer.from(d.z, 'base64'));
         if (px.length !== d.w * d.h * 4) { this.log.warn('sprite "' + name + '": size does not match'); return null; }
         const c = this._clientAt(ci);
-        const ref = c.asset({ target: this.target, format: 'rgba8', w: d.w, h: d.h, sampling: 'bilinear' });
+        const ref = c.asset({ target: this.target, format: 'rgba8', w: d.w, h: d.h,
+            sampling: d.sampling === 'nearest' ? 'nearest' : 'bilinear' });
         if (!ref) { this.log.warn('sprite "' + name + '": asset refused (' + d.w + 'x' + d.h + ')'); return null; }
         c.pixels(ref, null, px);
-        const a = { ref, c, ci, bytes: d.w * d.h * 8, pivot: d.pivot || [0, 0.5], front: d.front || 1, aspect: d.aspect || d.h / d.w };
+        const a = { ref, c, ci, w: d.w, h: d.h, bytes: d.w * d.h * 8,
+            pivot: d.pivot || [0, 0.5], front: d.front || 1, aspect: d.aspect || d.h / d.w };
         this.atlases.set(key, a);
         this.log.info('sprite "' + name + '": ' + d.w + 'x' + d.h + ' RGBA asset, ' + mib(a.bytes) + ' of pixel memory');
         return a;
@@ -1398,6 +1442,22 @@ class HudApp {
         let n = 0;
         this.atlases.forEach((a) => { n += a.bytes; });
         return n;
+    }
+
+    _alpinaLookup(w, ci) {
+        if (!w.lookup || this.alpinaLookupRejected) return null;
+        try {
+            const d = data.json('sprites/' + w.lookup + '.json');
+            if (!d || d.geometry !== alpinaGeometry.signature(w)) return null;
+            const a = this._spriteAsset(w.lookup, ci);
+            if (!a) return null;
+            a.layoutOnly = true;
+            a.alpina = true;
+            return { a, path: d.pathRect, style: d.styleRect, word: d.wordRect };
+        } catch (e) {
+            this.log.warn('Alpina lookup: ' + e.message);
+            return null;
+        }
     }
 
     /**
@@ -1575,7 +1635,7 @@ class HudApp {
         const refs = [], seen = {};
         this.widgets.forEach((x) => {
             const key = x.ci + ':' + x.ref;
-            if (!seen[key]) { seen[key] = true; refs.push({ c: x.c, ci: x.ci, ref: x.ref, key }); }
+            if (!seen[key]) { seen[key] = true; refs.push({ c: x.c, ci: x.ci, ref: x.ref, key, mapLive: x.w.mapLive }); }
         });
         return refs;
     }
@@ -2564,7 +2624,10 @@ class HudApp {
             let ready;
             if (name.indexOf('z_') === 0) ready = now - cur.built >= CURTAIN_ZEIGER_MS;
             else {
-                const waiting = this._layerRefs().filter((r) => { const st = this.layerStates.get(r.key); return !st || st.state === 'stalled'; });
+                const waiting = this._layerRefs().filter((r) => {
+                    const st = this.layerStates.get(r.key);
+                    return this._mapVariantVisible(r.mapLive) && (!st || st.state === 'stalled');
+                });
                 if (waiting.length) cur.quiet = 0; else if (!cur.quiet) cur.quiet = now;
                 ready = !!cur.quiet && now - cur.quiet >= CURTAIN_SETTLE_MS;
             }
@@ -2612,15 +2675,22 @@ class HudApp {
         this.navShown = false;           // the nav widget shows a turn ("navHide" texts are empty then)
         this.sheets = [];
         this.pixelBytes = 0;
+        this.alpinaBaked = false;
         this.layerStates.clear();
         this.stallTimers.forEach((t) => clearTimeout(t)); this.stallTimers.clear();
         this.refused = null;
         clearTimeout(this.statusAskT); this.statusAskT = null;
         this.car.setRedline(this.setting('redline'));
         const name = this._layoutName();
+        this.atlases.forEach((a, key) => {
+            if (!(a.layoutOnly && name !== this.activeName) && !(a.alpina && this.alpinaLookupRejected)) return;
+            a.c.drop(a.ref, a.neverCreated);
+            this.atlases.delete(key);
+        });
         this.activeName = name;
         this.holidayAt = this._holidayNow();     // the light string's holiday (garland.js); the minute timer rebuilds when it changes
         this.mapLayout = false;
+        this.mapLive = false;
         this.mapRect = null;
         this.mapShown = this.setting('mapUp');
         // a Zeiger theme ("z_<name>"): its engine draws it (z_engine.js), ours nothing; any other choice turns it off
@@ -2649,7 +2719,7 @@ class HudApp {
         this.mapLayout = layout.widgets.some((w) => w.holeWhen === 'mapUp');
         this.mapRect = this.mapLayout ? this._mapHostRect(layout) : null;
         this.chargeLayout = layout.widgets.some((w) => typeof w.toggle === 'string' && /centre/.test(w.toggle));      // a charging view in the middle
-        // "mapLive" holds only while nothing else changes with the map (a widget toggled on mapUp needs the rebuild)
+        // A static toggle on mapUp still needs a rebuild; boolean mapLive variants stay on their own sheets or layers.
         this.mapLive = layout.mapLive === true && !layout.widgets.some((w) => typeof w.toggle === 'string' && w.toggle.indexOf('mapUp') >= 0);
         this._wazeWant();
         this.layoutSlots = layout.slots || [];
@@ -2763,22 +2833,34 @@ class HudApp {
             plan = this._plan(shown, mx, wx);
         }
         const maxPx = mx.conns.some((v) => v === Infinity) ? Infinity : Math.max(px0, ...mx.conns.filter(isNum));
-        let effects = 0, own = 0, sheets = 0, bytes = 0, px = 0;
+        let effects = 0, own = 0, textLayers = 0, sheets = 0, bytes = 0, px = 0;
         const dims = [];
         plan.forEach((e) => {
             if (e.kind === 'sheet') { sheets++; dims.push(e.w + 'x' + e.h); bytes += e.w * e.h * 4; px += e.w * e.h * 8; this._guard('sheet ' + e.members[0].id, () => this._createSheet(e)); }
             else {
-                if (IMAGE_TYPES[e.w.type]) { own++; px += e.w.w * e.w.h * 8; } else effects++;
                 this._guard('widget ' + e.w.id, () => this._create(e.w, null));
+                const widget = this.widgets.get(e.w.id);
+                if (!widget) return;
+                if (widget.nativeText) textLayers++;
+                else if (IMAGE_TYPES[e.w.type]) { own++; px += e.w.w * e.w.h * 8; }
+                else effects++;
             }
         });
+        if (name === 'alpina') {
+            const gauges = shown.filter((w) => w.type === 'aview');
+            this.alpinaBaked = gauges.length > 0 && gauges.every((w) => {
+                const x = this.widgets.get(w.id);
+                return x && x.alpinaLookup;
+            });
+        }
         if (this._offset().x || this._offset().y || this._scale() !== 1) this._place();
         const atlasBytes = this._atlasBytes();
         px += atlasBytes;
         this.pixelBytes = px;
         const n = this._layerRefs().length, counts = this._connCounts(plan);
         this.log.info('layout "' + layout.name + '": ' + shown.length + ' widgets, ' + this._layerCount(n) + ' (' + effects + ' effects, ' +
-            sheets + ' image sheets' + (dims.length ? ' [' + dims.join(' ') + ']' : '') + (own ? ', ' + own + ' own image layers' : '') + ')' +
+            sheets + ' image sheets' + (dims.length ? ' [' + dims.join(' ') + ']' : '') + (own ? ', ' + own + ' own image layers' : '') +
+            (textLayers ? ', ' + textLayers + ' native text layers' : '') + ')' +
             (counts.length > 1 ? ' on ' + counts.length + ' connections (' + counts.join(' + ') + ')' : '') + ', sheet limit ' +
             (maxPx === Infinity ? 'unlimited' : maxPx + ' px') + ', whole-sheet writes ' + bytes + ' bytes, pixel memory ' + mib(px) + ' of 16 MiB' +
             (atlasBytes ? ' (' + this.atlases.size + ' glyph atlas' + (this.atlases.size > 1 ? 'es' : '') + ' ' + mib(atlasBytes) + ')' : ''));
@@ -2861,7 +2943,7 @@ class HudApp {
         const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
         const groups = new Map();
         widgets.forEach((w) => {
-            const k = (w.class || 'content') + '|' + (w.z || 0) + '|' + level.get(w);
+            const k = (w.class || 'content') + '|' + (w.z || 0) + '|' + level.get(w) + '|' + w.mapLive;
             if (!groups.has(k)) groups.set(k, { klass: w.class || 'content', z: w.z || 0, level: level.get(w), list: [] });
             groups.get(k).list.push(w);
         });
@@ -2937,6 +3019,7 @@ class HudApp {
             for (let i = after + 1; i < plan.length && !sheet; i++) {
                 const s = plan[i];
                 if (s.kind !== 'sheet' || s.klass !== klass || s.z !== z || s.conn !== conn) continue;
+                if (s.members[0].mapLive !== w.mapLive) continue;
                 const u = union(s, w);
                 const own = s.members.reduce((a, m) => a + m.w * m.h, 0) + w.w * w.h;
                 // the strip row: one sheet a side of BMW's gear window, never shared with the rest (a sheet's box must not
@@ -2954,7 +3037,8 @@ class HudApp {
     /** One image layer for a sheet: every member painted into a local buffer, then sent whole once. */
     _createSheet(s) {
         const c = this._clientAt(s.conn);
-        const ref = c.image({ target: this.target, klass: s.klass, z: s.z, x: s.x, y: s.y, w: s.w, h: s.h, iw: s.w, ih: s.h });
+        const ref = c.image({ target: this.target, klass: s.klass, z: s.z, x: s.x, y: s.y, w: s.w, h: s.h, iw: s.w, ih: s.h,
+            visible: this._mapVariantVisible(s.members[0].mapLive) });
         if (!ref) { this.log.warn('sheet ' + s.klass + '/' + s.z + ' at ' + s.x + ',' + s.y + ' ' + s.w + 'x' + s.h + ': layer refused'); return; }
         s.ref = ref; s.c = c; s.ci = s.conn;
         this.placed.push({ c, ref, x: s.x, y: s.y, w: s.w, h: s.h });
@@ -3033,20 +3117,30 @@ class HudApp {
 
     /** A widget: on its own layer (sheet null: an effect, or an image widget with "own": true), or a member of a sheet. */
     _create(w, sheet) {
-        let ref, c;
+        let ref, c, nativeText = false, alpinaLookup = null;
         if (sheet) { ref = sheet.ref; c = sheet.c; }
         else {
             c = this._clientAt(this._connOf(w));
             const base = { target: this.target, klass: w.class || 'content', z: w.z || 0, x: w.x, y: w.y, w: w.w, h: w.h };
             // "rotate" (degrees clockwise about the box's centre; an "own" layer): the M Dials' upright km/h and 1/min x 1000
             if (isNum(w.rotate) && w.rotate) base.rotate = w.rotate;
-            if (IMAGE_TYPES[w.type]) ref = c.image(Object.assign({ iw: w.w, ih: w.h }, w.type === 'nav' ? this._navImage(w) : null, base));
+            if (!this._mapVariantVisible(w.mapLive)) base.visible = false;
+            if (w.nativeDigits && c.texts) {
+                ref = this._createDigits(w, c, base);
+                nativeText = !!ref;
+            }
+            if (w.type === 'aview') {
+                alpinaLookup = this._alpinaLookup(w, this._connOf(w));
+                if (alpinaLookup) ref = c.effect(Object.assign({ fs: '#define ALPINA_LOOKUP\n' + shaders.aview }, base));
+                if (!ref) alpinaLookup = null;
+            }
+            if (!ref && IMAGE_TYPES[w.type]) ref = c.image(Object.assign({ iw: w.w, ih: w.h }, w.type === 'nav' ? this._navImage(w) : null, base));
             // the E36's needles read the renderer's clock (u_time): they are sent as paths in it
-            else ref = c.effect(Object.assign({ fs: w.type === 'swatch' ? calibration.SWATCH : w.type === 'adial' && w.art ? shaders.m5dial : w.type === 'adial' && w.needleOnly ? shaders.m5needle : shaders[w.type] }, w.type === 'e36needles' || (w.type === 'adial' && w.path) ? { time: true } : null, base));
+            else if (!ref) ref = c.effect(Object.assign({ fs: w.type === 'swatch' ? calibration.SWATCH : w.type === 'adial' && w.art ? shaders.m5dial : w.type === 'adial' && w.needleOnly ? shaders.m5needle : shaders[w.type] }, w.type === 'e36needles' || (w.type === 'adial' && w.path) ? { time: true } : null, base));
             if (!ref) { this.log.warn('widget "' + w.id + '": layer refused'); return; }
             this.placed.push({ c, ref, x: w.x, y: w.y, w: w.w, h: w.h });
         }
-        const x = { w, ref, c, ci: sheet ? sheet.ci : this._connOf(w), sheet: sheet || null, last: null, lastPaint: 0, px: null };
+        const x = { w, ref, c, ci: sheet ? sheet.ci : this._connOf(w), sheet: sheet || null, last: null, lastPaint: 0, px: null, nativeText };
         this.widgets.set(w.id, x);
         const t = this.theme;
         if (w.type === 'atext') {
@@ -3124,46 +3218,54 @@ class HudApp {
             c.uniform(ref, 'u_panelB', pn ? [pn[2][0] - w.x, pn[2][1] - w.y, pn[3], 0] : [0, 2, 0, 0]);
             c.uniform(ref, 'u_oval', [isNum(w.holeOval) ? w.holeOval : 0]);
         } else if (w.type === 'aview') {
-            // the Alpina theme (shaders.js ALPINA): the left scale's line, the numbers' arc lengths, the panels (target px)
-            const pts = [], cum = [];
-            let acc = 0;
-            w.path.slice(0, 16).forEach((pt, i) => {
-                if (i) acc += Math.hypot(pt[0] - w.path[i - 1][0], pt[1] - w.path[i - 1][1]);
-                pts.push(pt[0] - w.x, pt[1] - w.y); cum.push(acc);
-            });
-            while (pts.length < 32) pts.push(0);
-            while (cum.length < 16) cum.push(0);
-            const flat = (a, n) => { const o = []; (a || []).slice(0, n).forEach((pt) => o.push(pt[0] - w.x, pt[1] - w.y)); while (o.length < n * 2) o.push(0); return o; };
             const seg = (a) => [a[0] - w.x, a[1] - w.y, a[2] - w.x, a[3] - w.y];
+            x.alpinaPath = alpinaGeometry.localPath(w);
+            x.alpinaLookup = !!alpinaLookup;
             c.uniform(ref, 'u_size', [w.w, w.h]);
-            c.uniform(ref, 'u_path', pts, { type: 'vec2' });
-            c.uniform(ref, 'u_cum', cum, { type: 'float' });
-            c.uniform(ref, 'u_n', [Math.min(16, w.path.length)]);
+            if (alpinaLookup) {
+                const a = alpinaLookup.a;
+                c.bind(ref, 'u_lookup', a.ref);
+                c.uniform(ref, 'u_lookupSize', [a.w, a.h]);
+                c.uniform(ref, 'u_pathRect', alpinaLookup.path);
+                c.uniform(ref, 'u_styleRect', alpinaLookup.style);
+                c.uniform(ref, 'u_wordRect', alpinaLookup.word);
+                c.uniform(ref, 'u_marksL', w.ticksL.slice(1, 5));
+                c.uniform(ref, 'u_marksR', w.ticksR.slice(1, 5));
+                c.uniform(ref, 'u_marksEnd', w.ticksL.slice(5, 7).concat(w.ticksR.slice(5, 7)));
+                this.log.info('Alpina: baked geometry, ' + mib(a.bytes) + ' texture');
+            } else {
+                const { path, cum } = x.alpinaPath;
+                const pad = (a, n) => a.concat(new Array(n - a.length).fill(0));
+                const flat = (a, n) => pad((a || []).slice(0, n).reduce((out, pt) => out.concat(pt[0] - w.x, pt[1] - w.y), []), n * 2);
+                const box = (a, dx, dy) => {
+                    const xs = a.map((pt) => pt[0] - w.x), ys = a.map((pt) => pt[1] - w.y);
+                    return [Math.min.apply(null, xs) - dx, Math.min.apply(null, ys) - dy,
+                        Math.max.apply(null, xs) + dx, Math.max.apply(null, ys) + dy];
+                };
+                c.uniform(ref, 'u_path', flat(w.path, 16), { type: 'vec2' });
+                c.uniform(ref, 'u_cum', pad(cum, 16), { type: 'float' });
+                c.uniform(ref, 'u_n', [path.length]);
+                c.uniform(ref, 'u_labL', flat(w.labelsL, 8), { type: 'vec2' });
+                c.uniform(ref, 'u_labR', flat(w.labelsR, 8), { type: 'vec2' });
+                c.uniform(ref, 'u_navy', flat(w.navy, 8), { type: 'vec2' });
+                c.uniform(ref, 'u_pR', flat(w.panel, 8), { type: 'vec2' });
+                c.uniform(ref, 'u_pn', [w.navy.length, w.panel.length, 0, w.panelRadius]);
+                c.uniform(ref, 'u_mark', [w.mark[0] - w.x, w.mark[1] - w.y, w.mark[2]]);
+                c.uniform(ref, 'u_tkL', w.ticksL, { type: 'float' });
+                c.uniform(ref, 'u_tkR', w.ticksR, { type: 'float' });
+                c.uniform(ref, 'u_bb', box(w.path.slice(0, 16), w.band + 16, w.band + 16));
+                c.uniform(ref, 'u_bbN', box(w.navy, 2, 2));
+                c.uniform(ref, 'u_bbP', box(w.panel, w.panelRadius + 4, w.panelRadius + 4));
+                c.uniform(ref, 'u_bbL', box((w.labelsL || []).concat(w.labelsR || []), 48, 32));
+            }
             c.uniform(ref, 'u_geo', [w.band, w.cornerArc, w.thinX - w.x, w.topY - w.y]);
-            c.uniform(ref, 'u_tkL', w.ticksL, { type: 'float' });
-            c.uniform(ref, 'u_tkR', w.ticksR, { type: 'float' });
-            c.uniform(ref, 'u_labL', flat(w.labelsL, 8), { type: 'vec2' });
-            c.uniform(ref, 'u_labR', flat(w.labelsR, 8), { type: 'vec2' });
-            c.uniform(ref, 'u_navy', flat(w.navy, 8), { type: 'vec2' });
-            c.uniform(ref, 'u_pR', flat(w.panel, 8), { type: 'vec2' });
-            c.uniform(ref, 'u_pn', [w.navy.length, w.panel.length, 0, w.panelRadius]);
             c.uniform(ref, 'u_l1', seg(w.line1));
             c.uniform(ref, 'u_l2', seg(w.line2));
             c.uniform(ref, 'u_bl', [w.bottom[0] - w.x, w.bottom[1] - w.y, w.bottom[2] - w.x, 0]);
             c.uniform(ref, 'u_nd', [w.needle[0], w.needle[1], 0, 0]);
-            c.uniform(ref, 'u_mark', [w.mark[0] - w.x, w.mark[1] - w.y, w.mark[2]]);
             c.uniform(ref, 'u_hole', this._hole(w));
             c.uniform(ref, 'u_oval', [isNum(w.holeOval) ? w.holeOval : 0]);
             c.uniform(ref, 'u_halo', [w.halo[0] - w.x, w.halo[1] - w.y, w.halo[2], w.halo[3]]);
-            // boxes the shader tests a pixel against before the costly parts (see shaders.js ALPINA), layer px, left frame
-            const box = (a, padX, padY) => {
-                const xs = a.map((pt) => pt[0] - w.x), ys = a.map((pt) => pt[1] - w.y);
-                return [Math.min.apply(null, xs) - padX, Math.min.apply(null, ys) - padY, Math.max.apply(null, xs) + padX, Math.max.apply(null, ys) + padY];
-            };
-            c.uniform(ref, 'u_bb', box(w.path.slice(0, 16), w.band + 16, w.band + 16));
-            c.uniform(ref, 'u_bbN', box(w.navy, 2, 2));
-            c.uniform(ref, 'u_bbP', box(w.panel, w.panelRadius + 4, w.panelRadius + 4));
-            c.uniform(ref, 'u_bbL', box((w.labelsL || []).concat(w.labelsR || []), 48, 32));
         } else if (w.type === 'cmap') {
             // the Concept theme's middle (shaders.js CMAP): black, a few grey dashes; the map window ("hole") for Waze
             const v4 = (r, n) => { const o = []; (r || []).slice(0, n).forEach((q) => o.push(q[0] - w.x, q[1] - w.y, q[2] - w.x, q[3] - w.y)); while (o.length < n * 4) o.push(0); return o; };
@@ -4203,13 +4305,27 @@ class HudApp {
         return !(isNum(rpm) && rpm >= 100);
     }
 
-    /**
-     * A "mapLive" layout's map window, opened or closed as the Waze map comes or goes: only its own layers' u_hole changes
-     * (no widget of it toggles on mapUp), so the theme stays up instead of being built again (seconds on the car).
-     */
+    _mapVariantVisible(variant) {
+        return !this.mapLive || typeof variant !== 'boolean' || variant === this.mapShown;
+    }
+
+    /** Keep the map host and layout layers, moving between the two map states via layer visibility. */
     _mapLive() {
         this.mapShown = this.setting('mapUp');
-        this.widgets.forEach((x) => { if (!x.sheet && x.c && x.w.holeWhen === 'mapUp') x.c.uniform(x.ref, 'u_hole', this._hole(x.w)); });
+        const layers = this._layerRefs().filter((r) => typeof r.mapLive === 'boolean');
+        layers.forEach((r) => {
+            if (!this._mapVariantVisible(r.mapLive)) r.c.set(r.ref, { visible: false });
+        });
+        const now = tnow();
+        this.widgets.forEach((x) => {
+            if (!x.sheet && x.w.holeWhen === 'mapUp') x.c.uniform(x.ref, 'u_hole', this._hole(x.w));
+            if (typeof x.w.mapLive === 'boolean' && this._mapVariantVisible(x.w.mapLive)) {
+                this._guard('widget ' + x.w.id, () => this._update(x, now, true));
+            }
+        });
+        layers.forEach((r) => {
+            if (this._mapVariantVisible(r.mapLive)) r.c.set(r.ref, { visible: true });
+        });
         this._status();
     }
 
@@ -4218,6 +4334,11 @@ class HudApp {
      * between two (anything else on the app's thread, the head unit's page among it, delays them) and how often the rpm
      * changed. A steppy needle with few updates is the app; with many, the cluster.
      */
+    _tickPeriod() {
+        const heavy = this.activeName === 'alpina' && this.alpinaBaked ? 0 : (HEAVY_TICK[this.activeName] || 0);
+        return Math.max(TICK_RATES[this.setting('updateRate')] || TICK_MS, heavy);
+    }
+
     _tickStats() {
         const t = mono(), st = this.tickStats || (this.tickStats = { t0: t, last: t, n: 0, max: 0, rpm: 0, prev: null, work: 0, workMax: 0 });
         st.max = Math.max(st.max, t - st.last);
@@ -4227,7 +4348,7 @@ class HudApp {
         if (rpm !== st.prev) { st.rpm++; st.prev = rpm; }
         const span = (t - st.t0) / 1000;
         if (span < 30) return;
-        const ms = Math.max(TICK_RATES[this.setting('updateRate')] || TICK_MS, HEAVY_TICK[this.activeName] || 0);
+        const ms = this._tickPeriod();
         if (this.activeName && this.activeName !== 'off') {
             this.log.info('updates: ' + (st.n / span).toFixed(1) + ' a second (asked ' + (1000 / ms).toFixed(1) + '), longest gap ' + Math.round(st.max) +
                 ' ms, rpm changed ' + (st.rpm / span).toFixed(1) + ' times a second, theme ' + this.activeName +
@@ -4414,6 +4535,11 @@ class HudApp {
 
     _update(x, now, force) {
         const w = x.w;
+        if (!force && !this._mapVariantVisible(w.mapLive)) return;
+        if (x.nativeText) {
+            x.c.setText(x.ref, this._resolve(w.text));
+            return;
+        }
         if (x.lastPaint > now) x.lastPaint = 0;          // painted "in the future": the car's clock was set back since (see _tick)
         if (w.type === 'atext') {
             if (!force && now - x.lastPaint < (w.rate || TEXT_MS)) return;
@@ -4748,8 +4874,7 @@ class HudApp {
             if (!force && key === x.last) return;
             x.last = key;
             // the values as arc lengths of the line and the needle's points (what the shader used to work out per pixel)
-            const path = w.path.slice(0, 16).map((pt) => [pt[0] - w.x, pt[1] - w.y]), cum = [0];
-            for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
+            const { path, cum } = x.alpinaPath;
             const arcAt = (u, tk) => {
                 let res = tk[0];
                 for (let i = 0; i < 7; i++) if (u >= i) res = tk[i] + (tk[i + 1] - tk[i]) * Math.min(1, Math.max(0, u - i));

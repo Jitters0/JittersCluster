@@ -1,4 +1,5 @@
 'use strict';
+const { wordmarkShader } = require('./alpina_geometry');
 /**
  * The HUD's GLSL ES 1.00 fragment shaders for cluster-render "effect" layers, drawn on the
  * car's GPU. Kept as JS strings because the kit's build ships an app's top-level .js files
@@ -1939,32 +1940,43 @@ precision mediump float;
 #endif
 varying vec2 v_uv;
 uniform vec2 u_size;
+#ifdef ALPINA_LOOKUP
+uniform sampler2D u_lookup;
+uniform vec2 u_lookupSize;
+uniform vec4 u_pathRect;
+uniform vec4 u_styleRect;
+uniform vec4 u_wordRect;
+uniform vec4 u_marksL;
+uniform vec4 u_marksR;
+uniform vec4 u_marksEnd;
+#else
 uniform vec2 u_path[16];   // the left scale's line, layer px
 uniform float u_cum[16];   // arc length at each point
 uniform float u_n;         // points used
-uniform vec4 u_geo;        // band width, arc length of the top corner, x where the top line turns thin, y of the top line
-uniform float u_tkL[8];    // arc length of the speed scale's numbers
-uniform float u_tkR[8];    // the same for the rev scale
 uniform vec2 u_labL[8];    // centres of the speed numbers
 uniform vec2 u_labR[8];    // centres of the rev numbers
 uniform vec2 u_navy[8];    // the navy field's edge (the band's inner side comes from the path)
 uniform vec2 u_pR[8];      // the glass panel (both halves), shrunk by u_pn.w (its corners are that round)
 uniform vec4 u_pn;         // vertex counts: navy, panel; w: corner radius
-uniform vec4 u_l1;         // the black divider lines (x0, y0, x1, y1)
-uniform vec4 u_l2;
-uniform vec4 u_bl;         // the bottom line: x0, y, x1, -
-uniform vec4 u_nd;         // the needle: px outside the line, px inside it, -, -
-uniform vec3 u_mark;       // the ALPINA wordmark: centre x, y and the letter height in px
-uniform vec4 u_hole;       // the map window x, y, w, h (w 0 = none): an oval, see-through
-uniform float u_oval;      // its edge is feathered over this many px
-uniform vec4 u_halo;       // a dark soft patch behind the big number: centre x, y, radii
-// Everything below is worked out once by the app (hud.js), so a pixel only does what shows at it: boxes (x0, y0, x1, y1,
-// layer px, left frame) round the line's band, the navy field, the panels and the numbers' backings; the value's arc
-// length (left, right) and the needle's point (left x, y, right x, y), as arcAt / pathAt would give; the redline's arc length.
 uniform vec4 u_bb;
 uniform vec4 u_bbN;
 uniform vec4 u_bbP;
 uniform vec4 u_bbL;
+uniform float u_tkL[8];    // arc length of the speed scale's numbers
+uniform float u_tkR[8];    // the same for the rev scale
+#endif
+uniform vec4 u_geo;        // band width, arc length of the top corner, x where the top line turns thin, y of the top line
+uniform vec4 u_l1;         // the black divider lines (x0, y0, x1, y1)
+uniform vec4 u_l2;
+uniform vec4 u_bl;         // the bottom line: x0, y, x1, -
+uniform vec4 u_nd;         // the needle: px outside the line, px inside it, -, -
+#ifndef ALPINA_LOOKUP
+uniform vec3 u_mark;       // the ALPINA wordmark: centre x, y and the letter height in px
+#endif
+uniform vec4 u_hole;       // the map window x, y, w, h (w 0 = none): an oval, see-through
+uniform float u_oval;      // its edge is feathered over this many px
+uniform vec4 u_halo;       // a dark soft patch behind the big number: centre x, y, radii
+// Value and redline arc lengths, and the needle positions, come from the app.
 uniform vec2 u_sv;
 uniform vec4 u_np;
 uniform float u_sred;
@@ -1978,6 +1990,15 @@ float segD(vec2 p, vec2 a, vec2 b) {
     vec2 pa = p - a, ba = b - a;
     return length(pa - ba * clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0));
 }
+#ifdef ALPINA_LOOKUP
+bool insideRect(vec2 p, vec4 r) {
+    return all(greaterThanEqual(p, r.xy)) && all(lessThan(p, r.zw));
+}
+vec4 lookup(vec2 p, vec4 r, vec2 offset) {
+    vec2 texel = floor(p) - r.xy + offset + vec2(0.5);
+    return floor(texture2D(u_lookup, texel / u_lookupSize) * 255.0 + 0.5);
+}
+#else
 // signed distance to a polygon (negative inside) and the inside test for an arbitrary one
 float polyN(vec2 p) {
     bool in_ = false;
@@ -2012,32 +2033,8 @@ float quadD(vec2 p, vec2 a, vec2 b, vec2 c, vec2 d) {
     r = max(r, dot(p - d, normalize(vec2(e3.y, -e3.x))));
     return r;
 }
-// the ALPINA wordmark in units of its letter height (0..11.6 across, 0..1 down); corners as the photo's flat wide letters
-float wordD(vec2 u) {
-    float d = 1e6;
-    // A (twice): a flat-topped trapezoid with a wide slot under the top bar and a small notch at the foot
-    for (int k = 0; k < 2; k++) {
-        float o = k == 0 ? 0.0 : 9.13;
-        float a = quadD(u, vec2(0.52 + o, 0.0), vec2(1.95 + o, 0.0), vec2(2.48 + o, 1.0), vec2(0.0 + o, 1.0));
-        float s = quadD(u, vec2(0.62 + o, 0.3), vec2(1.85 + o, 0.3), vec2(1.7 + o, 0.58), vec2(0.8 + o, 0.58));
-        float n = quadD(u, vec2(1.02 + o, 0.84), vec2(1.46 + o, 0.84), vec2(1.52 + o, 1.01), vec2(0.96 + o, 1.01));
-        d = min(d, max(a, max(-s, -n)));
-    }
-    // L
-    d = min(d, quadD(u, vec2(2.57, 0.0), vec2(3.15, 0.0), vec2(3.15, 1.0), vec2(2.57, 1.0)));
-    d = min(d, quadD(u, vec2(2.57, 0.72), vec2(4.1, 0.72), vec2(4.1, 1.0), vec2(2.57, 1.0)));
-    // P: stem, bowl with a slot
-    d = min(d, quadD(u, vec2(4.2, 0.0), vec2(4.78, 0.0), vec2(4.78, 1.0), vec2(4.2, 1.0)));
-    d = min(d, max(quadD(u, vec2(4.2, 0.0), vec2(6.0, 0.0), vec2(6.0, 0.62), vec2(4.2, 0.62)),
-                   -quadD(u, vec2(4.78, 0.26), vec2(5.6, 0.26), vec2(5.6, 0.4), vec2(4.78, 0.4))));
-    // I
-    d = min(d, quadD(u, vec2(6.38, 0.0), vec2(6.96, 0.0), vec2(6.96, 1.0), vec2(6.38, 1.0)));
-    // N: two stems and a diagonal, the three-cornered gaps showing
-    d = min(d, quadD(u, vec2(7.35, 0.0), vec2(7.85, 0.0), vec2(7.85, 1.0), vec2(7.35, 1.0)));
-    d = min(d, quadD(u, vec2(8.63, 0.0), vec2(9.13, 0.0), vec2(9.13, 1.0), vec2(8.63, 1.0)));
-    d = min(d, quadD(u, vec2(7.35, 0.0), vec2(7.95, 0.0), vec2(9.13, 1.0), vec2(8.53, 1.0)));
-    return d;
-}
+${wordmarkShader()}
+#endif
 void main() {
     vec2 p = v_uv * u_size;
     bool right = p.x > u_size.x * 0.5;
@@ -2046,6 +2043,17 @@ void main() {
 
     // the nearest point of the line: its arc length s and the signed distance sd (+ inside the scale)
     float best = 1e6, s = 0.0, sd = 1e5;      // far from the line: nothing of it shows (sd: far inside)
+#ifdef ALPINA_LOOKUP
+    if (insideRect(q, u_pathRect)) {
+        vec4 a = lookup(q, u_pathRect, vec2(0.0));
+        s = a.r * 4.0 + floor(a.g / 8.0) * 0.125;
+        sd = mod(a.g, 8.0) * 16.0 + a.b * 0.0625 - 8.0;
+        best = a.a * 0.0625;
+    }
+    vec4 surfaces = vec4(255.0, 255.0, 255.0, 0.0);
+    float styleOffset = u_pathRect.z - u_pathRect.x;
+    if (insideRect(q, u_styleRect)) surfaces = lookup(q, u_styleRect, vec2(styleOffset, 0.0));
+#else
     if (q.x > u_bb.x && q.x < u_bb.z && q.y > u_bb.y && q.y < u_bb.w) {
         sd = 0.0;
         for (int i = 0; i < 15; i++) {
@@ -2058,6 +2066,7 @@ void main() {
             if (dist < best) { best = dist; s = u_cum[i] + h * L; sd = (ba.x * d.y - ba.y * d.x) / L; }
         }
     }
+#endif
     float W = u_geo.x, sCor = u_geo.y;
     float sv = right ? u_sv.y : u_sv.x;
 
@@ -2067,13 +2076,21 @@ void main() {
     c += vec3(0.04, 0.22, 0.95) * hz * 0.55;
 
     // the navy field: inside the band, right of it up to the panels
+#ifdef ALPINA_LOOKUP
+    if (sd > W - 0.5 && surfaces.a > 0.0) {
+#else
     if (sd > W - 0.5 && q.x > u_bbN.x && q.x < u_bbN.z && q.y > u_bbN.y && q.y < u_bbN.w && polyN(q) < 0.0) {
+#endif
         float ty = clamp((q.y - u_geo.w) / (u_bl.y - u_geo.w), 0.0, 1.0);
         c = mix(vec3(0.012, 0.035, 0.21), vec3(0.02, 0.075, 0.34), ty);
     }
     // the two glass panels
+#ifdef ALPINA_LOOKUP
+    float dR = (surfaces.r - 96.0) * (surfaces.r < 96.0 ? 68.0 / 96.0 : 1.0 / 48.0) - 2.0;
+#else
     float rr = u_pn.w;
     float dR = (q.x > u_bbP.x && q.x < u_bbP.z && q.y > u_bbP.y && q.y < u_bbP.w) ? polyR(q) - rr : 1e3;
+#endif
     if (dR < 0.5) {
         float ty = clamp((q.y - u_geo.w) / (u_bl.y - u_geo.w), 0.0, 1.0);
         // which side of the second divider: the lower left half is the brighter one
@@ -2089,6 +2106,9 @@ void main() {
     c = put(c, vec3(0.0), cov(segD(q, u_l1.xy, u_l1.zw) - 2.2));
     c = put(c, vec3(0.0), cov(segD(q, u_l2.xy, u_l2.zw) - 2.2));
     // the dark backings behind the numbers
+#ifdef ALPINA_LOOKUP
+    c *= (right ? surfaces.b : surfaces.g) / 255.0;
+#else
     if (q.x > u_bbL.x && q.x < u_bbL.z && q.y > u_bbL.y && q.y < u_bbL.w) {
         for (int i = 0; i < 8; i++) {
             vec2 lc = right ? u_labR[i] : u_labL[i];
@@ -2096,6 +2116,7 @@ void main() {
             c = mix(c, vec3(0.0), 0.8 * (1.0 - smoothstep(-2.0, 9.0, bd)));
         }
     }
+#endif
     // a dark soft patch behind the big number
     vec2 hh = (q - u_halo.xy) / u_halo.zw;
     c *= 1.0 - 0.55 * (1.0 - smoothstep(0.55, 1.0, length(hh)));
@@ -2121,10 +2142,18 @@ void main() {
     if (s <= sCor + 4.0) c = put(c, vec3(0.8, 0.88, 1.0), cov(abs(sd - W) - 1.1) * 0.9);
     // the white marks from the line inwards, at each number but the first and last
     if (sd > 2.0 && sd < 66.0) {
+#ifdef ALPINA_LOOKUP
+        // The marks are far enough apart that only the nearest can cover this pixel.
+        vec4 ds = abs(vec4(s) - (right ? u_marksR : u_marksL));
+        vec2 tail = abs(vec2(s) - (right ? u_marksEnd.zw : u_marksEnd.xy));
+        float tick = min(min(min(ds.x, ds.y), min(ds.z, ds.w)), min(tail.x, tail.y));
+        c = put(c, WHITE, cov(tick - 2.2) * cov(sd - 64.0));
+#else
         for (int k = 1; k < 7; k++) {
             float tk = right ? u_tkR[k] : u_tkL[k];
             c = put(c, WHITE, cov(abs(s - tk) - 2.2) * cov(sd - 64.0));
         }
+#endif
     }
     // the line: thick white, thin and lilac along the top past x = u_geo.z
     {
@@ -2149,6 +2178,12 @@ void main() {
         float inX = q.x - np.x;
         if (inX > -u_nd.x && inX < u_nd.y) c = put(c, RED, cov(abs(q.y - np.y) - 1.9));
     }
+#ifdef ALPINA_LOOKUP
+    if (u_hole.z <= 0.0 && insideRect(p, u_wordRect)) {
+        float a = lookup(p, u_wordRect, vec2(styleOffset, u_styleRect.w - u_styleRect.y)).r / 255.0;
+        c = put(c, WHITE, a);
+    }
+#else
     {
         vec2 mu = (p - u_mark.xy) / u_mark.z + vec2(5.8, 0.5);
         // only inside the wordmark's own box (its letters span 0..11.6 by 0..1 of the letter height, the edge reaches 1 px out)
@@ -2157,6 +2192,7 @@ void main() {
             c = put(c, WHITE, cov(md));
         }
     }
+#endif
     float alpha = 1.0;
     if (u_hole.z > 0.0) {
         // the Waze map's window between the panels, an oval whose edge fades into the black
