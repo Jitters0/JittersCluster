@@ -2,6 +2,10 @@
 
 Newest first. Dates are when the build was pushed.
 
+## Dec 15 2026 (JittersCluster 1.3.14)
+
+- **Installs again.** 1.3.13 didn't install on the car: BMW's app manager refused it in its SOME/IP step (`UPDATE_FAILED: generateSomeipInterfaces::generateSomeipInterfaces(...)`), and the Store kept 1.3.12. The only thing 1.3.13 changed there was the listening test: up to 90 extra interfaces from the unit's catalog (`diagSignals`), plus calls' `ConnectivityAggregator` and the cluster's `DisplayDataServer`. All of that is gone from the manifest; it is now 1.3.12's plus KombiIF `statusShowTimeDate` (the cluster's own clock, a field of an interface the app already used). Everything else from 1.3.13 stays: the theme clock from the cluster, steady Highway, the light M Dials with the needle picture. The 25-second interface listings stay too (they read the catalog file, not SOME/IP), so a log still names every time and driver-assistance interface with its fields' types; `diaglog.js` now listens only to what the app already declares.
+
 ## Dec 14 2026 (JittersCluster 1.3.13)
 
 - **The theme clock follows the time BMW's own cluster shows.** On this car AutoTime sends only zeros, and the head unit's Linux clock was right one day, 11 h ahead the next and 8 minutes slow after a restart, while the strip under the theme was always right. The themes now read the cluster's own time, KombiIF `statusShowTimeDate` (hour, minute, second, in the car's time zone and summer time; found in cauliflowermossgrape's idrive7-apps, `kit/runtime/carclock.js`, MIT), and tick it on the monotonic clock; AutoTime and the Time zone setting are only the fallback. The log says `cartime: the cluster shows HH:MM` once.
