@@ -337,7 +337,7 @@
       ],
       "m5": [
         1,
-        0,
+        -1,
         14,
         0
       ],
@@ -357,6 +357,108 @@
         "us": "m5-spd-us",
         "metric": "m5-spd"
       }
+    },
+    {
+      "id": "spd_n",
+      "type": "adial",
+      "class": "content",
+      "z": 6,
+      "x": 200,
+      "y": 27,
+      "w": 662,
+      "h": 633,
+      "signal": "speed",
+      "min": 0,
+      "max": {
+        "us": 321.87,
+        "metric": 330
+      },
+      "radius": 293.0,
+      "hub": 34.0,
+      "start": 216.9,
+      "sweep": 233.0,
+      "majors": {
+        "us": 10,
+        "metric": 11
+      },
+      "minors": {
+        "us": 1,
+        "metric": 2
+      },
+      "tickLen": [
+        24,
+        8
+      ],
+      "needle": [
+        1.0,
+        130,
+        15,
+        0
+      ],
+      "redFrom": null,
+      "tickColor": [
+        244,
+        245,
+        250
+      ],
+      "needleColor": [
+        255,
+        28,
+        40
+      ],
+      "redColor": [
+        255,
+        96,
+        40
+      ],
+      "faceColor": [
+        1,
+        1,
+        2
+      ],
+      "faceEdge": [
+        0,
+        0,
+        0
+      ],
+      "ring": [
+        0.541,
+        4.0,
+        2.6,
+        {
+          "us": 10,
+          "metric": 11
+        }
+      ],
+      "bezelColor": [
+        250,
+        251,
+        255
+      ],
+      "finish": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "shadow": [
+        0.0,
+        0.0,
+        5.0,
+        1.0
+      ],
+      "path": true,
+      "center": [
+        531,
+        358
+      ],
+      "needleOnly": true,
+      "needleSprite": "m5-needle",
+      "needleScale": [
+        0.94,
+        1.5
+      ],
+      "conn": 2
     },
     {
       "id": "rev",
@@ -442,7 +544,7 @@
       ],
       "m5": [
         1,
-        0,
+        -1,
         14,
         0
       ],
@@ -456,6 +558,97 @@
       "off": 52,
       "offGrey": true,
       "art": "m5-rev"
+    },
+    {
+      "id": "rev_n",
+      "type": "adial",
+      "class": "content",
+      "z": 6,
+      "x": 1058,
+      "y": 27,
+      "w": 662,
+      "h": 633,
+      "signal": "rpm",
+      "min": 0,
+      "max": 8000,
+      "radius": 293.0,
+      "hub": 34.0,
+      "start": 270.0,
+      "sweep": 234.2,
+      "majors": 8,
+      "minors": 1,
+      "tickLen": [
+        24,
+        8
+      ],
+      "needle": [
+        1.0,
+        130,
+        15,
+        0
+      ],
+      "redFrom": 0.93,
+      "tickColor": [
+        244,
+        245,
+        250
+      ],
+      "needleColor": [
+        255,
+        28,
+        40
+      ],
+      "redColor": [
+        255,
+        36,
+        48
+      ],
+      "faceColor": [
+        1,
+        1,
+        2
+      ],
+      "faceEdge": [
+        0,
+        0,
+        0
+      ],
+      "ring": [
+        0.531,
+        4.0,
+        2.6,
+        8
+      ],
+      "bezelColor": [
+        250,
+        251,
+        255
+      ],
+      "finish": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "shadow": [
+        0.0,
+        0.0,
+        5.0,
+        1.0
+      ],
+      "center": [
+        1389,
+        358
+      ],
+      "path": true,
+      "off": 52,
+      "needleOnly": true,
+      "needleSprite": "m5-needle",
+      "needleScale": [
+        0.94,
+        1.5
+      ],
+      "conn": 0
     },
     {
       "id": "mph20",

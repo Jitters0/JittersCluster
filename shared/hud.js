@@ -3042,7 +3042,7 @@ class HudApp {
             if (isNum(w.rotate) && w.rotate) base.rotate = w.rotate;
             if (IMAGE_TYPES[w.type]) ref = c.image(Object.assign({ iw: w.w, ih: w.h }, w.type === 'nav' ? this._navImage(w) : null, base));
             // the E36's needles read the renderer's clock (u_time): they are sent as paths in it
-            else ref = c.effect(Object.assign({ fs: w.type === 'swatch' ? calibration.SWATCH : w.type === 'adial' && w.art ? shaders.m5dial : shaders[w.type] }, w.type === 'e36needles' || (w.type === 'adial' && w.path) ? { time: true } : null, base));
+            else ref = c.effect(Object.assign({ fs: w.type === 'swatch' ? calibration.SWATCH : w.type === 'adial' && w.art ? shaders.m5dial : w.type === 'adial' && w.needleOnly ? shaders.m5needle : shaders[w.type] }, w.type === 'e36needles' || (w.type === 'adial' && w.path) ? { time: true } : null, base));
             if (!ref) { this.log.warn('widget "' + w.id + '": layer refused'); return; }
             this.placed.push({ c, ref, x: w.x, y: w.y, w: w.w, h: w.h });
         }
@@ -3296,6 +3296,19 @@ class HudApp {
             c.uniform(ref, 'u_t', [pick(w.majors), pick(w.minors), w.tickLen[0], w.tickLen[1]]);
             c.uniform(ref, 'u_n', w.needle);
             c.uniform(ref, 'u_tc', rgb(w.tickColor));
+            if (w.needleOnly) {
+                // "needleOnly": true with "needleSprite" (M Dials, 1.3.13): only the needle's picture and the hub (shaders.js M5NEEDLE), a light
+                // layer over the scale numbers; the dial under it has m5[1] -1
+                const ns = this._spriteAsset(w.needleSprite, x.ci);
+                if (ns) {
+                    const sc = w.needleScale || [1, 1], len = w.radius / (ns.front - ns.pivot[0]);
+                    c.bind(ref, 'u_ntex', ns.ref);
+                    c.uniform(ref, 'u_nt', [1, ns.pivot[0], len * sc[0], len * ns.aspect]);
+                    c.uniform(ref, 'u_nt2', [len * sc[1], 0, 0, 0]);
+                }
+                this._update(x, tnow(), true);
+                return;
+            }
             if (w.art) {
                 // "art": "<hud/art name>" (or { us, metric }; M Dials, 1.3.13): the still parts are that baked picture (tools/bake_m5.js) and
                 // the shader is shaders.js M5DIAL (only the needle, the hub, the redline and the marks' colour are drawn); it takes only these

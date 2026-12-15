@@ -3000,7 +3000,7 @@ void main() {
 const M5DIAL = `// One M Dials dial in a cluster-render "effect" layer (GLSL ES 1.00): the scale, its rings, marks and rim come from u_art (one
 // channel: how bright each pixel is, as the full ADIAL drew it with the marks red and no redline); the colour comes back from where
 // the pixel is (rim, white line, ticks, inner ring, marks), the redline, the marks' grey with the engine off, the needle and the hub
-// are drawn here. Straight alpha out; a big dial's disc is opaque. v_uv (0,0) is the top-left.
+// are drawn here (a side gauge's bar needle too; a big dial's needle and hub are a M5NEEDLE layer over the numbers). Straight alpha out; a big dial's disc is opaque. v_uv (0,0) is the top-left.
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -3084,7 +3084,7 @@ void main() {
         col.rgb = mix(col.rgb, vec3(1.0, 0.13, 0.17), k);
         col.a = max(col.a, k);
     }
-    if (r > R + (hr > 0.0 ? 1.0 : 2.0)) { gl_FragColor = col; return; }  // (the needle stops at the rim, as in ADIAL)
+    if (hr > 0.0 || r > R + 2.0) { gl_FragColor = col; return; }       // a big dial's needle is M5NEEDLE's (over the numbers)
     // the needle
     float val = u_pt.w > 0.0 ? pathVal(u_pt, u_pv) : u_a.z;
     float th = radians(u_a.x + sweep * clamp(val, -0.5, 1.0));             // below 0: the rest with the engine off
@@ -3105,14 +3105,53 @@ void main() {
         gl_FragColor = col;
         return;
     }
-    // the hub: a black disc in a chrome ring, light on the left and the bottom, a red glow inside on the tail's side
-    float rr = hr * 1.25, rw = hr * 0.13;
+    // a big dial's needle and hub are an M5NEEDLE layer over the scale numbers
+    gl_FragColor = col;
+}`;
+
+// ---- M Dials' needle (1.3.13): the owner's picture of it (hud/sprites/m5-needle.json, as 1.3.10 .. 1.3.12) turned to the value over
+// the hub, in its own layer over the scale numbers. 1.3.10 .. 1.3.12 drew it with the whole ADIAL shader (5669 tokens) a second time;
+// this is only the hub and one texture read.
+const M5NEEDLE = `// M Dials' needle and hub in a cluster-render "effect" layer (GLSL ES 1.00): the needle is u_ntex (RGBA, straight alpha, the tail at
+// u 0) turned about its pivot to the value; the hub a black disc in a chrome ring with a red glow on the tail's side. Straight alpha out.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_c;          // centre x, y, outer radius, hub radius (px)
+uniform vec4 u_a;          // the scale's start angle and sweep (degrees, clockwise from 12 o'clock), the value 0..1 (below 0: the rest), -
+uniform vec4 u_pt;         // the value as a path in the renderer's clock (shared/e36.js nextPath): its keys' times
+uniform vec4 u_pv;         // and their values 0..1 (u_pt.w 0: no path, u_a.z as sent)
+uniform float u_time;      // the renderer's clock
+uniform sampler2D u_ntex;  // the needle's picture
+uniform vec4 u_nt;         // -, the pivot's u, px per unit of u in front of the pivot, the picture's height (px)
+uniform vec4 u_nt2;        // px per unit of u behind the pivot, -, -, -
+float pathVal(vec4 T, vec4 A) {
+    float s = u_time - T.x;
+    s -= 3600.0 * floor((s + 1800.0) / 3600.0);
+    if (s < -0.25) return A.x;
+    if (s < T.y) return A.x + (A.y - A.x) * s / max(T.y, 0.0001);
+    if (s < T.z) return A.y + (A.z - A.y) * (s - T.y) / max(T.z - T.y, 0.0001);
+    return A.z + (A.w - A.z) * min(1.0, (s - T.z) / max(T.w - T.z, 0.0001));
+}
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+void main() {
+    vec2 q = v_uv * u_size - u_c.xy;
+    float r = length(q);
+    if (r > u_c.z + 1.0) { gl_FragColor = vec4(0.0); return; }
+    float val = u_pt.w > 0.0 ? pathVal(u_pt, u_pv) : u_a.z;
+    float th = radians(u_a.x + u_a.y * clamp(val, -0.5, 1.0));
+    vec2 dir = vec2(sin(th), -cos(th));
+    vec4 col = vec4(0.0);
+    float hr = u_c.w, rr = hr * 1.25, rw = hr * 0.13;
     if (r < rr + rw + 2.0) {
-        col.rgb = mix(col.rgb, vec3(0.0), cov(r - rr));
-        col.a = max(col.a, cov(r - rr - rw));
+        col.a = cov(r - rr - rw);
         vec2 gc = -dir * rr * 0.62;
         float glowR = exp(-dot(q - gc, q - gc) / (rr * rr * 0.16)) * (1.0 - smoothstep(rr - rw - 2.0, rr - rw, r));
-        col.rgb = mix(col.rgb, vec3(0.95, 0.06, 0.10), clamp(glowR * 0.95, 0.0, 1.0));
+        col.rgb = mix(vec3(0.0), vec3(0.95, 0.06, 0.10), clamp(glowR * 0.95, 0.0, 1.0));
         vec2 nq = q / max(r, 0.001);
         float hiK = max(clamp(dot(nq, normalize(vec2(-0.6, -0.8))), 0.0, 1.0), clamp(dot(nq, vec2(0.0, 1.0)), 0.0, 1.0) * 0.9);
         vec3 chrome = mix(vec3(0.30, 0.32, 0.36), vec3(0.90, 0.92, 0.96), pow(hiK, 1.6));
@@ -3121,37 +3160,13 @@ void main() {
         chrome = mix(chrome, vec3(0.85, 0.12, 0.14), redSide * redSide * 0.55);
         col.rgb = mix(col.rgb, chrome, cov(abs(r - rr) - rw));
     }
-    // the needle over it: as wide all along, a blunt end with round corners; two soft rails with a dark gap, red from the end through
-    // pink to silver, a red glow; behind the hub the rails meet in a narrow round loop
-    float hw = u_n.z * 0.5;
-    if (across > hw + 14.0 || along > tip + 14.0) { gl_FragColor = col; return; }
-    float aE = -(max(u_n.y, 1.0) - R * 0.08);
-    float tk = clamp(along / aE, 0.0, 1.0);
-    float nhw = along < 0.0 ? hw * mix(1.0, 0.35, tk) : hw;
-    float rc = hw * 0.5;
-    vec2 eq = vec2(along - (tip - rc), across - (nhw - rc));
-    float frontD = length(max(eq, 0.0)) + min(max(eq.x, eq.y), 0.0) - rc;
-    float loopD = length(vec2(along - aE, across)) - hw * 0.35;
-    float bodyD = along < aE ? loopD : frontD;
-    float inside = 1.0 - smoothstep(-0.7, 0.7, bodyD);
-    float redK = 1.0 - smoothstep(R * 0.33, R * 0.6, tip - along);
-    float glowN = exp(-max(bodyD, 0.0) / 3.0) * (1.0 - inside) * redK * step(-0.5, along) * 0.7;
-    col.rgb = mix(col.rgb, vec3(0.88, 0.06, 0.12), glowN / max(max(col.a, glowN), 0.001));
-    col.a = max(col.a, glowN);
-    float tailK = clamp(-along / (R * 0.08), 0.0, 1.0);
-    float railH = mix(1.2, 0.9, tailK);
-    float rail = 1.0 - smoothstep(-0.6, 0.6, abs(bodyD + 0.15 + railH) - railH);
-    float halo = exp(-max(bodyD, 0.0) / 1.2) * (1.0 - inside) * 0.35 * (1.0 - redK);
-    col.rgb = mix(col.rgb, vec3(0.70, 0.75, 0.86), halo / max(max(col.a, halo), 0.001));
-    col.a = max(col.a, halo);
-    float gapIn = inside * (1.0 - rail);
-    float midL = (1.0 - smoothstep(0.2, 1.0, across)) * step(aE + hw, along);
-    vec3 gapC = mix(vec3(0.03, 0.032, 0.04), vec3(0.34, 0.36, 0.40), midL * 0.8);
-    vec3 redC = mix(vec3(0.88, 0.08, 0.14), vec3(1.0, 0.36, 0.40), midL * 0.3);
-    col.rgb = mix(col.rgb, mix(gapC, redC, redK), gapIn);
-    vec3 railC = mix(vec3(0.84, 0.88, 0.97), vec3(1.0, 0.67, 0.71), redK) * mix(1.0, 0.92, tailK);
-    col.rgb = mix(col.rgb, railC, rail * inside);
-    col.a = max(col.a, max(inside * mix(0.9, 1.0, redK), rail * inside));
+    float along = dot(q, dir), acrS = dot(q, vec2(-dir.y, dir.x));
+    vec2 tuv = vec2(u_nt.y + along / (along > 0.0 ? u_nt.z : u_nt2.x), 0.5 + acrS / u_nt.w);
+    if (tuv.x > 0.0 && tuv.x < 1.0 && tuv.y > 0.0 && tuv.y < 1.0) {
+        vec4 tx = texture2D(u_ntex, tuv);
+        col.rgb = mix(col.rgb, tx.rgb, tx.a / max(max(col.a, tx.a), 0.001));
+        col.a = max(col.a, tx.a);
+    }
     gl_FragColor = col;
 }`;
 
@@ -5390,4 +5405,4 @@ void main() {
     gl_FragColor = vec4(col * u_a, u_a);
 }
 `;
-module.exports = { loader: LOADER, e36dash: E36DASH, e36econ: E36ECON, e36needles: E36NEEDLES, musiccard: MUSICCARD, speedarc: SPEEDARC, lcside: LCSIDE, lcmid: LCMID, lcband: LCBAND, radar: RADAR, neonarc: NEONARC, neonlamp: NEONLAMP, creamdial: CREAMDIAL, dewdrops: DEWDROPS, slant: SLANT, stars: STARS, ringfx: RINGFX, beam: BEAM, rails: RAILS, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, aview: ALPINA, cmap: CMAP, cview: CVIEW, eside: ESIDE, wdial: WDIAL, wgauge: WGAUGE, gdial: GDIAL, segarc: SEGARC, artmask: ARTMASK, gaugemask: GAUGEMASK, pneedle: PNEEDLE, gpoly: GPOLY, csky: CSKY, neon: NEON, mrain: MRAIN, aclock: ACLOCK, mband: MBAND, adial: ADIAL, m5dial: M5DIAL, apanel: APANEL, efloor: EFLOOR, lstrip: LSTRIP, lgauge: LGAUGE, vdash: VDASH, m5mid: M5MID };
+module.exports = { loader: LOADER, e36dash: E36DASH, e36econ: E36ECON, e36needles: E36NEEDLES, musiccard: MUSICCARD, speedarc: SPEEDARC, lcside: LCSIDE, lcmid: LCMID, lcband: LCBAND, radar: RADAR, neonarc: NEONARC, neonlamp: NEONLAMP, creamdial: CREAMDIAL, dewdrops: DEWDROPS, slant: SLANT, stars: STARS, ringfx: RINGFX, beam: BEAM, rails: RAILS, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, aview: ALPINA, cmap: CMAP, cview: CVIEW, eside: ESIDE, wdial: WDIAL, wgauge: WGAUGE, gdial: GDIAL, segarc: SEGARC, artmask: ARTMASK, gaugemask: GAUGEMASK, pneedle: PNEEDLE, gpoly: GPOLY, csky: CSKY, neon: NEON, mrain: MRAIN, aclock: ACLOCK, mband: MBAND, adial: ADIAL, m5dial: M5DIAL, m5needle: M5NEEDLE, apanel: APANEL, efloor: EFLOOR, lstrip: LSTRIP, lgauge: LGAUGE, vdash: VDASH, m5mid: M5MID };
