@@ -3044,7 +3044,8 @@ precision mediump float;
 #endif
 varying vec2 v_uv;
 uniform vec2 u_size;
-uniform sampler2D u_art;   // the baked scale (R8, the layer's own size)
+uniform sampler2D u_art;   // the baked scale (R8, padded on the right)
+uniform vec2 u_artWidth;   // original width and uploaded width in pixels
 uniform vec4 u_c;          // centre x, y, outer radius, hub radius (px; hub 0: a side gauge, no disc, a bar needle)
 uniform vec4 u_a;          // the scale's start angle and sweep (degrees, clockwise from 12 o'clock), the value 0..1, the redline start 0..1 (>= 1: none)
 uniform vec4 u_t;          // major ticks (intervals), minor ticks between two majors, -, -
@@ -3073,7 +3074,7 @@ void main() {
     float r = length(q);
     float R = u_c.z, hr = u_c.w, bw = u_r.z, ir = u_r.x * R;
     if (r > R * 1.12 + 5.0) { gl_FragColor = vec4(0.0); return; }
-    float I = texture2D(u_art, v_uv).r;
+    float I = texture2D(u_art, vec2(v_uv.x * (u_artWidth.x / u_artWidth.y), v_uv.y)).r;
     float ang = degrees(atan(q.x, -q.y));
     float rel = mod(ang - u_a.x + 720.0, 360.0);
     float sweep = u_a.y;

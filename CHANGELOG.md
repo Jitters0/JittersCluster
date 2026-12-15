@@ -2,6 +2,10 @@
 
 Newest first. Dates are when the build was pushed.
 
+## Dec 15 2026 (JittersCluster 1.3.16)
+
+- **M Dials:** align the rows of the R8 gauge textures to eight bytes to avoid diagonal streaks when the cluster reads padded rows. The shader samples the original area, preserving the scale artwork in both km/h and mph. Verified on the bench. The fix still needs a check on the car.
+
 ## Dec 15 2026 (JittersCluster 1.3.15)
 
 - **Alpina:** the renderer reuses a baked texture for the scales, panels and wordmark. The needles and redline still respond to live data. The Waze window opens and closes without rebuilding the theme. If the texture is unavailable, Alpina uses the previous shader and its lower update rate.

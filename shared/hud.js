@@ -1398,20 +1398,32 @@ class HudApp {
      * A baked one-channel picture (hud/art/<name>.json { w, h, z }) as an R8 asset on a connection, kept like the glyph atlases
      * (the client sends it again after a reconnect; the cache is cleared with them). Null when it is missing or refused.
      */
-    _art(name, ci) {
-        const key = 'art:' + ci + ':' + name;
+    _art(name, ci, rowAlignment) {
+        const alignment = rowAlignment || 1;
+        const key = 'art:' + ci + ':' + name + ':' + alignment;
         if (this.atlases.has(key)) return this.atlases.get(key);
         const d = data.json('art/' + name + '.json');
         if (!d || !d.z) { this.log.warn('art "' + name + '" is missing from hud/art'); return null; }
-        const px = zlibInflate(Buffer.from(d.z, 'base64'));
+        let px = zlibInflate(Buffer.from(d.z, 'base64'));
         if (px.length !== d.w * d.h) { this.log.warn('art "' + name + '": size does not match'); return null; }
+        const width = Math.ceil(d.w / alignment) * alignment;
+        if (width !== d.w) {
+            // KOMBI can read R8 rows with an aligned stride. Extend the right edge for bilinear sampling.
+            const padded = Buffer.alloc(width * d.h);
+            for (let y = 0; y < d.h; y++) {
+                const start = y * d.w, out = y * width;
+                px.copy(padded, out, start, start + d.w);
+                padded.fill(px[start + d.w - 1], out + d.w, out + width);
+            }
+            px = padded;
+        }
         const c = this._clientAt(ci);
-        const ref = c.asset({ target: this.target, format: 'r8', w: d.w, h: d.h, sampling: 'bilinear' });
-        if (!ref) { this.log.warn('art "' + name + '": asset refused (' + d.w + 'x' + d.h + ')'); return null; }
+        const ref = c.asset({ target: this.target, format: 'r8', w: width, h: d.h, sampling: 'bilinear' });
+        if (!ref) { this.log.warn('art "' + name + '": asset refused (' + width + 'x' + d.h + ')'); return null; }
         c.pixels(ref, null, px);
-        const a = { ref, c, ci, bytes: d.w * d.h * 2 };
+        const a = { ref, c, ci, sourceWidth: d.w, width, bytes: width * d.h * 2 };
         this.atlases.set(key, a);
-        this.log.info('art "' + name + '": ' + d.w + 'x' + d.h + ' R8 asset, ' + mib(a.bytes) + ' of pixel memory');
+        this.log.info('art "' + name + '": ' + width + 'x' + d.h + ' R8 asset, ' + mib(a.bytes) + ' of pixel memory');
         return a;
     }
 
@@ -3414,8 +3426,9 @@ class HudApp {
             if (w.art) {
                 // "art": "<hud/art name>" (or { us, metric }; M Dials, 1.3.13): the still parts are that baked picture (tools/bake_m5.js) and
                 // the shader is shaders.js M5DIAL (only the needle, the hub, the redline and the marks' colour are drawn); it takes only these
-                const a = this._art(pick(w.art), x.ci);
+                const a = this._art(pick(w.art), x.ci, 8);
                 if (a) c.bind(ref, 'u_art', a.ref);
+                c.uniform(ref, 'u_artWidth', a ? [a.sourceWidth, a.width] : [1, 1]);
                 c.uniform(ref, 'u_rc', rgb(w.redColor || w.tickColor));
                 c.uniform(ref, 'u_r', [w.ring[0], w.ring[1], w.ring[2], pick(w.ring[3]) || 0]);
                 c.uniform(ref, 'u_bc', rgb(w.bezelColor || [176, 188, 206]));
