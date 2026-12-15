@@ -55,7 +55,7 @@ function dump(log, ifaceRe, prefix, file) {
         });
     };
     walk(db, 0);
-    log.info(prefix + ': ' + out.length + ' driver-assistance interface(s) in the catalog');
+    log.info(prefix + ': ' + out.length + ' interface(s) in the catalog match ' + ifaceRe);
     out.forEach((o) => {
         log.info(prefix + ': ' + o.iface);
         // the members in rows of a few, so a line fits the screen
@@ -91,4 +91,48 @@ function probe(log, file) {
     return found;
 }
 
-module.exports = { probe, dump, CATALOG };
+// 1.3.13: the real interfaces, not their *Types packages. A car's 1.3.12 log: AutoTime.current came as all zeros and
+// never again, and the cruise dump above listed 718 type definitions (DisplayDriverAssistanceLongitudinalStruct with
+// valueRequestedSpeed and dispXCC among them) but not which interface's attribute carries them. These list the
+// interfaces themselves with their attributes, broadcasts and methods.
+const TIME_IFACES = /^(?!.*[Tt]ypes\.)(?=.*(autotime|timemanager|TimeManager|AutoTime))/;
+const DASS_IFACES = /^(?!.*[Tt]ypes\.)(?=.*(driverassistanceapplications|DriverAssistanceApplications|XADAndSpeed))/;
+// For a subscription the top-level names matter: an interface's attributes (broadcasts, methods) with their type's
+// name, and its instances. Lists of { name, type } under the interface node (any key, two levels down) are printed as
+// "<list>: <name> : <type>"; a key named like "instances" is printed whole.
+function typeName(t) {
+    if (typeof t === 'string') return t;
+    if (t && typeof t === 'object') return typeof t.name === 'string' ? t.name : typeof t.type === 'string' ? t.type : typeof t.dataRef === 'string' ? t.dataRef : JSON.stringify(t).slice(0, 80);
+    return String(t);
+}
+function topLevel(log, ifaceRe, prefix, file) {
+    let db;
+    try { db = JSON.parse(fs.readFileSync(file || CATALOG, 'utf8')); } catch (e) { return; }
+    // the unit's catalog (kit/tools/build.py fit_to_unit): { interfaces: { <iface>: { fields: { <name>: { getter,
+    // notifier, setter, type ... } }, methods, events } }, instanceIDs: { <iface>: { <name>: id } } }
+    const have = db && typeof db.interfaces === 'object' ? db.interfaces : null, ids = (db && db.instanceIDs) || {};
+    if (!have) { log.info(prefix + ': the catalog has no "interfaces" table'); return; }
+    let n = 0;
+    Object.keys(have).sort().forEach((iface) => {
+        if (!ifaceRe.test(iface) || n >= 80) return;
+        n++;
+        const u = have[iface] || {};
+        log.info(prefix + ': ' + iface + ' (attributes with types), instances ' + JSON.stringify(ids[iface] || null));
+        ['fields', 'events', 'methods'].forEach((part) => {
+            const x = u[part];
+            if (!x || typeof x !== 'object') return;
+            const items = Array.isArray(x) ? x.map((e) => [e && e.name, e]) : Object.keys(x).map((k) => [k, x[k]]);
+            items.forEach((it) => {
+                const d = it[1] && typeof it[1] === 'object' ? it[1] : {};
+                const flags = ['getter', 'notifier', 'setter'].filter((k) => k in d).map((k) => k[0]).join('');
+                const t = d.type !== undefined ? typeName(d.type) : d.dataRef !== undefined ? typeName(d.dataRef) : Object.keys(d).join('/');
+                log.info(prefix + ':   ' + part + ': ' + it[0] + ' : ' + t + (flags ? ' [' + flags + ']' : ''));
+            });
+        });
+    });
+    log.info(prefix + ': ' + n + ' interface(s) with attributes listed');
+}
+function timeInterfaces(log, file) { topLevel(log, /autotime|timemanager|TimeManager|AutoTime|KombiIF|KombiInterface/, 'time', file); return dump(log, TIME_IFACES, 'time', file); }
+function cruiseInterfaces(log, file) { topLevel(log, /\.dass\./, 'cruise', file); return dump(log, DASS_IFACES, 'cruise', file); }
+
+module.exports = { probe, dump, timeInterfaces, cruiseInterfaces, CATALOG };

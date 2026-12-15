@@ -47,6 +47,8 @@ const IGNORED_RETRY_MS = 600000; // then asked again only this often (Waze on Cl
 const DOWN_GRACE_MS = 8000;      // hosting: the window stays open this long after the map left it (a rebuild's gap)
 const OLD_WAZE_MS = 20000;       // hosting: our host live and the map showing this long without "hosted": too old
 
+function mono() { const t = process.hrtime(); return t[0] * 1000 + t[1] / 1e6; }
+
 class Waze {
     /**
      * opts: { status, control, dataDir }; env WAZE_STATUS / WAZE_CTL override the paths (the Mac bench's fake).
@@ -139,7 +141,7 @@ class Waze {
         if (s.state === 'showing' || s.state === 'starting') {
             if (!this.host) return { text: 'Moving the map into the theme', up: false, ok: true };
             if (this.host.state !== 'live') return Waze._waiting(this.host.reason);
-            if (this.unhostedSince && Date.now() - this.unhostedSince >= OLD_WAZE_MS) return { text: 'Update Maps on cluster to show its map in the theme', up: false, ok: false };
+            if (this.unhostedSince && mono() - this.unhostedSince >= OLD_WAZE_MS) return { text: 'Update Maps on cluster to show its map in the theme', up: false, ok: false };
             return { text: 'Moving the map into the theme', up: false, ok: true };
         }
         return this._stateInfo(s);
@@ -183,7 +185,7 @@ class Waze {
 
     /** Works out "up" and the page's text again; onChange() when either changed. */
     _refresh() {
-        const s = this.st, now = Date.now();
+        const s = this.st, now = mono();   // the unit's Linux clock jumps (hud.js tnow)
         let up;
         if (this.hostMode) {
             const live = !!(this.host && this.host.state === 'live');
@@ -191,9 +193,12 @@ class Waze {
             const showing = !!(this.wanted && s && live && s.state === 'showing');
             this.unhostedSince = showing && !s.hosted ? (this.unhostedSince || now) : 0;
             if (there) { up = true; this.downSince = 0; }
-            else if (this.up && this.wanted && s && s.state === 'showing') {
+            else if (this.up && this.wanted && s && (s.state === 'showing' || s.state === 'starting' || s.state === 'idle')) {
                 // still showing, only not in our window: a rebuild drops our layers, so the map goes home and comes
-                // back; open a moment longer. The map itself gone (idle, frozen) closes it at once, as before.
+                // back; open a moment longer. Waze on Cluster also restarts its map then ("starting", now and then
+                // "idle" for a second): closing at once rebuilt the theme without the map, which moved the map
+                // again, and a car's Highway flipped between its two layouts every 1 to 3 s (Dec 14 2026). Frozen,
+                // error or off still close it at once.
                 if (!this.downSince) this.downSince = now;
                 up = now - this.downSince < DOWN_GRACE_MS;
             } else up = false;

@@ -433,6 +433,62 @@ def fit_to_unit(manifest, spec, catalog=None):
     return missing
 
 
+DIAG_MAX_PER_PATTERN = 30
+DIAG_MAX = 90
+DIAG_MAX_INSTANCES = 3
+
+
+def expand_diag(spec, catalog=None):
+    """app.json "diagSignals" ([{match: regex, why}], a listening test): adds to spec["signals"] (in place) every
+    interface of this unit's catalog whose name matches, not already declared, with each field that has a notifier
+    ("rs" with a getter, else "s"), instances "*" (diaglog.js watches at most DIAG_MAX_INSTANCES of them by name), marked "_optional" so the
+    installer drops what it can't make. Patterns in order, at most DIAG_MAX_PER_PATTERN interfaces each and DIAG_MAX
+    in all. Returns {interface: {instances, fields, why}} for kit/diag-interfaces.json (shared/diaglog.js watches
+    them); {} without "diagSignals" or a catalog (a PC build)."""
+    pats = spec.get('diagSignals')
+    path = catalog or UNIT_CATALOG
+    if not pats or not os.path.isfile(path):
+        return {}
+    try:
+        with open(path, encoding='utf-8') as f:
+            db = json.load(f)
+        have, instance_ids = db.get('interfaces'), db.get('instanceIDs') or {}
+    except (OSError, ValueError, AttributeError):
+        return {}
+    if not isinstance(have, dict):
+        return {}
+    signals = spec.setdefault('signals', {})
+    out = {}
+    for p in pats:
+        try:
+            rx = re.compile(p.get('match', ''))
+        except re.error:
+            continue
+        n = 0
+        for iface in sorted(have):
+            if len(out) >= DIAG_MAX or n >= DIAG_MAX_PER_PATTERN:
+                break
+            if iface in signals or iface in out or not rx.search(iface):
+                continue
+            unit = have.get(iface)
+            fields = unit.get('fields') if isinstance(unit, dict) and isinstance(unit.get('fields'), dict) else {}
+            attrs = {}
+            for name, fd in fields.items():
+                if isinstance(fd, dict) and 'notifier' in fd:
+                    attrs[name] = 'rs' if 'getter' in fd else 's'
+            ids = instance_ids.get(iface) if isinstance(instance_ids, dict) else None
+            insts = [str(k) for k in ids][:DIAG_MAX_INSTANCES] if isinstance(ids, dict) else []
+            if not attrs or not insts:
+                continue
+            entry = dict(attrs)
+            entry['_instances'] = '*'        # as the app's own dass entries (a list of names has no precedent here)
+            entry['_optional'] = 'the listening test (diagSignals: ' + p.get('why', p.get('match', '')) + ')'
+            signals[iface] = entry
+            out[iface] = {'instances': insts, 'fields': sorted(attrs), 'why': p.get('why', '')}
+            n += 1
+    return out
+
+
 def make_icon(spec, out):
     src = os.path.join(APPS, spec['id'], 'icon.png')
     if os.path.exists(src):
@@ -526,6 +582,9 @@ def build(app_id, language='en'):
     os.makedirs(os.path.join(src, 'config'), exist_ok=True)
     os.makedirs(os.path.join(src, 'node_modules', 'oap-sdk'), exist_ok=True)
 
+    diag = expand_diag(spec)
+    if diag:
+        print('  listening test: %d interface(s) from this unit\'s catalog (diagSignals)' % len(diag))
     manifest = manifest_for(json.loads(json.dumps(spec)))
     missing = fit_to_unit(manifest, spec)
     for what, loses in missing.items():
@@ -607,6 +666,9 @@ def build(app_id, language='en'):
             _copytree(p, os.path.join(src, 'javascript', 'kit', f))
         else:
             shutil.copy(p, os.path.join(src, 'javascript', 'kit', f))
+    if diag:
+        # what the listening test watches (shared/diaglog.js); what the installer then drops is in missing-interfaces.json
+        json.dump(diag, open(os.path.join(src, 'javascript', 'kit', 'diag-interfaces.json'), 'w', encoding='utf-8', newline='\n'), indent=1)
     if missing:
         # what fit_to_unit took out: the app logs it at each start (kit/runtime/mgu.js)
         json.dump(missing, open(os.path.join(src, 'javascript', 'kit', 'missing-interfaces.json'), 'w', encoding='utf-8', newline='\n'), indent=1)

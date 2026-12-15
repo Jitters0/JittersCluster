@@ -131,6 +131,8 @@
  *             centre line, bottom to top), "axis" (the mirror x), "halfWidth", "inner", "lines", "redFrom", "tickSpacing", "edge", "orange", "fill"
  *   adial     effect layer; a round analog dial (shaders.js ADIAL, the Classic theme): "center" [x, y] (target px; default the box's middle), "radius", "hub", "start" / "sweep", "majors" / "minors" /
  *             "tickLen", "redFrom", "needle", "ring", "bezelColor", "innerDisc" [radius fraction, r, g, b], "shadow" [strength, margin deg, soft deg, arc 0 | 1] (the face goes dark between the start of the scale and the needle; arc 1 makes the face an arc), colours; "signal" with "min" / "max" (each a number or { us, metric })
+ *             "art": "<hud/art name>" (or { us, metric }; M Dials): the still parts are that baked picture (tools/bake_m5.js) under the
+ *             light shader shaders.js M5DIAL, which draws only the needle, the hub, the redline and the marks' colour
  *   apanel    effect layer; the Classic theme's lit display in the middle (shaders.js APANEL): "rect", "radius", "top" / "bottom", "ribs"
  *   efloor    effect layer; the Eco theme's glowing perspective floor (shaders.js EFLOOR): "vp" [x, y] the vanishing point, "half" its
  *             half width at the layer's bottom, "color" / "glow" (rgb)
@@ -356,6 +358,7 @@ const DemoShow = require('./demo_script');
 const Garland = require('./garland');               // the holiday light string (widget type "garland")
 const e36 = require('./e36');                       // the E36 theme's needle and economy maths (widget e36dash)
 const { Cruise } = require('./cruise');
+const { DiagLog } = require('./diaglog');     // the one-drive listening test (1.3.13)
 const { CarTime, IFACE: CarTimeIF, INSTANCE: CarTimeInst, FIELD: CarTimeField } = require('./cartime');   // the car's own clock (Highway and every theme's time)
 const DEMO_AMBER = [255, 176, 40];      // the DEMO tag's colour
 const CAL_LAYOUTS = { grid: true, wincal: true, mapcal: true };
@@ -911,6 +914,8 @@ class HudApp {
             'de.bmw.infotainment.KombiIF': {
                 // BMW's Check Control pop-ups show through the theme while the cluster lists one (_ccmWindow)
                 statusMenuCCMessage: (v) => this._ccmWindow(v),
+                // the time the cluster shows (BMW's strip): the theme clock's first source (cartime.js feedKombi)
+                statusShowTimeDate: (v) => { this._diagValue('KombiIF.statusShowTimeDate', v); this.cartime.feedKombi(v); },
                 statusRangeTankStatus: (v) => {
                     const f = v && v.fluidLevelFuelTank, r = v && v.range;
                     this.fuelL = isNum(f) && f >= 0 && f < 255 ? f : null;
@@ -1001,7 +1006,7 @@ class HudApp {
         // The instance is HMI_CID (the front screen; HMI_FoMo_Left / _Right are the rear screens): asking for "1" in the
         // manifest made the app manager refuse the whole app (issues #17 to #20); app.json allows any instance ("*")
         // the car's own local time (cartime.js): the head unit's Linux clock can be months off, this is the car's clock
-        extra[CarTimeIF] = { $instance: CarTimeInst, [CarTimeField]: (v) => this.cartime.feed(v) };
+        extra[CarTimeIF] = { $instance: CarTimeInst, [CarTimeField]: (v) => { this._diagValue('AutoTime.current', v); this.cartime.feed(v); } };
         extra[MEDIA_IF] = {
             $instance: 'HMI_CID',        // the front screen (the unit names its instances; there is no "1")
             playerMetadata: (v) => this._mediaFeed('meta', v),
@@ -1013,9 +1018,15 @@ class HudApp {
         this.car = this.demo.car;
         this.cruise = new Cruise(this.ctx, this.log);   // subscribed the first time a widget asks (_cruiseNow)
         this.cartime = new CarTime(this.log);           // the car's own clock (AutoTime), fed in _setupVehicleData
+        // one drive's worth of everything that might matter, to the full log (diaglog.js; build.py diagSignals)
+        this.diag = new DiagLog(this.log);
+        if (this.ctx.dataDir) this._guard('diag', () => this.diag.start(this.ctx.signals));
         // 25 s in: if the car's clock hasn't arrived, log the catalog's time entries; if the cruise control was never
         // heard, dump the driver-assistance interfaces so the real cruise fields can be found (timeprobe.js, tests)
         if (this.ctx.dataDir) setTimeout(() => {
+            // 1.3.13, the listening test: the interfaces with their attributes always (one drive answers it all)
+            this._guard('time interfaces', () => require('./timeprobe').timeInterfaces(this.log));
+            this._guard('cruise interfaces', () => require('./timeprobe').cruiseInterfaces(this.log));
             if (!this.cartime.available()) this._guard('time probe', () => require('./timeprobe').probe(this.log));
             if (!this.cruise.heard()) this._guard('cruise probe', () => require('./timeprobe').dump(this.log));
         }, 25000);
@@ -2416,6 +2427,9 @@ class HudApp {
      * "timeZone" setting wins (minutes from UTC, or a named zone with its own daylight saving: shared/tz.js;
      * TZ_AUTO = the unit's own), then config.utcOffsetMinutes.
      */
+    /** A raw value for the full log (diaglog.js), rate-limited there. */
+    _diagValue(key, v) { if (this.diag) this._guard('diag value', () => this.diag.value(key, v)); }
+
     _now() {
         const ct = this.cartime && this.cartime.now();      // the car's own clock wins when it has answered
         if (ct) return { getHours: () => ct.h, getMinutes: () => ct.mi };
@@ -2430,7 +2444,7 @@ class HudApp {
     /** Today's local date { y, m (1..12), d } by the same time zone as the clock (_now). */
     _localDate() {
         const ct = this.cartime && this.cartime.now();
-        if (ct) return { y: ct.y, m: ct.mo, d: ct.d };
+        if (ct && isNum(ct.y)) return { y: ct.y, m: ct.mo, d: ct.d };
         const setting = this.ctx.settings.item('timeZone') ? this.setting('timeZone') : TZ_AUTO;
         const zoned = tz.offset(setting);
         const off = isNum(zoned) ? zoned : this.config.utcOffsetMinutes;
@@ -3010,7 +3024,9 @@ class HudApp {
     _paintSprite(x) {
         const w = x.w;
         x.blit = this._iconColor(w);
-        const buf = sprites.paint(w.name, w.w, w.h, x.blit);
+        // "showWhen" (as a text's: "!engineOff" for M Dials' road): blank while it doesn't hold
+        x.shown = this._shownNow(w);
+        const buf = x.shown ? sprites.paint(w.name, w.w, w.h, x.blit) : Buffer.alloc(w.w * w.h * 4);
         if (!buf) { this.log.warn('widget "' + w.id + '": no sprite "' + w.name + '"'); return; }
         this._blit(x, null, buf);
     }
@@ -3026,7 +3042,7 @@ class HudApp {
             if (isNum(w.rotate) && w.rotate) base.rotate = w.rotate;
             if (IMAGE_TYPES[w.type]) ref = c.image(Object.assign({ iw: w.w, ih: w.h }, w.type === 'nav' ? this._navImage(w) : null, base));
             // the E36's needles read the renderer's clock (u_time): they are sent as paths in it
-            else ref = c.effect(Object.assign({ fs: w.type === 'swatch' ? calibration.SWATCH : shaders[w.type] }, w.type === 'e36needles' || (w.type === 'adial' && w.path) ? { time: true } : null, base));
+            else ref = c.effect(Object.assign({ fs: w.type === 'swatch' ? calibration.SWATCH : w.type === 'adial' && w.art ? shaders.m5dial : w.type === 'adial' && w.needleOnly ? shaders.m5needle : shaders[w.type] }, w.type === 'e36needles' || (w.type === 'adial' && w.path) ? { time: true } : null, base));
             if (!ref) { this.log.warn('widget "' + w.id + '": layer refused'); return; }
             this.placed.push({ c, ref, x: w.x, y: w.y, w: w.w, h: w.h });
         }
@@ -3280,6 +3296,32 @@ class HudApp {
             c.uniform(ref, 'u_t', [pick(w.majors), pick(w.minors), w.tickLen[0], w.tickLen[1]]);
             c.uniform(ref, 'u_n', w.needle);
             c.uniform(ref, 'u_tc', rgb(w.tickColor));
+            if (w.needleOnly) {
+                // "needleOnly": true with "needleSprite" (M Dials, 1.3.13): only the needle's picture and the hub (shaders.js M5NEEDLE), a light
+                // layer over the scale numbers; the dial under it has m5[1] -1
+                const ns = this._spriteAsset(w.needleSprite, x.ci);
+                if (ns) {
+                    const sc = w.needleScale || [1, 1], len = w.radius / (ns.front - ns.pivot[0]);
+                    c.bind(ref, 'u_ntex', ns.ref);
+                    c.uniform(ref, 'u_nt', [1, ns.pivot[0], len * sc[0], len * ns.aspect]);
+                    c.uniform(ref, 'u_nt2', [len * sc[1], 0, 0, 0]);
+                }
+                this._update(x, tnow(), true);
+                return;
+            }
+            if (w.art) {
+                // "art": "<hud/art name>" (or { us, metric }; M Dials, 1.3.13): the still parts are that baked picture (tools/bake_m5.js) and
+                // the shader is shaders.js M5DIAL (only the needle, the hub, the redline and the marks' colour are drawn); it takes only these
+                const a = this._art(pick(w.art), x.ci);
+                if (a) c.bind(ref, 'u_art', a.ref);
+                c.uniform(ref, 'u_rc', rgb(w.redColor || w.tickColor));
+                c.uniform(ref, 'u_r', [w.ring[0], w.ring[1], w.ring[2], pick(w.ring[3]) || 0]);
+                c.uniform(ref, 'u_bc', rgb(w.bezelColor || [176, 188, 206]));
+                c.uniform(ref, 'u_fc', rgb(w.faceColor));
+                c.uniform(ref, 'u_m5', w.m5 || [1, 0, 0, 0]);
+                this._update(x, tnow(), true);
+                return;
+            }
             c.uniform(ref, 'u_nc', rgb(w.needleColor));
             c.uniform(ref, 'u_rc', rgb(w.redColor || w.tickColor));
             c.uniform(ref, 'u_fc', rgb(w.faceColor));
@@ -4380,6 +4422,7 @@ class HudApp {
             x.last = s; x.lastPaint = now;
             x.c.uniform(x.ref, 'u_text', this._atlasCodes(x, s), { type: 'vec4' });
         } else if (w.type === 'icon' || w.type === 'sprite') {
+            if (w.type === 'sprite' && w.showWhen) { if (this._shownNow(w) !== x.shown) this._paintSprite(x); return; }
             if (w.grade !== 'tyre' || !w.corner) return;
             const c = this._iconColor(w);
             if (x.blit && c.join() === x.blit.join()) return;   // still the same band: nothing to redraw
