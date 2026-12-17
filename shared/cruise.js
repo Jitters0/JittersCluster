@@ -41,8 +41,21 @@ class Cruise {
 
     heard() { return this.displayAt !== null; }
 
+    // A single bounded summary, only when Highway has requested this
+    // source. Never log the payload, location or actual speed.
+    summary() {
+        if (!this.watching) return 'not subscribed';
+        if (this.unavailable) return 'unavailable';
+        if (this.displayAt === null) return 'waiting for first sample';
+        const age = Math.round(monotonicMs() - this.displayAt);
+        const state = age < 0 || age >= STALE_MS ? 'stale' :
+            this.display ? 'valid' : 'off or incomplete';
+        return state + ', last sample ' + age + ' ms ago';
+    }
+
     takeDisplay(value) {
         this.display = null;
+        this.unavailable = !value;
         if (!value) return;
         this.displayAt = monotonicMs();
         const v = value || {};

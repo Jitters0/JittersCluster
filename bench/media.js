@@ -28,3 +28,19 @@ async function run(){
     }
 }
 run();
+
+// Fast state-machine coverage. Keep separate from the live socket test above.
+const proto=require('../dist/jitters_test/source/javascript/hud').prototype;
+let changes=0;
+const model={log:{info(){}}, _rebuild(){changes++;}};
+const slot='slot 0x202 status 2: 0x1000351 class 0 map 1';
+for(let i=0;i<500;i++) {
+    proto._nativeList.call(model,slot);
+    proto._nativeList.call(model,slot);
+    proto._nativeList.call(model,'');
+    assert.equal(model.listOpen,true);
+    model.listSeen-=1100;
+    proto._nativeList.call(model,'slot 0x202 status 0:');
+    assert.equal(model.listOpen,false);
+}
+assert.equal(changes,1000);

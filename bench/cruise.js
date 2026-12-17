@@ -56,3 +56,19 @@ async function run(){
     console.log('DDS2 + Highway OK');
 }
 run();
+
+// Accelerated source changes and stream gaps. Do not treat one unrelated
+// field as a confirmation of an old DCC setpoint.
+const stream = new Cruise({}, {info(){}});
+stream.watching = true;
+assert.match(stream.summary(), /waiting/);
+for (let i=0; i<1000; ++i) {
+    stream.takeDisplay(base);
+    assert.match(stream.summary(), /^valid/);
+    stream.takeDisplay([null, {ldmAccBars:2}, {ldmIconState:2}, {...base,ldmIconId:0}][i%4]);
+    assert.equal(stream.now(),null);
+    assert.match(stream.summary(), /unavailable|incomplete/);
+}
+stream.takeDisplay(base);
+stream.displayAt -= 11000;
+assert.match(stream.summary(), /stale/);

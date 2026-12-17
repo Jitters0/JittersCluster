@@ -4593,6 +4593,7 @@ class HudApp {
         if (this.activeName && this.activeName !== 'off') {
             const gaps = st.gaps.sort((a, b) => a - b);
             const q = p => (gaps[Math.max(0, Math.ceil(p * gaps.length) - 1)] || 0).toFixed(1);
+            if (this.activeName === 'highway') this.log.info('cruise DDS2 ' + this.cruise.summary());
             this.log.info('JS gaps p95/p99 ' + q(.95) + '/' + q(.99) + ' ms, RSS ' + mib(process.memoryUsage().rss) +
                 ', pixels ' + mib(this.pixelBytes || 0) + ', sockets blocked now ' + this.clients.filter(c => c.blocked).length +
                 ', disconnects ' + (this.dropCount || 0) + ', MAIN ' + (this.ctx.ui && this.ctx.ui.isVisible && this.ctx.ui.isVisible('MAIN') ? 'open' : 'closed'));

@@ -59,3 +59,24 @@ The page draws whichever target the app's `app.json` `config.target` names. One 
 ```
 
 (800x480 for the HUD.) `?dbg=1` shows whether it worked: `images N px N` means every image layer's pixels arrived.
+
+### Cold starts and recovery
+
+Build the bench once. From the repository root use Node 24 for the driver and optionally set BENCH_NODE to the car-compatible Node 8 executable. The isolated startup runner takes a trusted built stage, layout key and trial count. Set BENCH_UNITS=metric or BENCH_CLOSED=1 for variants. It times reception since fork in milliseconds, with warm OS caches. On M Dials, scaleReady and needleReady require the corresponding first texture and simulated shown. Scale and needle eligibility also require that their colour writes are enabled and the loader removed. The observation interval is approximately 10 ms. These numbers do not measure physical scanout.
+
+```sh
+node bench/startup.js dist/jitters_test m5 5
+BENCH_NEEDLE_MS=3000 node bench/startup.js dist/jitters_test m5 1
+BENCH_FIRST_HELLO_MS=30000 node bench/startup.js dist/jitters_test m5 1
+```
+
+For interactive runs BENCH_STAGE can point to a prebuilt directory to skip the build. BENCH_DATA selects an isolated settings directory. Use a fresh server for each suite. The stress driver changes and saves bench settings.
+
+```sh
+BENCH_DATA=$(mktemp -d) BENCH_CLOSED=1 node bench/server.js
+# in a second terminal
+node bench/stress.js variants
+node bench/stress.js 500 100
+# restart the server with BENCH_NEEDLE_MS=30000 for this case only
+node bench/partial.js
+```
