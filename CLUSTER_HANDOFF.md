@@ -1,6 +1,6 @@
-Прочитай §21–22 CLUSTER_WORKLOG.md и начало CLUSTER_IMPROVEMENT_PLAN.md.
+Прочитай §23 CLUSTER_WORKLOG.md и начало CLUSTER_IMPROVEMENT_PLAN.md.
 Запусти git status -sb && git log -3 --oneline и node bench/grid-probe.js.
-Начни в apps/jitters_grid/probe.js sample() с разбора сводки владельца. В P при JittersCluster Off выбрать Left grid, открыть музыку дважды, Hide grid, сфотографировать две строки центрального экрана.
+Начни с apps/jitters_grid/probe.js sample() и main.js обработчика layer. Отделить target от наличия строки 203 и учитывать время переходов относительно 202. Повтор Grid 1.2.0 не нужен.
 
 ## Статус
 Ветка test/native-media-windows, база 8a354fa4ca9bec05ff62cb93f607034153508382. Проверен Grid 1.2.0 fea3c017c24a36c148c65c62f83f65e4f48a4138, публикация только Grid в main c6a9bceea6775657790e29e14fe4fe01c0fe7834. Дальше не менять main, каналы Store, FPS и круиз. Личные фото и видео не публиковать. Новая геометрия по Grid 1.0.0 в §17, проверка слоёв в §18. На BMW исчезают и левые метки при каждом открытии CarPlay (§21). Синтетическая модель bench не может подтвердить, как KOMBI совмещает 0x202 и 0x203.
