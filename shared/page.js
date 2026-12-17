@@ -110,14 +110,20 @@ class Page {
 
     start() {
         const ctx = this.ctx;
-        this.loop = ctx.loop('MAIN', 10, () => this.render());
+        this.loop = ctx.loop('MAIN', 10, () => {
+            // The gallery is static between taps. In particular, avoid
+            // rasterising every thumbnail ten times a second in software.
+            const elapsed = this.lastGallery && process.hrtime(this.lastGallery);
+            if (this.tab === 'look' && elapsed && elapsed[0] < 2) return;
+            return this.render();
+        });
         ctx.settings.onChange(() => this.kick());
         if (ctx.fullLog && ctx.fullLog.onChange) ctx.fullLog.onChange(() => { this.fullSize = null; this.kick(); });
         ctx.onLayout(() => this.kick());
         this.hud.onStatus(() => this.kick());
         this.render();
     }
-    kick() { if (this.loop && this.loop.kick) this.loop.kick(); }
+    kick() { this.lastGallery = null; if (this.loop && this.loop.kick) this.loop.kick(); }
 
     /* ---------- settings ---------- */
     get(k) { return this.hud.setting(k); }
@@ -225,6 +231,7 @@ class Page {
 
     /* ---------- drawing ---------- */
     render() {
+        this.lastGallery = this.tab === 'look' ? process.hrtime() : null;
         const cv = this.ctx.canvas(W, H);
         const bottom = G.pageBottom(cv);
         const h = bottom + 8;

@@ -1910,7 +1910,15 @@ class HudApp {
             clearTimeout(this.statusAskT); this.statusAskT = null;
             this.atlases.clear();
             if (this.gEnvTex) this.gEnvTex.clear();
-            this.clients.forEach((c) => c.close());
+            this._cancelCurtain();
+            this.clients.forEach((c) => {
+                c.close();
+                // close() preserves replay state by design. A cold restart
+                // discarded our atlas handles, so forget the backing refs too.
+                c.layers.clear();
+                c.pendingFrames.clear();
+                c.layerHosts.clear();
+            });
         });
         const back = (ms, note) => {
             this.restartNote = note;
@@ -4444,6 +4452,23 @@ class HudApp {
     }
 
     _tick() {
+        // One synchronous batch per ready socket. Keep layer management
+        // outside backpressure filtering; widgets read current data on drain.
+        const batch = [];
+        try {
+            this.clients.forEach((c) => {
+                if (c.ready && c.sock && !c.blocked) {
+                    c.sock.cork();
+                    batch.push(c.sock);
+                }
+            });
+            this._tickInner();
+        } finally {
+            batch.forEach((s) => s.uncork());
+        }
+    }
+
+    _tickInner() {
         const now = tnow();
         // the car's clock set back (its time sync steps it, by seconds or more): every "repaint at most every N ms" stamp below is
         // in the clock's future, and the text widgets (the M Dials' speed and gear digits) stood still until the clock caught up
@@ -4560,7 +4585,7 @@ class HudApp {
     /** BMW-like tach: a 120 ms filter, and a readout that moves in 50 rpm steps, only by 40 rpm or more. */
     _smoothRpm(now) {
         const raw = this._rpmIn(now);
-        const dt = this.lastTickT ? Math.min(500, now - this.lastTickT) : 0;
+        const dt = this.lastTickT ? Math.max(0, Math.min(500, now - this.lastTickT)) : 0;
         this.lastTickT = now;
         if (!isNum(raw)) { this.rpmF = null; this.rpmShown = null; return; }
         this.rpmF = isNum(this.rpmF) ? this.rpmF + (raw - this.rpmF) * (1 - Math.exp(-dt / 120)) : raw;
@@ -4576,10 +4601,10 @@ class HudApp {
      * 0.8.5+: on iDrive 7 older ones made every animation of the target again each time) and only for 1, 3 or 4 numbers;
      * otherwise, or with "smoothNeedles" off, a plain uniform as before. An unchanged value sends nothing.
      */
-    _su(x, name, v) {
+    _su(x, name, v, immediate) {
         const c = x.c, a = Array.isArray(v) ? v : [v];
         const S = x.su || (x.su = {}), s = S[name];
-        if (!c.curves || this.setting('smoothNeedles') === false || !(a.length === 1 || a.length === 3 || a.length === 4) || !a.every(isNum)) {
+        if (immediate || !c.curves || this.setting('smoothNeedles') === false || !(a.length === 1 || a.length === 3 || a.length === 4) || !a.every(isNum)) {
             if (s) { if (s.anim) c.stop(x.ref, s.anim); delete S[name]; }
             c.uniform(x.ref, name, v);
             return;
@@ -4620,6 +4645,8 @@ class HudApp {
     }
 
     _update(x, now, force) {
+        // Do not advance dedup or animation state for unsent updates.
+        if (!force && x.c && (x.c.blocked || !x.c.ready)) return;
         const w = x.w;
         if (!force && !this._mapVariantVisible(w.mapLive)) return;
         if (x.nativeText) {
@@ -5045,7 +5072,10 @@ class HudApp {
             const red = off || w.redFrom === undefined || w.redFrom === null ? 2 : w.redFrom;
             const v = off ? -w.off / pick(w.sweep) : this._welcome(isNum(raw) ? Math.min(1, Math.max(0, (raw - mn) / (mx - mn))) : 0);
             const q = Math.round(v * 500) / 500;
-            if (isNum(w.off) && x.red !== red) { x.red = red; this._su(x, 'u_a', [w.start, pick(w.sweep), q, red]); }
+            const snap = off || !isNum(raw) || (x.red !== undefined && x.red !== red);
+            const changed = x.red !== red || x.snap !== snap;
+            x.red = red; x.snap = snap;
+            if (changed && w.path) this._su(x, 'u_a', [w.start, pick(w.sweep), q, red], true);
             // "offGrey": the inner ring's marks grey with the engine off (u_m5.x 2), red with it running (the M5 F90)
             if (w.offGrey && w.m5) { const k = this._engineOff() ? 2 : 1; if (x.m5k !== k) { x.m5k = k; x.c.uniform(x.ref, 'u_m5', [k].concat(w.m5.slice(1))); } }
             if (w.path) {
@@ -5053,16 +5083,19 @@ class HudApp {
                 // renderer's version (the M Dials' needles stepped at our 12 updates a second on the car, Dec 13 2026)
                 const tm = mono();
                 if (!isNum(x.t0)) x.t0 = tm;
-                const P = e36.nextPath(x.path, (tm - x.t0) / 1000, PATH_KEEP, PATH_AHEAD, q, { coast: PATH_COAST, k: PATH_COAST_K, lo: Math.min(0, q), hi: 1 });
+                // M Dials: restart at the current angle, with no extrapolation.
+                const ts = (tm - x.t0) / 1000;
+                const P = this.activeName === 'm5' ? e36.nextPath(snap ? null : x.path, ts, 0, PATH_AHEAD, q)
+                    : e36.nextPath(x.path, ts, PATH_KEEP, PATH_AHEAD, q, { coast: PATH_COAST, k: PATH_COAST_K, lo: Math.min(0, q), hi: 1 });
                 if (!force && q === x.last && x.path && x.path.a.every((a) => a === q)) return;
                 x.last = q; x.path = P;
                 x.c.uniform(x.ref, 'u_pt', [P.t[0] % 3600, P.t[1], P.t[2], Math.max(1e-3, P.t[3])].map((t) => Math.round(t * 1e4) / 1e4));
                 x.c.uniform(x.ref, 'u_pv', P.a.map((a) => Math.round(a * 1e4) / 1e4));
                 return;
             }
-            if (!force && q === x.last) return;
+            if (!force && !changed && q === x.last) return;
             x.last = q;
-            this._su(x, 'u_a', [w.start, pick(w.sweep), q, red]);
+            this._su(x, 'u_a', [w.start, pick(w.sweep), q, red], snap);
         } else if (w.type === 'mband') {
             const rpm = this._raw('rpm');
             const v = isNum(rpm) ? Math.min(1, Math.max(0, rpm / 8000)) : 0;
