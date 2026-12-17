@@ -99,3 +99,15 @@ for c in 0 1; do BENCH_NODE=$R/node8 BENCH_CLOSED=$c node bench/startup.js dist/
 BENCH_NODE=$R/node8 BENCH_FIRST_HELLO_MS=30000 DETAIL=1 node bench/startup.js dist/jitters_test m5 1
 ```
 gallery OK, 100 повторов без перерисовки, видимость, скорость и настройки обновляют страницу. В 4+4 процессах те же метки §7, открыто 232 / 601 / 952,5 / 1019 / 1852, max 2128, закрыто 288 / 691 / 1101,5 / 1139,5 / 1901,5, max 2124. По 22 слоя, pending 0. Введение искусственной задержки ответа на первый hello дало 32015 мс до drop, запрос ушёл в 351 мс, галерея в 2051 мс. Лог приложения разделил 162 мс входа, 30038 мс ожидания hello, 943 мс от начала перестройки до всех shown и опустошения локальной очереди. Это контроль чувствительности, не диагноз G01. Заставку и ограничения renderer оставили. DoD эмулятора выполнен. Далее _packFree, тестирование M Dials и стресс.
+
+## §9 • 2026-12-17 • test/cluster-render-30fps • 87743ac
+M Dials. Подтверждена двойная загрузка m5-needle на сокетах 1 и 3. В apps/jitters_test/hud/layouts/m5.json spd_n теперь на том же соединении, что rev_n, один общий ref. В shared/hud.js _art и _spriteAsset освобождают эти ресурсы при уходе, _packFree пробует более тесную упаковку надписей при keepStrip, без изменения виджетов или слоёв шейдеров. Общий порог 27000 дал 10 слоёв на одном соединении для km/h, такая упаковка отбрасывалась. Для верхних уровней уменьшил порог до 20000. Заново растеризовать фон не нужно, [запекание](https://github.com/Jitters0/JittersCluster/blob/87743ac/tools/bake_m5.js#L6) уже есть.
+```sh
+python3 kit/tools/build.py jitters_test
+BENCH_CLOSED=1 BENCH_NODE=$R/node8 BENCH_STAGE=$PWD/dist/jitters_test BENCH_DATA=$(mktemp -d) node bench/server.js
+# второе окно
+node bench/stress.js variants && node bench/stress.js 51 3
+node bench/gallery.js && node bench/coexist.js && node bench/motion.js && node bench/cruise.js && node bench/signals-order.js
+```
+В bench/server.js добавлено pending, в bench/startup.js BENCH_UNITS. Первый тест ошибочно читал часть сцены, добавлено ожидание набора слоёв в bench/stress.js. Проверено 12 сочетаний единиц, модели и полосы. С полосой US 9457688 → 8147840 байт, 22 → 26 слоёв (7+8+5+6), 2614380 → 2106912 байт листов. Metric 9548960 → 7972104 байт, 20 → 27 слоёв (8+8+6+5). Без полосы 10,7 и 10,2 МиБ. 51 тема без калибровок, 3 reconnect, тесты OK. Только геометрия и загрузка в модели, GPU-цена дополнительных слоёв не проверена.
+Уточнение владельца — разрыв между шкалами и стрелками. Это меняет критерий готовности. В [Compositor::state](https://github.com/robertnisipeanu/idrive-apps/blob/3572d196f8611b1d7f7c93e852e3ca80c15d8546/native/cluster-render/src/compositor.cpp#L3533) waiting включает очередь шейдеров. _curtainWatch считает waiting готовностью, а при отключённой заставке проверки нет. Следующий P0 — синхронизировать показ M Dials и инъекция задержки стрелок.

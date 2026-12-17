@@ -10,7 +10,7 @@ if (!fs.existsSync(path.join(stage, 'meta.json'))) throw Error('Build a dist dir
 async function trial() {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jitters-start-'));
     fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({
-        hudLayout: theme, byMode: false, loadAnim: true, keepStrip: true, updateRate: 'fast', demo: 'off'
+        hudLayout: theme, units: process.env.BENCH_UNITS || 'us', byMode: false, loadAnim: true, keepStrip: true, updateRate: 'fast', demo: 'off'
     }));
     const c = fork(path.join(__dirname, 'server.js'), [], {silent: true, env: {
         ...process.env, BENCH_PORT: process.env.BENCH_PORT || '18078',

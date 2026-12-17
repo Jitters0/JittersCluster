@@ -1465,7 +1465,7 @@ class HudApp {
         const ref = c.asset({ target: this.target, format: 'r8', w: width, h: d.h, sampling: 'bilinear' });
         if (!ref) { this.log.warn('art "' + name + '": asset refused (' + width + 'x' + d.h + ')'); return null; }
         c.pixels(ref, null, px);
-        const a = { ref, c, ci, sourceWidth: d.w, width, bytes: width * d.h * 2 };
+        const a = { ref, c, ci, layoutOnly: this.activeName === 'm5', sourceWidth: d.w, width, bytes: width * d.h * 2 };
         this.atlases.set(key, a);
         this.log.info('art "' + name + '": ' + width + 'x' + d.h + ' R8 asset, ' + mib(a.bytes) + ' of pixel memory');
         return a;
@@ -1488,7 +1488,7 @@ class HudApp {
         if (!ref) { this.log.warn('sprite "' + name + '": asset refused (' + d.w + 'x' + d.h + ')'); return null; }
         c.pixels(ref, null, px);
         const a = { ref, c, ci, w: d.w, h: d.h, bytes: d.w * d.h * 8,
-            pivot: d.pivot || [0, 0.5], front: d.front || 1, aspect: d.aspect || d.h / d.w };
+            layoutOnly: this.activeName === 'm5', pivot: d.pivot || [0, 0.5], front: d.front || 1, aspect: d.aspect || d.h / d.w };
         this.atlases.set(key, a);
         this.log.info('sprite "' + name + '": ' + d.w + 'x' + d.h + ' RGBA asset, ' + mib(a.bytes) + ' of pixel memory');
         return a;
@@ -3001,6 +3001,13 @@ class HudApp {
             });
             plan = this._plan(shown, mx, wx);
         }
+        // M Dials has widely separated labels. Try a tighter packing only
+        // after placement. Retain the same widgets, levels and gear exclusion.
+        if (name === 'm5' && keepStrip) {
+            const tight = this._plan(shown, mx, wx, true);
+            const pixels = p => p.reduce((n, e) => n + (e.kind === 'sheet' ? e.w * e.h : 0), 0);
+            if (!over(tight) && tight.length <= 27 && pixels(tight) < pixels(plan)) plan = tight;
+        }
         const maxPx = mx.conns.some((v) => v === Infinity) ? Infinity : Math.max(px0, ...mx.conns.filter(isNum));
         let effects = 0, own = 0, textLayers = 0, sheets = 0, bytes = 0, px = 0;
         const dims = [];
@@ -3050,7 +3057,7 @@ class HudApp {
      * file order says) and whose union box with it stays within maxPx pixels, else a new sheet is opened
      * at the end.
      */
-    _plan(widgets, maxPx0, waste0) {
+    _plan(widgets, maxPx0, waste0, compact) {
         const free = this._freeImages(widgets);
         if (!free.size) return this._planSeq(widgets, maxPx0, waste0);
         const plan = this._planSeq(widgets.filter((w) => !free.has(w)), maxPx0, waste0);
@@ -3059,7 +3066,7 @@ class HudApp {
         plan.forEach((e) => { spare[e.conn]--; });
         const room = spare.reduce((a, k) => a + Math.max(0, k), 0);
         if (room < 1) return this._planSeq(widgets, maxPx0, waste0);
-        this._packFree(plan, widgets.filter((w) => free.has(w)), free, spare, room);
+        this._packFree(plan, widgets.filter((w) => free.has(w)), free, spare, room, compact);
         return plan;
     }
 
@@ -3109,7 +3116,7 @@ class HudApp {
      * sheets fit the spare slots and no join costs less than PACK_JOIN_PX. A box never reaches over BMW's gear window
      * (the panel's bottom strip). Each sheet then goes on the connection with the most room left.
      */
-    _packFree(plan, widgets, level, spare, room) {
+    _packFree(plan, widgets, level, spare, room, compact) {
         const gw = this.target === 'panel' ? GEAR_WIN : null;
         const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
         const groups = new Map();
@@ -3120,6 +3127,9 @@ class HudApp {
         });
         const sheets = [];
         groups.forEach((g) => {
+            // Upper levels tie all the sheets they overlap to a single
+            // connection. Keep their bounds tighter to avoid >8 layers.
+            const joinPx = compact ? (g.level ? 20000 : 27000) : PACK_JOIN_PX;
             let cl = g.list.map((w) => ({ x: w.x, y: w.y, w: w.w, h: w.h, members: [w] }));
             for (;;) {
                 let best = null;
@@ -3132,7 +3142,7 @@ class HudApp {
                 }
                 if (!best) break;
                 const total = plan.length + sheets.length + cl.length + (groups.size - 1);   // layers if nothing more is joined (a lower bound: later groups count one each)
-                if (best.extra > PACK_JOIN_PX && (total <= PACK_SOFT_LAYERS || best.extra > PACK_FORCE_PX) && total - 1 <= plan.length + room) break;
+                if (best.extra > joinPx && (compact || total <= PACK_SOFT_LAYERS || best.extra > PACK_FORCE_PX) && total - 1 <= plan.length + room) break;
                 const a = cl[best.i], b = cl[best.j];
                 const m = Object.assign({}, best.u, { members: a.members.concat(b.members).sort((p, q) => widgets.indexOf(p) - widgets.indexOf(q)) });
                 cl = cl.filter((_, k) => k !== best.i && k !== best.j).concat([m]);
