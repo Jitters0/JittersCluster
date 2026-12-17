@@ -271,3 +271,36 @@ gallery и motion OK. USB-пакет не собран: в этой среде �
 Сверка после §14. git ls-remote --heads origin main test/native-media-windows показал только main 8a354fa, git switch --no-track -c test/native-media-windows origin/main, git status --short пуст, git log -2 показывает 8a354fa и dac2c43. git remote -v указывает на https://github.com/Jitters0/JittersCluster.git. Локальный main остаётся на 5683ba6. В apps/jitters_cluster/app.json версия 1.3.19.
 Гипотеза о пригодности встроенной сетки отвергнута статически. [shared/hud.js](https://github.com/Jitters0/JittersCluster/blob/8a354fa4ca9bec05ff62cb93f607034153508382/shared/hud.js#L2701-L2715) при сообщении списка перестраивает тему в штатный режим до исчезновения плюс 1 с. Результат согласуется с сообщением владельца. Он уточнил, что оба окна справа. Это не определяет границ или события вызова. git -C ../.cluster-research/idrive-apps show FETCH_HEAD:native/cluster-render/cluster-render.conf (c3e38c8, строки 111–127, 159–170, ссылки в PLAN). Реальный hello не получен.
 Изменены только PLAN, HANDOFF и журнал. Код не откатывался. Стенд в этом этапе не запускался. База проверена, далее отдельно собрать jitters_grid и проверить над моделью штатной панели.
+
+## §16 • 2026-12-17 • test/native-media-windows • вход 2d1c8e7 от 8a354fa • Jitters Grid 1.0.0
+Гипотеза — отдельная сетка поверх штатного экрана сохранит ориентиры, даже когда HudApp сам убирал бы всю тему. На машине пока нет результата. Проверенный commit реализации 6711cb42c8af1983e30f51f14580991953b0e7d4. Только новая утилита и тестовый стенд. git diff 8a354fa -- apps/jitters_cluster shared kit пуст.
+
+- [app.json](https://github.com/Jitters0/JittersCluster/blob/6711cb42c8af1983e30f51f14580991953b0e7d4/apps/jitters_grid/app.json#L1-L28) и [start, speed, show, hide](https://github.com/Jitters0/JittersCluster/blob/6711cb42c8af1983e30f51f14580991953b0e7d4/apps/jitters_grid/main.js#L8-L75). Проверка в каталоге §0 версии 0.1.0, interfaces → de.bmw.infotainment.vehicle.Vehicle2, версия 1.3, serviceId 46361, instance '1' → 1, statusCarSpeed2 getter 8, notifier 32776, группы 1 и 3. Единственное дополнительное чтение через kit/runtime/signals.js watch, speedVehicleCentreOfGravity строго 0, отключение при потере доступности или 6500 мс тишины, pollMs 2000. Положение P водитель проверяет сам. Сетка не подписывается на кнопки, данные телефона и музыку. При отключении закрывает свой сокет. Без contend, exclusive и cutout.
+- [grid()](https://github.com/Jitters0/JittersCluster/blob/6711cb42c8af1983e30f51f14580991953b0e7d4/apps/jitters_grid/grid.js#L1-L38) использует kit Canvas и visible.hoodY. На первом просмотре подписи Y пересекались с точками, убраны точки под этими подписями. Проверен PNG с тёмной подложкой только для просмотра из /px. В слое фон прозрачный. Общий движок и встроенную калибровочную тему не меняли. bench/server.js теперь передаёт размеры целей как [upstream hello](https://github.com/robertnisipeanu/idrive-apps/blob/c3e38c830b0f71e4eb9537c08ddd1ce7bbc4a2b4/native/cluster-render/src/server.cpp#L1309-L1319), bench/run-app.js передаёт команды двух кнопок RHMI.
+- Результаты [bench/grid.js](https://github.com/Jitters0/JittersCluster/blob/6711cb42c8af1983e30f51f14580991953b0e7d4/bench/grid.js#L1-L97) ниже. R и команда чистой сборки в HANDOFF. Рабочая копия на 18681 использовала stub, 18682–18683 тот же dist через BENCH_STAGE, 18685–18686 чистый dist с SDK. Для каждой пары один порт у сервера и клиента, сервер остановлен после прогона.
+
+```sh
+export BENCH_NODE="$R/node8"
+BENCH_PORT=18681 BENCH_DATA="$R/grid-data-18681" node bench/server.js jitters_grid
+BENCH_PORT=18681 node bench/grid.js timeout
+BENCH_PORT=18682 BENCH_DATA="$R/grid-data-18682" BENCH_PIXEL_MIB=1 BENCH_STAGE="$PWD/dist/jitters_grid" node bench/server.js jitters_grid
+BENCH_PORT=18682 node bench/grid.js refused
+BENCH_PORT=18683 BENCH_DATA="$R/grid-data-18683" BENCH_RENDERER=old BENCH_STAGE="$PWD/dist/jitters_grid" node bench/server.js jitters_grid
+BENCH_PORT=18683 node bench/grid.js
+BENCH_PORT=18684 BENCH_DATA="$R/grid-check-main" node bench/server.js
+BENCH_PORT=18684 node bench/windows.js new
+BENCH_PORT=18685 BENCH_DATA="$R/grid-data-18685" BENCH_STAGE="$R/grid100/dist/jitters_grid" node bench/server.js jitters_grid
+BENCH_PORT=18685 node bench/grid.js
+BENCH_PORT=18686 BENCH_DATA="$R/grid-data-18686" BENCH_FIRST_HELLO_MS=10000 BENCH_STAGE="$R/grid100/dist/jitters_grid" node bench/server.js jitters_grid
+curl -fsS -X POST http://127.0.0.1:18686/signals -d '{"mode":"manual","values":{"speed":0}}'
+sleep .3
+curl -fsS -X POST http://127.0.0.1:18686/grid -d '{"show":true}'
+sleep 11
+curl -fsS http://127.0.0.1:18686/scene
+```
+
+Стенд Node 8.16.2, четыре grid OK, windows OK на основной M Dials с Check Control и reconnect. До ручного включения 0 слоёв, после один image 810×610 в (1070,40), 13 374 из 494 100 пикселей с alpha > 0. Проверка самих пикселей не нашла меток под козырьком, в Check Control или в нижних 60 строках. Предупреждение bench о правом верхнем угле буфера относится к прозрачной части. Синтетические listShown true/false/true и ccm 123 не изменили ref и не создали cutout. Это не моделирует штатные пиксели или аппаратное вытеснение сцены. Hide, разрыв, движение, пауза данных и реальные 120 с таймера возвращали 0 слоёв. При 1 MiB подтверждён отказ renderer refused, при задержке hello 10 с закрытие через 8 с и /scene = []. Возобновление только вручную.
+
+Чистая сборка из git archive 6711cb4 в ../.cluster-research/grid100 по HANDOFF с каталогом §0 и oap-sdk из x_call 4.25.3 (index.js SHA256 7285f58056eba3d6f5d7f5aa6523d28ab257efd4c1b452b6e3559d9cc5dee0e0). find dist/jitters_grid/source/javascript -name '*.js' -print0 | xargs -0 -n1 "$R/node8" --check прошёл для 31 файла. Сравнение tarfile с dist/source по каждому файлу, SDK index.js с входом, проверки UUID приложения и двух bundles с основным и старым тестовым приложениями прошли. BENCH_STUB отсутствует. Проверка repoCatalog и catalog.plan как в §6 с установленным 1.3.19 даёт installed для jitters_cluster и available для jitters_grid. [usb-repo](https://github.com/robertnisipeanu/mgu-store/blob/83185d5a3143f6ea28a81d9814ce6660f49b25db/deploy/mgu-install.js#L1788) сформировал schema 2 с единственным jitters_grid 1.0.0. SHA256 TGZ 5b783e22462c580d73ba2d566f190a1bd92e2e9423576c7cd1ed6eaa805911cb совпадает с catalog.json. unzip -t OK, Jitters-Grid-1.0.0-6711cb4-USB.zip SHA256 2432b9345db2c6711a66abf0dbc829325a73eaa95dd2adf6f45a030eff1caa36. Архив только владельцу.
+
+DoD утилиты на эмуляторе пройден. Нет установки на BMW, измеренной рамки и признака звонка. Следующий шаг — по фото сопоставить метки с границами окна, далее проверить вариант для M Dials по PLAN.
