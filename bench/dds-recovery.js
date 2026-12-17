@@ -16,7 +16,7 @@ async function tick(){poll();await new Promise(r=>setImmediate(r));}
  assert.equal(c.now().set,80);
  up=false;await tick();assert.equal(c.now(),null);
  notify({});assert.equal(c.now(),null);
- up=true;fail=true;await tick();assert.match(c.summary(),/read failed/);
+ up=true;fail=true;await tick();assert(/read failed/.test(c.summary()));
  fail=false;await tick();assert.equal(c.now().set,80);
  availability(false);assert.equal(c.now(),null);
  console.log('DDS2 recovery OK');

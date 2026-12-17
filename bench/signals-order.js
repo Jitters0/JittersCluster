@@ -1,7 +1,7 @@
 'use strict';
 // Exercise the real reader with a synthetic native binding. No car access.
-const assert = require('node:assert/strict');
-const vm = require('node:vm'), fs = require('node:fs');
+const assert = require('assert');
+const vm = require('vm'), fs = require('fs');
 let availability, notify, finish, poll;
 const p = {
     init:async()=>{},isAvailable:()=>true,

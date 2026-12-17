@@ -1,3 +1,32 @@
+Прочитай §24 CLUSTER_WORKLOG.md и начало CLUSTER_IMPROVEMENT_PLAN.md.
+Запусти git status -sb && git log -3 --oneline && node bench/dds-recovery.js.
+Начни с shared/cruise.js summary() и kit/runtime/signals.js watch(). Музыка отложена по решению владельца.
+
+Ветка test/highway-dds2 от c6a9bceea6775657790e29e14fe4fe01c0fe7834. Проверенный код c0dff3b39f637988aaba28baf1650f89c9d2579a, Jitters TEST 1.3.24. Не менять main без отдельного разрешения. Владелец устанавливает только из main. Не ставить автоматически. В P, Grid и основной JittersCluster Off, в TEST выбрать Highway, через 40 с Settings → Log → Cruise, зафиксировать только строки cruise DDS2. Вернуться через Off в TEST. Включать круиз в движении для этого теста не нужно.
+
+SDK из x_call 4.25.3 и каталог §0/16 вне git. Воспроизведение из корня этой ветки
+```sh
+R="$(cd ../.cluster-research && pwd)"
+D="$(mktemp -d "$R/cc24.XXXX")"
+git archive HEAD | tar -x -C "$D"
+cd "$D"
+ln -s "$R/inputs/oap-sdk" oap-sdk
+export MGU_SOMEIP_CATALOG="$R/inputs/1-someip-interfaces.json" BENCH_NODE="$R/node8" BENCH_APP=jitters_test BENCH_PORT=18968
+python3 kit/tools/build.py jitters_test
+"$BENCH_NODE" bench/dds-recovery.js
+"$BENCH_NODE" bench/signals-order.js
+node bench/cruise.js && node bench/coexist.js
+export BENCH_STAGE="$D/dist/jitters_test" BENCH_DATA="$D/data" SCREEN_DIR="$D/data"
+node bench/server.js jitters_test > "$D/feed.log" 2>&1 &
+pid=$!
+sleep 2
+node bench/highway-feed.js
+grep 'cruise DDS2' "$D/feed.log"
+kill "$pid"
+```
+Для bench/windows.js отдельный запуск с новым BENCH_DATA. Если provider unavailable, проверить доступность DDS2 и генерацию OAP на установленной версии, не подставлять скорость движения или лимит за уставку. При read failed проверить права и декодирование. Реальное наличие сигнала не установлено.
+
+## Архивный контекст до §24, диагностические работы Grid остановлены
 Прочитай §23 CLUSTER_WORKLOG.md и начало CLUSTER_IMPROVEMENT_PLAN.md.
 Запусти git status -sb && git log -3 --oneline и node bench/grid-probe.js.
 Начни с apps/jitters_grid/probe.js sample() и main.js обработчика layer. Отделить target от наличия строки 203 и учитывать время переходов относительно 202. Повтор Grid 1.2.0 не нужен.
