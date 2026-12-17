@@ -736,7 +736,7 @@ class HudApp {
         // the screen shared with the other app (screen.js): stepping aside while the driver gave it to the other one
         this.screen = new Screen(this.target === 'panel' ? 'cluster' : 'hud', ctx.dataDir, this.log,
             () => !!(this.started && this.activeName && this.activeName !== 'off'), () => this._guard('screen', () => this._rebuild()),
-            () => this.scenesApart === true);
+            () => this.scenesApart === true, ctx.spec && ctx.spec.id === 'jitters_test');
         // cluster-render 0.5.1+ gives the panel its own scene id, so the cluster and the HUD can show at once; null until
         // its status says (sceneIdsOf), false while they share one (older versions, or a panel fallen back after the guard)
         this.scenesApart = null;
@@ -1608,7 +1608,7 @@ class HudApp {
     /** The layout name to show now: per drive mode when that's on and known, else the plain setting. */
     _layoutName() {
         if (this.panelFault || this._stockWindow()) return 'off';
-        if (this.screen && this.screen.yielded) return 'off';
+        if (this.screen && (this.screen.regularOn || this.screen.yielded)) return 'off';
         if (this.claimBy) return 'off';
         if (this.vstate.hold()) return 'off';           // the switch-off guard (_vehKeep keeps what is up at 8)
         return this._chosenName();
@@ -1759,6 +1759,7 @@ class HudApp {
         const what = this.target === 'panel' ? 'cluster' : 'HUD';
         if (this.activeName === 'off' && this.vehHeld) return this.label + ' paused: the car is off or switching on / off (vehicle state ' + this.vstate.text() + '); it comes back when the car is on';
         if (this.activeName === 'off' && this.claimBy) return this.label + ' off: ' + this.claimBy.charAt(0).toUpperCase() + this.claimBy.slice(1) + ' has the HUD; it comes back when that app lets go';
+        if (this.screen.regularOn) return this.label + ' off: select Off in the regular cluster app';
         if (this.panelFault) return this.label + ' off: ' + this.panelFault + ' (select a theme to retry)';
         if (this.activeName === 'off' && this.screen.yielded) return this.label + ' off: ' + this.screen.otherName + ' has the screen, pick one here to take it back';
         if (this.activeName === 'off') return this.label + ' off' + mode + ": BMW's own " + what + ' shows';
@@ -2865,7 +2866,7 @@ class HudApp {
 
     _rebuildInner() {
         if (!this.client.ready || this.recovering) return; // the 'ready' handler calls us again
-        if (!this.panelFault && !this._stockWindow() && this._chosenName() !== 'off' && this._vehKeep()) return;
+        if (!this.screen.regularOn && !this.panelFault && !this._stockWindow() && this._chosenName() !== 'off' && this._vehKeep()) return;
         this.buildTiming = null;
         this._layerRefs().forEach((r) => r.c.drop(r.ref));
         this.placed = [];

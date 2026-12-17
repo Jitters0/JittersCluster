@@ -32,11 +32,20 @@ class Cruise {
             functionalLibraryData: (v) => this.takeDisplay(v),
         }, this.log, {
             pollMs: 5000,
+            recheckAvailability: true,
+            onReadState: state => { this.readState = state; },
             onUnavailable: () => this.takeDisplay(null),
         })).then((res) => {
-            if (res && res.error) this.log.warn('cruise DDS2: ' + res.error);
+            this.subscriptionFailed = !!(res && res.subscriptionFailed);
+            if (res && res.error) {
+                this.readState = 'setup failed at ' + (this.readState || 'native binding');
+                this.log.warn('cruise DDS2: ' + res.error);
+            }
             else this.log.info('cruise DDS2 registered, awaiting data');
-        }).catch((e) => this.log.warn('cruise DDS2: ' + e));
+        }).catch((e) => {
+            this.readState = 'watch failed';
+            this.log.warn('cruise DDS2: ' + e);
+        });
     }
 
     heard() { return this.displayAt !== null; }
@@ -45,15 +54,18 @@ class Cruise {
     // source. Never log the payload, location or actual speed.
     summary() {
         if (!this.watching) return 'not subscribed';
-        if (this.unavailable) return 'unavailable';
-        if (this.displayAt === null) return 'waiting for first sample';
+        const detail = (this.readState ? ' / ' + this.readState : '') +
+            (this.subscriptionFailed ? ' / subscribe failed' : '');
+        if (this.unavailable) return 'unavailable' + detail;
+        if (this.displayAt === null) return 'waiting for first sample' + detail;
         const age = Math.round(monotonicMs() - this.displayAt);
         const state = age < 0 || age >= STALE_MS ? 'stale' :
             this.display ? 'valid' : 'off or incomplete';
-        return state + ', last sample ' + age + ' ms ago';
+        return state + ', last sample ' + age + ' ms ago' + detail;
     }
 
     takeDisplay(value) {
+        this.readState = null;
         this.display = null;
         this.unavailable = !value;
         if (!value) return;

@@ -52,9 +52,12 @@ function loadConfig(iface) {
  */
 async function watch(iface, instance, handlers, log, opts) {
     const res = { iface, available: false, proxy: null, error: null, shutdown: () => Promise.resolve() };
+    const report = opts && opts.onReadState || (() => {});
     if (!someip) { res.error = 'someip native module not available'; return res; }
     try {
+        report('loading config');
         const cfg = loadConfig(iface);
+        report('initializing proxy');
         const p = await nativeTick(() => someip.buildProxy(cfg, String(instance)).then((px) => px.init().then(() => px)));
         res.proxy = p;
         res.shutdown = () => Promise.resolve().then(() => p.shutdown && p.shutdown()).catch(() => {});
@@ -64,28 +67,36 @@ async function watch(iface, instance, handlers, log, opts) {
         const revision = Object.create(null);
         let disconnected = false;
         const ordered = !!(opts && opts.onUnavailable);
+        const availability = (a) => {
+            res.available = !!a;
+            disconnected = !a;
+            if (a) {
+                report('provider available');
+                setImmediate(fetchAll);
+            } else if (ordered) {
+                fields.forEach((f) => { revision[f] = (revision[f] || 0) + 1; });
+                opts.onUnavailable();
+                report('provider unavailable');
+            }
+        };
         const fetchAll = () => fields.forEach((f) => {
             if (cfg.fields && cfg.fields[f] && cfg.fields[f].getter) {
                 if (ordered && disconnected) return;
                 const issued = revision[f] = (revision[f] || 0) + 1;
-                p.getValue(f, 3000).then((v) => {
-                    if (!ordered || (res.available && revision[f] === issued)) handlers[f](v);
-                }).catch(() => {});
-            }
+                const current = () => !ordered || (res.available && revision[f] === issued);
+                try {
+                    p.getValue(f, 3000).then((v) => {
+                        if (current()) handlers[f](v);
+                    }).catch(() => { if (current()) report('read failed'); });
+                } catch (e) { if (current()) report('read failed'); }
+            } else report('no getter');
         });
         await nativeTick(() => {
             try {
-                return p.subscribeToAvailability((a) => {
-                    res.available = !!a;
-                    disconnected = !a;
-                    if (a) setImmediate(fetchAll);
-                    else if (ordered) {
-                        fields.forEach((f) => { revision[f] = (revision[f] || 0) + 1; });
-                        opts.onUnavailable();
-                    }
-                });
+                return p.subscribeToAvailability(availability);
             } catch (e) { return null; /* older binding */ }
         });
+        report(res.available ? 'provider available' : 'checking provider');
         for (const f of fields) {
             try {
                 await nativeTick(() => p.subscribe({ name: f, onReceive: (v) => { try {
@@ -94,11 +105,28 @@ async function watch(iface, instance, handlers, log, opts) {
                     handlers[f](v);
                 } catch (e) { if (log) log.warn(iface + '.' + f + ': ' + e); } } }));
             } catch (e) {
+                res.subscriptionFailed = true;
                 if (log) log.warn('subscribe ' + iface + '.' + f + ': ' + e);
             }
         }
-        if (p.isAvailable && p.isAvailable()) { res.available = true; disconnected = false; fetchAll(); }
-        if (opts && opts.pollMs) setInterval(() => { if (res.available) setImmediate(fetchAll); }, opts.pollMs);
+        // Snapshot readers can recover if the native availability event was missed.
+        // isAvailable is a synchronous local proxy query, not a second subscription.
+        if (opts && opts.recheckAvailability) {
+            const check = () => {
+                if (p.isAvailable) {
+                    let up;
+                    try { up = p.isAvailable(); } catch (e) { report('availability check failed'); return; }
+                    if ((typeof up === 'boolean' || up === 0 || up === 1) && !!up !== res.available) return availability(up);
+                }
+                if (res.available) setImmediate(fetchAll);
+                else report(p.isAvailable ? 'provider unavailable' : 'waiting for availability event');
+            };
+            check();
+            if (opts.pollMs) setInterval(check, opts.pollMs);
+        } else {
+            if (p.isAvailable && p.isAvailable()) { res.available = true; disconnected = false; fetchAll(); }
+            if (opts && opts.pollMs) setInterval(() => { if (res.available) setImmediate(fetchAll); }, opts.pollMs);
+        }
     } catch (e) {
         res.error = String(e);
         if (log) log.warn('signals ' + iface + ': ' + e);
