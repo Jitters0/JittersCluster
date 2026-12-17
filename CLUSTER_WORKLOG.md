@@ -127,3 +127,105 @@ BENCH_NEEDLE_MS=30000 BENCH_STAGE=$PWD/dist/jitters_test BENCH_DATA=$(mktemp -d)
 node bench/partial.js
 ```
 Сцену проверяют bench/startup.js, bench/partial.js и bench/stress.js, в bench/page.html учтена маска. Новый вариант +3000, оба доступны в пробе 3802 мс, без анимации 3768, старый hello с заставкой 4563. Без инъекции 730 мс. При +30000 через 5093 мс пустая панель приложения, все 134 пробы ожидания прозрачны. Проверено до уточнения сообщения тайм-аута, повтор в интеграции. Разрешение наблюдения около 10 мс, браузер, нативный flush и разные сокеты не гарантируют единого кадра. Время снятия старой заставки оценивается по drop, её fade начинается раньше. Далее интеграция.
+
+## §11 • 2026-12-17 • test/cluster-render-30fps • a24ccbd → 0e4f8eacb2bc20008696a901bcc31fae07261237
+Гипотеза — установочный пакет сохраняет эффект раздельной подготовки и общего показа. Продуктовые изменения этого этапа — apps/jitters_test/app.json версия 1.3.20, [Cruise.summary](https://github.com/Jitters0/JittersCluster/blob/0e4f8ea/shared/cruise.js#L46) и [интервалы в HudApp](https://github.com/Jitters0/JittersCluster/blob/0e4f8ea/shared/hud.js#L4580) с раздельным признаком ожидания, пропажи, устаревания и валидности DDS2 на Highway. Новых подписок и действий нет. Тестовые изменения — bench/README.md, stress.js, cruise.js, media.js, отдельно needle-hour.js и heap-probe.js. Сборка в новом каталоге вне клона. В командах R — абсолютный путь к .cluster-research по §0.
+```sh
+sha=0e4f8eacb2bc20008696a901bcc31fae07261237
+mkdir "$R/test20"
+git archive "$sha" | tar -x -C "$R/test20"
+cd "$R/test20"
+ln -s "$R/inputs/oap-sdk" oap-sdk
+MGU_SOMEIP_CATALOG="$R/inputs/1-someip-interfaces.json" python3 kit/tools/build.py jitters_test
+find dist/jitters_test/source/javascript -name '*.js' -print0 | xargs -0 -n1 "$R/node8" --check
+mkdir usb20
+node "$R/mgu-store/deploy/mgu-install.js" usb-repo usb20 dist/jitters_test@1.3.20.tgz
+(cd usb20 && zip -q -0 -r "$R/Jitters-Test-1.3.20-0e4f8ea-USB.zip" mgu-repo)
+unzip -t "$R/Jitters-Test-1.3.20-0e4f8ea-USB.zip"
+sha256sum dist/jitters_test@1.3.20.tgz "$R/Jitters-Test-1.3.20-0e4f8ea-USB.zip"
+```
+89 JS-файлов прошли Node 8.16.2 --check. Проверки через штатные repoCatalog и catalog.plan MGU Store, см. §6, статус available для jitters_test 1.3.20 рядом с jitters_cluster 1.3.18. У USB-каталога schema 2, одна запись. Python tarfile сравнил каждый файл пакета с dist/jitters_test/source, SDK index.js совпал с извлечённым из x_call, BENCH_STUB отсутствует, 3 UUID отличны от основной версии. unzip -t OK. SHA256 tgz bc4404f4cd6bd7f6a8bcf7fe2d6b7c6549dddd9e70788302ee3122083d62725b, ZIP 947bf5582948c81870d6a9d9cae4dc416cc473594045fb7ce063d6c5d6d64ffb.
+```sh
+export BENCH_NODE=$R/node8
+for c in 0 1; do BENCH_CLOSED=$c node bench/startup.js dist/jitters_test m5 5; done
+BENCH_UNITS=metric node bench/startup.js dist/jitters_test m5 3
+BENCH_NEEDLE_MS=3000 node bench/startup.js dist/jitters_test m5 1
+node bench/coexist.js && node bench/gallery.js && node bench/motion.js && node bench/cruise.js && node bench/signals-order.js
+node tools/shader_budget.js --all
+```
+Медианы мс от fork. Прежнее приглашение открыть тему исключено, в настройках уже сохранена M Dials. Компиляция на ПК, запуск MGU, BMW SDK, реальная сеть и дисплей не входят. Источник live-стенда по умолчанию — симулятор demo. На автомобиле приложение установится в Off.
+| режим | N | hello запрос | первый слой | последний слой | первые пиксели всех текстур | обе шкалы и стрелки доступны | max |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| MPH, галерея открыта |5|236|442|661|732|754|937|
+| MPH, закрыта |5|295|558|875|945|980|1270|
+| km/h, открыта |3|211|483|768|839|860|990|
+| MPH, ожидание стрелок 3000 мс |1|302|545|806|824|3822|3822|
+
+[Наблюдатель](https://github.com/Jitters0/JittersCluster/blob/0e4f8ea/bench/server.js#L674). Наибольшая разница между первыми доступными шкалой и стрелкой 1 мс в выборках с периодом около 10 мс. Это не граница задержки на BMW. В последней строке отдельно готовность пары шкал 823 мс и стрелок 3801 мс, раскрытие в одной пробе на 3822. Повтор bench/partial.js из §10 с закрытым MAIN и задержкой 30000 мс дал 133 пробы ожидания, 24/26 shown, spd_n и rev_n в ожидании, через 5014 мс ни одного слоя тестового приложения. Искусственная задержка сигнализирует об эффекте ожидания, не устанавливает причину пауз на машине.
+Проверки gallery, coexist, motion, cruise, signals-order OK. Шейдеры — no layer reaches a crash mark. 1000 переходов DDS2 с отбраковкой неполного состояния. В media.js 500 ускоренных open/close статуса 0x202 с отсечением краткого исчезновения, поверх сценария четырёх тем. node bench/needle-hour.js на собранном JS после обычной сборки — 109394 шага двух обработчиков M Dials за 3610 с модельного времени, пропуски, blocked, переход через час, 320294 вызова заглушки. Это не час настенного времени на машине, шейдер в таком тесте не выполняется.
+
+### §11.1 • интеграция, тот же код и дата
+Использовалась одна сборка из §11. Каждый процесс сервера получил свои BENCH_DATA и SCREEN_DIR, созданные вне дерева. Команды ниже для последовательного воспроизведения, в проведённом нагрузочном тесте два сервера работали параллельно на портах 18104 и 18106. Системный Node 24.22.3, приложение BENCH_NODE=$R/node8.
+```sh
+export BENCH_STAGE=$PWD/dist/jitters_test BENCH_NODE=$R/node8
+export BENCH_PORT=18104
+BENCH_CLOSED=1 BENCH_DATA=$(mktemp -d) SCREEN_DIR=$(mktemp -d) node bench/server.js
+# второй терминал
+export BENCH_PORT=18104
+node bench/stress.js variants && node bench/stress.js 500 100
+# другой сервер
+export BENCH_PORT=18106
+BENCH_TRACE=$R/trace20 BENCH_DATA=$(mktemp -d) SCREEN_DIR=$(mktemp -d) node bench/server.js
+# второй терминал
+export BENCH_PORT=18106
+node bench/windows.js new && node bench/media.js
+curl -sf -d '{"key":"keepStrip","value":false}' localhost:18106/setting
+node bench/replay.js "$R/trace20"
+curl -sf -d '{"key":"keepStrip","value":true}' localhost:18106/setting
+SECONDS_PER_THEME=180 node bench/replay.js "$R/trace20" m5
+```
+12 сочетаний модели, единиц и полосы OK. 500 выборов с выключенной анимацией загрузки включая все 51 темы (кроме Off и двух калибровок), затем 100 обрывов M Dials с возвратом в собранную сцену и финальный Off. 0 ошибок протокола, 0 отказов и превышений 8 на проверяемых соединениях M Dials. Широкий проход по другим темам проверяет смену ссылок и получение первых изображений, не внешний вид каждого виджета. Старый hello (BENCH_RENDERER=old, node bench/windows.js old) и лимит 4 МиБ (BENCH_PIXEL_MIB=4, node bench/windows.js low) в отдельных процессах дали windows OK, отказ памяти с возвратом к BMW ожидаемый. Обычный windows OK. media.js — off, m5, vector, highway OK. У старого renderer нет подтверждённых данных слота на конкретном автомобиле.
+При 500 переключениях RSS Node 8 по 30-секундным выборкам 138 → 322,5 МиБ, во время 100 переподключений 312,7 и 310,5 МиБ. Риск для малой памяти остаётся. Отдельный контроль 320 выборов на той же сборке с вынужденной сборкой мусора ТОЛЬКО в stub. Для повтора из дерева с тестами §11 использовать абсолютный путь к bench/heap-probe.js в обёртке BENCH_NODE
+```sh
+printf '#!/bin/sh\nexec "%s/node8" --expose-gc --require "%s/bench/heap-probe.js" "$@"\n' "$R" "$PWD" >"$R/heap-node"
+chmod +x "$R/heap-node"
+BENCH_CLOSED=1 BENCH_NODE=$R/heap-node BENCH_DATA=$(mktemp -d) SCREEN_DIR=$(mktemp -d) node bench/server.js
+# второй терминал
+node bench/stress.js 320 0
+```
+На перестройках №50/100/150/200/250/300 после gc RSS 139/188/184/199/180/205 МиБ, JS heap 18/18/18/19/19/19 МиБ, external 23/23/21/27/22/21 МиБ. pendingFrames 0, выборки socket.bufferSize от 0 до 6151909 байт при загрузке тем и снова 0, это неполное наблюдение. Не доказывает отсутствие утечки на BMW. В продукт принудительный GC не добавлялся.
+Нагрузочные данные 180 с M Dials с полосой и открытой галереей на тех же 2 CPU, одновременно работал генератор смен тем. 4999 тиков, 27,77/с, tick p50/p95/p99/max 3,09/16,08/42,09/185,12 мс, интервалы 33,02/54,17/104,54/533,46 мс, 295 длиннее 50 мс, 2,87 записи/тик, 444007 байт/с, RSS в конце 153 МиБ. Две перестройки m5 по trace, при переходе из Corsa и при завершающем обрыве. Остальные пять вызовов _rebuildInner относятся к off. Пиковый writableLength Node 8 недоступен. Вывод при нагрузке — целевая стабильность не достигнута. Повтор без второго сервера ниже.
+
+### §11.2 • контроль без одновременных переключений
+Отдельные процессы как в §11.1, открытая галерея. Для Node 8 выставить units=metric с keepStrip=true, затем SECONDS_PER_THEME=60 node bench/replay.js "$R/park20trace" m5. Node 24 без BENCH_NODE, keepStrip=false как в §6, node bench/replay.js "$R/solo20trace" и python3 bench/browser_probe.py. Метрики tick и gap в мс p50/p95/p99/max, события по порядку blocked, drain, rebuild, connect с учётом перехода и обрыва. layers включает ресурсы, не только рисуемые слои. Первая строка Node 8, остальные Node 24.
+```
+m5 {"ticks":1721,"ms":[2.652,9.473,35.469,217.076],"gap":[33.012,39.939,91.776,250.608],"long":58,"msg":7.55,"writes":2.48,"Bps":449660,"flushHz":71,"peak":0,"rssMiB":100,"events":[591,554,2,7],"layers":32}
+m5 {"ticks":181,"ms":[2.221,5.38,21.21,23.696],"gap":[33.008,33.981,38.935,74.192],"long":1,"msg":7.58,"writes":2.96,"Bps":466181,"flushHz":89,"peak":73577,"rssMiB":134,"events":[212,27,2,7],"layers":30}
+alpina {"ticks":168,"ms":[1.015,6.83,21.523,23.508],"gap":[33.164,55.927,114.817,127.922],"long":11,"msg":2.31,"writes":1.32,"Bps":198204,"flushHz":37,"peak":59883,"rssMiB":162,"events":[111,12,2,6],"layers":13}
+highway {"ticks":181,"ms":[0.587,3.084,9.786,20.977],"gap":[32.92,36.789,57.009,62.127],"long":3,"msg":0.75,"writes":0.75,"Bps":23496,"flushHz":23,"peak":22603,"rssMiB":196,"events":[65,8,2,5],"layers":25}
+vector {"ticks":175,"ms":[1.022,6.051,14.096,16.919],"gap":[32.991,39.861,136.998,139.94],"long":4,"msg":1.28,"writes":1.28,"Bps":525715,"flushHz":37,"peak":164399,"rssMiB":202,"events":[49,31,2,5],"layers":16}
+z_corsa {"ticks":117,"ms":[0.428,1.826,2.368,2.429],"gap":[50.374,53.95,65.329,80.07],"long":90,"msg":9.91,"writes":3.49,"Bps":13775,"flushHz":68,"peak":3322,"rssMiB":203,"events":[438,10,6,13],"layers":45}
+browser canvas redraw/s 1.08 p50/p95/max ms [840, 1051.9, 1611.6]
+```
+В минуте Node 8 1721 обновление, 1720 интервалов. Растянутые интервалы (>50 мс) составили 3,37%. Распределение по диапазонам (левая граница исключена) — 50–60 мс 9, 60–75 мс 16, 75–100 мс 21, 100–150 мс 9, 150–200 мс 1, свыше 200 мс 2. Минимум длинных 52,00, медиана 76,91 мс. Подробный расчёт добавлен в bench/replay.js и bench/gaps.js, проверен на исходных 1721 тиках окна, без изменения приложения.
+| от первого тика, с | интервал, мс | внутри _tick | до следующего вызова после выхода |
+|---:|---:|---:|---:|
+|1,475|250,61|217,08|33,53|
+|52,503|209,43|1,30|208,13|
+|5,252|173,00|3,04|169,95|
+
+Во втором и третьем интервалах зафиксированы blocked и drain. Это совпадение, причинная связь неизвестна. В первом их нет. Время вне _tick включает плановое ожидание, другие callbacks, задержки процесса и трассировку. Для следующего эксперимента измерить задержку таймера и время работы по типу виджета (KB_PROF=1) на одинаковых входах. Физический кадр не измерен. Chromium со SwiftShader на 2 CPU показал лишь 1,08 компоновки/с, в §6 было 1,27/с. Аппаратного подтверждения 30 FPS нет.
+
+### §11.3 • парный контроль
+При назначении порта в обёртке была опечатка ERR_SOCKET_BAD_PORT, исправлено на 18113 и 18114. Запуск по очереди на Node 8.16.2, BENCH_STAGE с 1.3.19, затем с 1.3.20 два раза и снова с 1.3.19. Каждый раз новый процесс, свежая директория настроек, MAIN открыт, keepStrip true, через POST /setting units=metric. SECONDS_PER_THEME=12 node bench/replay.js "$BENCH_TRACE" m5 на каждый запуск.
+```
+19
+m5 {"ticks":341,"ms":[3.063,9.224,21.566,29.483],"gap":[33.011,36.289,87.886,182.211],"long":12,"msg":7.63,"writes":3.16,"Bps":451382,"flushHz":90,"peak":0,"rssMiB":107,"events":[230,119,2,9],"layers":26}
+20
+m5 {"ticks":336,"ms":[4.89,16.512,36.457,83.563],"gap":[33.031,47.992,128.54,188.824],"long":14,"msg":7.58,"writes":2.48,"Bps":446080,"flushHz":69,"peak":0,"rssMiB":101,"events":[246,152,2,7],"layers":32}
+20
+m5 {"ticks":344,"ms":[3.419,9.508,16.158,54.285],"gap":[33.026,39.334,87.865,144.704],"long":12,"msg":7.57,"writes":2.52,"Bps":460606,"flushHz":72,"peak":0,"rssMiB":97,"events":[191,134,2,7],"layers":32}
+19
+m5 {"ticks":344,"ms":[3.141,7.915,18.716,52.357],"gap":[33.021,39.633,91.341,96.825],"long":10,"msg":7.53,"writes":3.14,"Bps":455128,"flushHz":90,"peak":0,"rssMiB":108,"events":[229,118,2,9],"layers":26}
+Записей на тик стало меньше (3,14–3,16 → 2,48–2,52), но длинных интервалов в двух прогонах новой версии суммарно 26 против 22 у предыдущей. Хвосты не улучшены, один повтор p95 47,99 против 36,29 мс. Сохранил общий ресурс и более тесные листы из-за снижения памяти текстур и времени до показа. На этом коротком тесте ускорения циклической отрисовки не заявляю. Для решения по паковке на железе важны данные о времени кадра при 20 и 27 слоях, один и тот же renderer и набор входов.
+DoD первичной загрузки и отказов пройден в доступной модели. Физический результат и эффективность в машине остаются открытыми. Следующие шаги и один сценарий описаны в HANDOFF. Контроль перед публикацией git remote -v, git status --short, git branch --show-current, git ls-remote --heads origin main test/cluster-render-30fps. Единственный разрешённый refspec для git push -u origin HEAD:refs/heads/test/cluster-render-30fps. main до отправки 5683ba6e756f36d63404d714bf66eda8ad2b2d43.

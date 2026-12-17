@@ -36,9 +36,10 @@ async function run() {
         const ticks = rows.filter(r=>r[1]==='_tick' && r[0]>=start && r[0]<end && r[2]===theme.replace(/^z_/,''));
         if (!ticks.length) throw Error('no ticks '+theme+' '+JSON.stringify(rows.slice(-2)));
         const gaps = ticks.slice(1).map((r,i)=>r[9]-ticks[i][9]);
+        const longGaps = require('./gaps')(ticks);
         const active = rows.filter(r=>r[0]>=start && r[0]<end && r[1].startsWith('_'));
         const sum = i=>active.reduce((n,r)=>n+r[i],0);
-        console.log(theme,JSON.stringify({ticks:ticks.length,ms:stats(ticks.map(r=>r[3])),gap:stats(gaps),long:gaps.filter(g=>g>50).length,
+        console.log(theme,JSON.stringify({ticks:ticks.length,ms:stats(ticks.map(r=>r[3])),gap:stats(gaps),long:longGaps.count,longGaps,
             msg:+(sum(4)/ticks.length).toFixed(2),writes:+(sum(5)/ticks.length).toFixed(2),Bps:Math.round(sum(6)/seconds),flushHz:Math.round(sum(5)/seconds),
             peak:Math.max(...active.map(r=>r[7])),rssMiB:Math.round(ticks.at(-1)[8]/1048576),
             events:['blocked','drain','_rebuildInner','connect'].map(k=>rows.filter(r=>r[1]===k).length),
