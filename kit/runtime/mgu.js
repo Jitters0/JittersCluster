@@ -49,12 +49,45 @@ const full = new FullLog(path.join(DATA_DIR, SPEC.id + '-full.log'), () => {
     return SPEC.id + ' ' + SPEC.version + ', node ' + process.version + ', pid ' + process.pid + ', run ' + RUN_TAG + ', settings ' + saved;
 });
 try { if (JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'settings.json'), 'utf8')).fullLog === true) full.set(true, 'app start'); } catch (e) { /* off */ }
+// The app's log lines are kept for a moment and written in the background (fs.appendFile), not one synchronous
+// stat + append per line: those ran on the thread that updates the cluster, and the head unit's flash can hold a
+// write up. A FATAL line and the exit write what is kept at once, synchronously, so the reason for a crash is kept.
+const LOG_MAX = 256 * 1024, LOG_FLUSH_MS = 300;
+const logQ = { lines: [], busy: false, timer: null };
 function fileLog(level, msg, notFull) {
     if (!notFull) full.line(level, msg);
+    logQ.lines.push(new Date().toISOString() + ' ' + level + ' ' + msg + '\n');
+    if (level === 'FATAL') { fileLogFlushSync(); return; }
+    if (!logQ.timer && !logQ.busy) {
+        logQ.timer = setTimeout(fileLogFlush, LOG_FLUSH_MS);
+        if (logQ.timer.unref) logQ.timer.unref();
+    }
+}
+function fileLogFlush() {
+    logQ.timer = null;
+    if (logQ.busy || !logQ.lines.length) return;
+    logQ.busy = true;
+    const text = logQ.lines.join('');
+    logQ.lines = [];
+    const done = () => {
+        logQ.busy = false;
+        if (logQ.lines.length && !logQ.timer) { logQ.timer = setTimeout(fileLogFlush, LOG_FLUSH_MS); if (logQ.timer.unref) logQ.timer.unref(); }
+    };
+    const append = () => fs.appendFile(LOG_FILE, text, () => done());     // data dir not writable (host preview): dropped
+    fs.stat(LOG_FILE, (err, st) => {
+        if (!err && st.size > LOG_MAX) fs.rename(LOG_FILE, LOG_FILE + '.1', () => append());
+        else append();
+    });
+}
+function fileLogFlushSync() {
+    if (logQ.timer) { clearTimeout(logQ.timer); logQ.timer = null; }
+    if (!logQ.lines.length) return;
+    const text = logQ.lines.join('');
+    logQ.lines = [];
     try {
         const st = fs.existsSync(LOG_FILE) ? fs.statSync(LOG_FILE) : null;
-        if (st && st.size > 256 * 1024) fs.renameSync(LOG_FILE, LOG_FILE + '.1');
-        fs.appendFileSync(LOG_FILE, new Date().toISOString() + ' ' + level + ' ' + msg + '\n');
+        if (st && st.size > LOG_MAX) fs.renameSync(LOG_FILE, LOG_FILE + '.1');
+        fs.appendFileSync(LOG_FILE, text);
     } catch (e) { /* data dir not writable (host preview) */ }
 }
 let inSdk = 0;
@@ -113,7 +146,7 @@ const log = {};
 
 // crashes otherwise only reach DLT; keep the reason next to the app's log
 process.on('uncaughtException', (e) => { fileLog('FATAL', 'uncaught: ' + (e && e.stack || e)); process.exit(1); });
-process.on('exit', (code) => { fileLog(code ? 'FATAL' : 'INFO', 'exit code ' + code + ' rss=' + Math.round(process.memoryUsage().rss / 1048576) + 'MB'); full.flush(); });
+process.on('exit', (code) => { fileLog(code ? 'FATAL' : 'INFO', 'exit code ' + code + ' rss=' + Math.round(process.memoryUsage().rss / 1048576) + 'MB'); fileLogFlushSync(); full.flush(); });
 
 /* ---------------- settings (persisted in data/settings.json) ---------------- */
 class Settings {
@@ -637,7 +670,8 @@ async function runInner(impl) {
                 if (!gpuOn() && frames % 3 === 0 && typeof global.gc === 'function') { try { global.gc(); } catch (e) { /* ignore */ } }
                 if (frames % (gpuOn() ? 600 : 100) === 0) {
                     const n = gpuOn() ? 600 : 100, tm = ui.timing, png = Math.round(tm.png / n), push = Math.round(tm.push / n), all = (spent / n).toFixed(1);
-                    log.info('loop ' + stateName + ': ' + all + ' ms per frame in JS' + (gpuOn() ? ' (GPU renderer)' : ' (draw ' + Math.max(0, all - png - push) + ', png ' + png + ', hmi ' + push + '; asked for ' + fps + ' fps)'));
+                    log.info('loop ' + stateName + ': ' + all + ' ms per frame in JS' + (gpuOn() ? ' (GPU renderer)' : ' (draw ' + Math.max(0, all - png - push) + ', png ' + png + ', hmi ' + push + '; asked for ' + fps + ' fps; longest slice ' + Math.round(display.softHold || 0) + ' ms)'));
+                    display.softHold = 0;
                     spent = 0; tm.png = 0; tm.push = 0;
                 }
                 schedule(dt);
@@ -656,7 +690,11 @@ async function runInner(impl) {
                     const hold = display.unchanged ? Math.min(2000, Math.max(1000 / fps, 8 * (dt || 0))) : 2 * (dt || 0);
                     holdUntil = Date.now() + hold;
                     timer = setTimeout(tick, display.unchanged ? hold : Math.max(hold, display.gpu.waiting ? 250 : 16));
-                } else timer = setTimeout(tick, Math.max(15, 1000 / fps - (dt || 0)));
+                } else {
+                    // a software frame is drawn in slices between the cluster's updates (record.js playSliced): wait at
+                    // least as long as it took before the next, so the page gets half the thread at most
+                    timer = setTimeout(tick, Math.max(15, 1000 / fps - (dt || 0), dt || 0));
+                }
             };
             display.onTick(() => {
                 // a tick from the renderer, or the renderer went away (then back to the timer); within the

@@ -892,7 +892,7 @@ class HudApp {
 
         this._vintageMigrate();
         this._setupVehicleData();
-        this.layouts.onChange(() => this._rebuild());
+        this.layouts.onChange(() => { this.slotMemo = null; this._rebuild(); });
         ctx.settings.onChange((key) => {
             // a theme or layout picked anywhere (the page asks first, the kit's All settings list doesn't): no longer stepping aside
             if (['hudLayout', 'inComfort', 'inSport', 'inEco', 'byMode'].indexOf(key) >= 0 && this.screen.yielded) this.screen.release();
@@ -952,7 +952,15 @@ class HudApp {
     /** The slots of `layout` ([{ id, where, default }]), [] when it has none or can't be read. */
     slotsOf(layout) {
         if (layout === this.activeName) return this.layoutSlots;
-        try { return this.layouts.load(layout).slots || []; } catch (e) { return []; }
+        // kept per layout until a layout file changes: the page asks for every theme's slots on each of its frames (the
+        // Readouts tab's line on the rail), and loading, parsing and checking ~50 layouts took ~18 ms a frame on a PC, on
+        // the thread that draws the cluster (Dec 17 2026)
+        const memo = this.slotMemo || (this.slotMemo = new Map());
+        if (memo.has(layout)) return memo.get(layout);
+        let slots;
+        try { slots = this.layouts.load(layout).slots || []; } catch (e) { slots = []; }
+        memo.set(layout, slots);
+        return slots;
     }
     /** Show `sensorId` in slot `id` of `layout` (null: back to its default); saved in <data>/slots.json, shown at once. */
     setSlot(layout, id, sensorId) {

@@ -748,7 +748,7 @@ class HudApp {
         this.cue = new ShiftCue(ctx.dataDir, this.log);
         this.slotBumps = {};             // { slot id: sensor id }: a hot temperature shown there for now (smart_temps.js)
         this._setupVehicleData();
-        this.layouts.onChange(() => this._rebuild());
+        this.layouts.onChange(() => { this.slotMemo = null; this._rebuild(); });
         ctx.settings.onChange((key) => {
             // a theme or layout picked anywhere (the page asks first, the kit's All settings list doesn't): no longer stepping aside
             if (THEME_KEYS_ALL.indexOf(key) >= 0 || key === 'byMode') this.panelFault = null;
@@ -777,7 +777,15 @@ class HudApp {
     /** The slots of `layout` ([{ id, where, default }]), [] when it has none or can't be read. */
     slotsOf(layout) {
         if (layout === this.activeName) return this.layoutSlots;
-        try { return this.layouts.load(layout).slots || []; } catch (e) { return []; }
+        // kept per layout until a layout file changes: the page asks for every theme's slots on each of its frames (the
+        // Readouts tab's line on the rail), and loading, parsing and checking ~50 layouts took ~18 ms a frame on a PC, on
+        // the thread that draws the cluster (Dec 17 2026)
+        const memo = this.slotMemo || (this.slotMemo = new Map());
+        if (memo.has(layout)) return memo.get(layout);
+        let slots;
+        try { slots = this.layouts.load(layout).slots || []; } catch (e) { slots = []; }
+        memo.set(layout, slots);
+        return slots;
     }
     /** Show `sensorId` in slot `id` of `layout` (null: back to its default); saved in <data>/slots.json, shown at once. */
     setSlot(layout, id, sensorId) {
@@ -1198,12 +1206,15 @@ class HudApp {
             this._tickStats();
             const w0 = mono();
             this._guard('tick', () => this._tick());
-            if (this.tickStats) { const wd = mono() - w0; this.tickStats.work += wd; this.tickStats.workMax = Math.max(this.tickStats.workMax, wd); }
+            const wd = mono() - w0;
+            this.tickLastWork = wd;
+            if (this.tickStats) { this.tickStats.work += wd; this.tickStats.workMax = Math.max(this.tickStats.workMax, wd); }
             // on a fixed beat (each update planned one period after the last plan, not after the last update ended), so
             // the update's own time and a late timer don't add up: 11.8 a second came of 12.5 asked that way. Behind by
             // more than a period (the thread was held up), the beat starts again from now.
             const period = this._tickPeriod(), now = mono();
             this.tickPlan = this.tickPlan && now - this.tickPlan < period ? this.tickPlan + period : now + period;
+            this.tickPlanned = Math.max(now, this.tickPlan);        // when the next update should start (the stall line's "late")
             this.tickTimer = setTimeout(tickLoop, Math.max(0, this.tickPlan - now));
         };
         this.tickTimer = setTimeout(tickLoop, TICK_MS);
@@ -4571,7 +4582,22 @@ class HudApp {
         const t = mono(), st = this.tickStats || (this.tickStats = { t0: t, last: t, n: 0, max: 0, rpm: 0, prev: null, work: 0, workMax: 0 });
         if (this.buildTiming) this._guard('panel startup', () => this._shownTiming());
         if (!st.gaps) st.gaps = [];
-        if (st.n) st.gaps.push(t - st.last);
+        if (st.n) {
+            const gap = t - st.last;
+            st.gaps.push(gap);
+            // a long gap, and what it was made of: the update before it (its own work), and how late the timer came after
+            // that (the thread held by something else: the page, a file, a collection). One line at once for the worst ones.
+            if (gap > 100 && this.activeName && this.activeName !== 'off') {
+                const late = isNum(this.tickPlanned) ? Math.max(0, t - this.tickPlanned) : null;
+                st.long = (st.long || 0) + 1;
+                if (!(st.worst && st.worst.gap >= gap)) st.worst = { gap, work: this.tickLastWork || 0, late };
+                if (gap > 200 && !(this.stallLogAt && t - this.stallLogAt < 10000)) {
+                    this.stallLogAt = t;
+                    this.log.warn('cluster update held up ' + Math.round(gap) + ' ms: the update before took ' + Math.round(this.tickLastWork || 0) +
+                        ' ms, the timer came ' + (late === null ? '?' : Math.round(late)) + ' ms late; theme ' + this.activeName);
+                }
+            }
+        }
         st.max = Math.max(st.max, t - st.last);
         st.last = t;
         st.n++;
@@ -4589,7 +4615,9 @@ class HudApp {
                 ', disconnects ' + (this.dropCount || 0) + ', MAIN ' + (this.ctx.ui && this.ctx.ui.isVisible && this.ctx.ui.isVisible('MAIN') ? 'open' : 'closed'));
             this.log.info('updates: ' + (st.n / span).toFixed(1) + ' a second (asked ' + (1000 / ms).toFixed(1) + '), longest gap ' + Math.round(st.max) +
                 ' ms, rpm changed ' + (st.rpm / span).toFixed(1) + ' times a second, theme ' + this.activeName +
-                '; an update itself ' + (st.work / Math.max(1, st.n)).toFixed(1) + ' ms (max ' + Math.round(st.workMax) + ')');
+                '; an update itself ' + (st.work / Math.max(1, st.n)).toFixed(1) + ' ms (max ' + Math.round(st.workMax) + ')' +
+                (st.long ? '; gaps over 100 ms: ' + st.long + ' (worst ' + Math.round(st.worst.gap) + ' ms: the update before ' + Math.round(st.worst.work) +
+                    ' ms, timer late ' + (st.worst.late === null ? '?' : Math.round(st.worst.late)) + ' ms)' : ''));
         }
         this.tickStats = { t0: t, last: t, n: 0, max: 0, rpm: 0, prev: rpm, work: 0, workMax: 0 };
     }

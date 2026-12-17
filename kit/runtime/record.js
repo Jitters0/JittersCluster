@@ -301,16 +301,18 @@ const NOP = new Proxy({}, { get: () => () => 0 });
  * Execute recorded words onto a canvas.js Canvas. Parts drawn under an xf() transform (the
  * GPU screen chrome, in screen pixels) are skipped: they don't belong on the app's image.
  */
-function play(words, real) {
-    let cv = real;
+function play(words, real, st) {
+    // st (playSliced): where to go on from, and over() says when this slice has had its time; null: all at once
+    let cv = st && st.cv ? st.cv : real;
     const u = words instanceof Uint32Array ? words : new Uint32Array(words);
     const f = new Float32Array(u.buffer, u.byteOffset, u.length);
-    let alpha = 1;
+    let alpha = st ? st.alpha : 1;
     const col = (v) => { const a = unpack(v); if (alpha < 1) a[3] = Math.round(a[3] * alpha); return a; };
     let clip = null;
-    let i = 0;
+    let i = st ? st.i : 0, ops = 0;
     const n = u.length;
     while (i < n) {
+        if (st && (++ops & 7) === 0 && st.over()) { st.i = i; st.alpha = alpha; st.cv = cv; return null; }
         const op = u[i++];
         switch (op) {
         case OP.CLEAR: cv.clear(unpack(u[i])); i += 1; break;
@@ -358,11 +360,36 @@ function play(words, real) {
         case OP.NOCLIP: clip = null; break;
         case OP.ALPHA: alpha = f[i]; i += 1; break;
         case OP.XF: cv = f[i] > 0 ? NOP : real; i += 3; break;
-        default: return real;
+        default: if (st) st.done = true; return real;
         }
     }
     void clip;
+    if (st) st.done = true;
     return real;
 }
 
-module.exports = { Recorder, OP, pack, unpack, rampId, rampList, atlasId, atlasList, atlasById, makeLayer, dropLayer, layerById, play, softLayer, setImage, imageById };
+/**
+ * play() in slices of about sliceMs, each in its own turn of the event loop: a page frame drawn in software took
+ * 223 ms on the car (1.3.12 log, "loop MAIN"), all of it on the thread that also updates the cluster, which stood
+ * still meanwhile. Between slices the cluster's timers run. Resolves with the canvas; the words are copied first,
+ * as the recorder may be drawn on again before the last slice. st.hold: the longest slice (ms), for the log.
+ */
+function playSliced(words, real, sliceMs) {
+    const u = new Uint32Array(words);
+    const ms = sliceMs || 8;
+    const now = () => { const t = process.hrtime(); return t[0] * 1000 + t[1] / 1e6; };
+    const st = { i: 0, alpha: 1, cv: null, done: false, t0: 0, hold: 0, over: () => now() - st.t0 >= ms };
+    return new Promise((resolve, reject) => {
+        const step = () => {
+            try {
+                st.t0 = now();
+                play(u, real, st);
+                st.hold = Math.max(st.hold, now() - st.t0);
+                if (st.done) { real.playHold = st.hold; resolve(real); } else setImmediate(step);
+            } catch (e) { reject(e); }
+        };
+        setImmediate(step);          // not on the turn that recorded the frame: that one has had its time already
+    });
+}
+
+module.exports = { Recorder, OP, pack, unpack, rampId, rampList, atlasId, atlasList, atlasById, makeLayer, dropLayer, layerById, play, playSliced, softLayer, setImage, imageById };

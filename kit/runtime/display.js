@@ -37,7 +37,7 @@
  * keeps the upstream dialect. Should the renderer's foreground gate not have the app in front
  * while its screen shows, the app draws in the HMI's own image meanwhile (blocked).
  */
-const { Recorder, play } = require('./record');
+const { Recorder, play, playSliced } = require('./record');
 const { Canvas } = require('./canvas');
 const { RenderClient } = require('./renderd');
 const G = require('./gauges');
@@ -688,9 +688,11 @@ class Display {
         this._keep(name, r, softImage);
         // an HMI popup covers the screen the kit runs: the HMI's image stays plain (_lost) meanwhile
         if (this.ownable() && !this.blocked && this.gpu.visible === false && this.ui.isVisible(this.screen.name)) return Promise.resolve();
-        const cv = new Canvas(r.w, r.h);
-        play(r.words(), cv);
-        return softImage(name, cv);
+        // drawn in slices (record.js playSliced): the cluster's updates go on between them
+        return playSliced(r.words(), new Canvas(r.w, r.h)).then((cv) => {
+            this.softHold = Math.max(this.softHold || 0, cv.playHold || 0);
+            return softImage(name, cv);
+        });
     }
 
     /** Send a frame to the renderer (skipped when identical to the last one, within a second). */

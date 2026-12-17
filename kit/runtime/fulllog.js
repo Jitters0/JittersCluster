@@ -8,7 +8,8 @@
  * on and off with the hidden setting "fullLog" (Settings > Full log on the app's page), so it survives a restart and
  * catches the next start from its first line.
  *
- * Lines are kept in memory and written once a second (and at exit), not one write per line. The file goes on to
+ * Lines are kept in memory and written once a second in the background (synchronously at exit, when turned off or
+ * cleared), not one write per line. The file goes on to
  * <name>.1 at MAX bytes, the older .1 dropped, so it never takes more than 2 x MAX on the disk. clear() deletes
  * both and starts again.
  *
@@ -45,11 +46,34 @@ class FullLog {
         const s = new Date().toISOString() + ' ' + level + ' ' + msg + '\n';
         this.buf.push(s);
         this.bytes += s.length;
-        if (this.bytes > BUFFER_MAX) this.flush();
+        if (this.bytes > BUFFER_MAX && !this.busy) this.flushLater();
         else if (!this.timer) {
-            this.timer = setTimeout(() => { this.timer = null; this.flush(); }, FLUSH_MS);
+            this.timer = setTimeout(() => { this.timer = null; this.flushLater(); }, FLUSH_MS);
             if (this.timer.unref) this.timer.unref();
         }
+    }
+
+    /**
+     * Write what is kept in the background (the timer's and the full buffer's way): a synchronous write of up to 512 KB
+     * once a second ran on the thread that updates the cluster. One write at a time; clear() meanwhile drops it.
+     */
+    flushLater() {
+        if (this.timer) { clearTimeout(this.timer); this.timer = null; }
+        if (this.busy || !this.buf.length) return;
+        const text = this.buf.join(''), gen = this.gen || 0;
+        this.buf = []; this.bytes = 0;
+        this.busy = true;
+        const done = () => {
+            this.busy = false;
+            if (this.buf.length && !this.timer) { this.timer = setTimeout(() => { this.timer = null; this.flushLater(); }, FLUSH_MS); if (this.timer.unref) this.timer.unref(); }
+        };
+        const append = () => {
+            if ((this.gen || 0) !== gen) { done(); return; }
+            fs.appendFile(this.file, text, (e) => { if (!e) this.written += Buffer.byteLength(text); done(); });
+        };
+        if (this.written < MAX) { append(); return; }
+        this.written = 0;
+        fs.unlink(this.old, () => fs.rename(this.file, this.old, () => append()));
     }
 
     /** Write what is kept (sync: also called at exit). */
@@ -92,6 +116,7 @@ class FullLog {
     /** Delete it (and its .1) and start again; while on, a new first line goes in at once. */
     clear() {
         this.buf = []; this.bytes = 0;
+        this.gen = (this.gen || 0) + 1;      // a background write still on its way is dropped
         if (this.timer) { clearTimeout(this.timer); this.timer = null; }
         [this.file, this.old].forEach((f) => { try { fs.unlinkSync(f); } catch (e) { /* none */ } });
         this.written = 0;
