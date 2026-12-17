@@ -158,8 +158,8 @@ const ROOT = path.join(__dirname, '..');
 const APP_ID = process.argv[2] || process.env.BENCH_APP || 'jitters_test';
 const APP_DIR = path.join(ROOT, 'apps', APP_ID);
 if (!fs.existsSync(path.join(APP_DIR, 'app.json'))) { console.error('no app ' + APP_ID + ' under apps/'); process.exit(2); }
-const DATA_DIR = path.join(__dirname, '.data', APP_ID);   // the app's data/ on the bench (settings.json, layouts/)
-const STAGE = path.join(ROOT, 'dist', APP_ID);
+const DATA_DIR = process.env.BENCH_DATA || path.join(__dirname, '.data', APP_ID);   // the app's data/ on the bench (settings.json, layouts/)
+const STAGE = process.env.BENCH_STAGE || path.join(ROOT, 'dist', APP_ID);
 const TARGETS = { hud: [800, 480], map: [1088, 480], panel: [1920, 720] };
 const CLASSES = ['ambient', 'content', 'overlay', 'alert'];
 const MAX_MSG = 5529664;
@@ -342,6 +342,7 @@ const renderServer = net.createServer((sock) => {
         let m;
         try { m = JSON.parse(body.toString('utf8')); } catch (e) { return bad('JSON message does not parse: ' + e.message); }
         if (m.op === 'hello') {
+            if (boot && !boot.hello) boot.hello = age();
             st.hello = true;
             st.app = m.app || '?';
             if (m.proto !== 1) bad('hello proto ' + m.proto + ', service speaks 1');
@@ -424,6 +425,13 @@ const renderServer = net.createServer((sock) => {
                     } catch (e) { log('warn', 'layer ' + m.ref + ': shader budget check failed: ' + e.message); }
                 } else {
                     log('warn', 'layer ' + m.ref + ': kind ' + m.kind + ' is not drawn by the bench');
+                }
+                if (boot && nl.target === 'panel') {
+                    if (nl.class === 'alert' && nl.z === 99) boot.loader = key;
+                    else {
+                        if (!boot.first) boot.first = age();
+                        boot.last = age();
+                    }
                 }
                 layers.set(key, nl);   // its visibility warnings (hood, gear box, belt light, HUD window) ride along in sceneMeta()
                 if (nl.kind === 'text') sendTextPixels(nl);
@@ -518,6 +526,10 @@ const renderServer = net.createServer((sock) => {
                     if (used) return refuse('drop', m.ref, 'asset in use');
                 }
                 layers.delete(key);
+                if (boot && boot.loader === key) {
+                    boot.drop = age();
+                    setTimeout(startupSample, 500);
+                }
                 sceneChanged();
                 return;
             }
@@ -598,6 +610,7 @@ const renderServer = net.createServer((sock) => {
         if (l.kind !== 'image' && l.kind !== 'asset') return bad('frame for a ' + l.kind + ' layer (ref ' + ref + ')');
         const head = 14 + n * 8, bpp = l.bpp || 4;
         const px = body.slice(head);
+        if (boot && !l.sentWhole) boot.pixels = age();
         if (l.etc) {
             // an ETC2 asset: no rects, the blocks whole, once (from Zeiger's bench)
             if (n !== 0) return refuse('frame', ref, 'an ' + l.etc + ' asset takes no rects');
@@ -642,7 +655,19 @@ let fakeNav = null;                         // the fake route (POST /nav, fake-n
 let restartTimer = null;
 let stopping = false;
 
+// Optional fork-to-receive probe for startup.js. No build, browser or GPU time.
+let boot;
+const age = () => Math.round(performance.now() - boot.start);
+function startupSample() {
+    const scene = Array.from(layers.values());
+    const textures = scene.filter(l => l.kind === 'image' || l.kind === 'asset');
+    process.send({ ...boot, start: undefined, layers: layerCount(), bytes: pixelBytes(),
+        pending: textures.filter(l => !l.sentWhole).length,
+        textures: textures.map(l => [l.kind, l.iw, l.ih, l.bpp, l.conn, l.ref]) });
+}
+
 function build() {
+    if (process.env.BENCH_STAGE) return fs.existsSync(path.join(STAGE, 'meta.json'));
     // The kit's build needs an oap-sdk folder; on the Mac that is a stub (see bench/README.md).
     const sdk = path.join(ROOT, 'oap-sdk');
     if (!fs.existsSync(path.join(sdk, 'index.js'))) {
@@ -666,6 +691,7 @@ function startApp() {
     if (!build()) { send({ t: 'app', state: 'stopped' }); return; }
     const opts = { cwd: DATA_DIR, stdio: ['ignore', 'pipe', 'pipe', 'ipc'], env: Object.assign({}, process.env, { HUD_CLUSTER_SOCKET: SOCK }) };
     if (APP_NODE) opts.execPath = APP_NODE;
+    if (process.send && process.env.BENCH_STARTUP) boot = { start: performance.now() };
     child = fork(path.join(__dirname, 'run-app.js'), [STAGE, DATA_DIR], opts);
     const c = child;
     if (drive.value !== null) c.send(drive);
