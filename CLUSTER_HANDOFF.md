@@ -1,9 +1,9 @@
 Прочитай CLUSTER_IMPROVEMENT_PLAN.md и последнюю секцию CLUSTER_WORKLOG.md.
 Запусти git status --short && git log -3 и node bench/server.js (localhost:8078).
-Начни здесь — shared/hud.js _rebuildInner — fail safely on partial scenes
+Начни здесь — shared/page.js render + HudApp._tick — reduce work per frame
 
 test/cluster-render-30fps от 5683ba6e756f36d63404d714bf66eda8ad2b2d43. Main не трогать.
-Проверенная реализация на момент записи f86f43c911ad77ee1ba8191924d902fa0b6605eb. Этап 1. Источники и сверка вложений по SHA-256 в §0. Вне клона ../.cluster-research/inputs. Для bench достаточно stub, для пакета только SDK x_call.
+Проверенная реализация на момент записи 4b082c2b70d5f1aa5fe9daac32191ef58d984c24. Этап 2. Источники и сверка вложений по SHA-256 в §0. Вне клона ../.cluster-research/inputs. Для bench достаточно stub, для пакета только SDK x_call.
 Результаты, команды и открытые ограничения по этапам ниже. Аппаратной связи нет.
 ## 0 · 2026-12-17 · test/cluster-render-30fps · вход 5683ba6e756f36d63404d714bf66eda8ad2b2d43
 Гипотеза — достаточно штатного bench. git clone https://github.com/Jitters0/JittersCluster.git JittersCluster, git remote -v origin тот же HTTPS fetch/push, git status --short пуст, origin/HEAD main 1.3.18, git switch -c test/cluster-render-30fps. node bench/server.js (Node 24.22.3), curl localhost:8078/ и /scene → HTML, panel 1920x660, dist/jitters_cluster@1.3.18.tgz с BENCH_STUB, не распространять. node tools/shader_budget.js --all → exit 0. Базовый запуск пройден. Откатов нет.
@@ -21,4 +21,8 @@ z_corsa {"ticks":100,"ms":[0.306,0.923,1.21,2.403],"gap":[50.469,99.97,149.631,1
 BENCH_CLOSED=1 тот же запуск с m5:
 m5 {"ticks":182,"ms":[1.427,3.754,5.583,6.776],"gap":[33.026,34.348,34.939,46.803],"long":0,"msg":8.01,"writes":8.01,"Bps":477755,"flushHz":243,"peak":0,"rssMiB":98,"events":[265,31,3,10],"layers":31}
 Все темы при открытом MAIN ограничивает общий JS loop (лог 46–50 ms/software frame 10 Hz), M Dials ещё 7.68 записей/тик, Vector много пикселей, Highway мало записей, у Corsa отдельная частота. Нет основания добавлять пул. Карта и ссылки в PLAN. git show 4520009 и 5683ba6 подтверждают выключение prediction и bump. #17 исходное сообщение упоминает обе темы, версию не доказывает. Откатов нет. Далее отказ, reconnect и штатные окна.
+
+## 2 · 2026-12-17 · test/cluster-render-30fps · вход 4b082c2b70d5f1aa5fe9daac32191ef58d984c24
+Гипотеза — частичная загрузка оставляет маску. BENCH_PIXEL_MIB=4 node bench/server.js с m5, curl localhost:8078/scene до → 20 объектов при отказах. Первую попытку drop заменил закрытием своих соединений (отказанные refs давали no such layer). После → [], без цикла. shared/hud.js _panelFailed, _cancelCurtain, _wireClientEvents, _stockWindow, app.json keepStrip по умолчанию. Сброс частичной сцены при disconnect, новая после ready. При выборе Off отменяется pending. Не дублируем целую сцену при 11/16 MiB, loader до settle только при переходе, нет гарантии непрерывного физического кадра. Zeiger сохраняет собственный hold (_rebuildInner).
+node bench/windows.js low с лимитом 4, node bench/windows.js new на обычном и node bench/windows.js old с BENCH_RENDERER=old → три OK (первый shell wrapper без export R повторён с корректным путём). Быстрая смена, нет видимых слоёв вне panel/ниже y660 в M Dials, Off, CCM 123 через run-app, /cuts из bench/server.js, drop-sockets, восстановление. Cutout проверен по протоколу, не графически. Физические HUD, карта и watchdog неизвестны. Далее pacing.
 
