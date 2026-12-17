@@ -36,13 +36,14 @@ process.on('uncaughtException', (e) => { log.error('uncaught (the car would exit
 try { fs.mkdirSync(dataDir); } catch (e) { /* there */ }
 const { headUnit } = require(path.join(__dirname, '..', 'kit', 'tools', 'hu-stub.js'));
 // BENCH_NO_SCREENS=1: started as the car starts an "autostart" app, without its screens (issue #16)
-const hu = headUnit(stage, { live: true, dataDir, log, image: () => Promise.resolve(), noScreens: process.env.BENCH_NO_SCREENS === '1' });
+const hu = headUnit(stage, { live: true, closed: process.env.BENCH_CLOSED === '1', dataDir, log, image: () => Promise.resolve(), noScreens: process.env.BENCH_NO_SCREENS === '1' });
 const { spec, settings, ui } = hu;
 // a stand-in for BMW's guidance service (the HUD's directions), driven by POST /nav (fake-nav.js)
 const fakeNav = require('./fake-nav').install(hu, log);
 
 // the app's HudApp instance, for the values the page shows (hud.js is loaded by the app's main.js)
 let hud = null;
+const trace = process.env.BENCH_TRACE ? require('./trace') : null;
 const realLoad = Module._load;
 Module._load = function (req) {
     // BENCH_FAKE_RESET=accepted|refused|silent|error: a stand-in for the cluster unit's answer to "Restart cluster" (kit/cluster-reset.js,
@@ -52,6 +53,7 @@ Module._load = function (req) {
         return { KOMBI: 0x60, resetCluster: () => new Promise((resolve, reject) => setTimeout(() => (how === 'error' ? reject(new Error('no diagnostic link')) : resolve({ sent: true, answer: how === 'accepted' ? 'accepted' : how === 'refused' ? 'refused: conditions not correct' : 'no answer' })), 300)) };
     }
     const m = realLoad.apply(this, arguments);
+    if (trace) trace(req, m);
     if (req === './hud' && typeof m === 'function' && !m.__bench) {
         // the status line: the engine's own (the page shows it on its Settings tab; there is no STATUS row any more)
         const Wrapped = class extends m { constructor(ctx) { super(ctx); hud = this; this.onStatus((s) => { status = s; send({ t: 'status', s }); }); } };
@@ -96,6 +98,7 @@ let mode = 'demo', manual = {}, drive = null;
 setInterval(() => { if (drive !== null) hu.feed('de.bmw.infotainment.drivingexcitement.FES', 'statusFESVehicleDynamicSwitchHMI', { actualValueModeDrivingExperience: drive }); }, 1000);
 setInterval(() => {
     if (mode !== 'manual') return;
+    if (manual.pause) return;
     const v = manual, num = (k, d) => (typeof v[k] === 'number' && isFinite(v[k]) ? v[k] : d);
     const g = Math.round(num('gear', 0));
     hu.feed('de.bmw.infotainment.vehicle.CDS', 'statusEngineSpeed2', { actualValueRPMEngineCrankshaft: raw('rpm', num('rpm', 0)) });
@@ -169,7 +172,7 @@ process.on('message', (m) => {
     } else if (m.t === 'set') press(m.key, m.value);
     else if (m.t === 'drive') drive = m.value;
     else if (m.t === 'shiftTest' && hud) hud.testShift();
-    else if (m.t === 'dropSockets' && hud) { hud.clients.forEach((c) => { if (c.sock) c.sock.destroy(); }); log.info('bench: every cluster-render connection dropped'); }
+    else if (m.t === 'dropSockets' && hud) { (hud.clients.concat(hud.zeiger.hud ? hud.zeiger.hud.clients : [])).forEach((c) => { if (c.sock) c.sock.destroy(); }); log.info('bench: every cluster-render connection dropped'); }
     else if (m.t === 'cleanRam' && hud) log.info('bench: clean RAM ' + (hud.cleanRam() ? 'started' : 'refused (used before)'));
     else if (m.t === 'restartCluster' && hud) log.info('bench: restart cluster ' + (hud.restartCluster() ? 'started' : 'refused'));
     else if (m.t === 'nav') fakeNav.set(m.scenario);
