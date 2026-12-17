@@ -189,6 +189,7 @@ function log(level, text) {
 
 /* ---------- the fake cluster-render ---------- */
 
+let listShown = false;
 const cuts = new Map();
 const layers = new Map();   // key "conn:ref" -> layer
 let nextConn = 1;
@@ -559,7 +560,7 @@ const renderServer = net.createServer((sock) => {
             case 'status':
                 const conns = new Set(Array.from(layers.values()).map((l) => l.conn)).size;
                 const assets = layers.size - layerCount();
-                writeEv(sock, { ev: 'status', text: 'bench: ' + layerCount() + ' layers' + (assets ? ' and ' + assets + ' asset' + (assets > 1 ? 's' : '') : '') + ' on ' + conns + ' connection(s), layer cap ' + (layerCap || 'off') + ', ' + overCap() + ' over it, pixel memory ' + mib(pixelBytes()) + ' of ' + (PIXEL_BYTES ? mib(PIXEL_BYTES) : 'unlimited') });
+                writeEv(sock, { ev: 'status', text: (listShown ? 'slot 0x202 status 2: 0x1000351 class 0 map 1\n' : '') + 'bench: ' + layerCount() + ' layers' + (assets ? ' and ' + assets + ' asset' + (assets > 1 ? 's' : '') : '') + ' on ' + conns + ' connection(s), layer cap ' + (layerCap || 'off') + ', ' + overCap() + ' over it, pixel memory ' + mib(pixelBytes()) + ' of ' + (PIXEL_BYTES ? mib(PIXEL_BYTES) : 'unlimited') });
                 return;
             case 'host': {
                 // PROTOCOL.md "Hosting from layers": only "into" (no scene files on the bench), the map only
@@ -765,6 +766,7 @@ const web = http.createServer(async (req, res) => {
     }
     if (req.method === 'POST' && url === '/signals') {
         const b = await body(req);
+        listShown = !!(b.values && b.values.listShown);
         signals = { t: 'signals', mode: b.mode === 'manual' ? 'manual' : 'demo', values: b.values || {} };
         if (child) child.send(signals);
         res.writeHead(204); return res.end();

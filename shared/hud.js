@@ -1160,6 +1160,12 @@ class HudApp {
         });
         c.on('budget', (capKb, maxKb, reason) => this.log.info('budget' + tag + ' ' + capKb + '/' + maxKb + ' kb/s (' + reason + ')'));
         c.on('status', (text) => {
+            if (ci === 0 && this.target === 'panel') {
+                const poll = this.listRequest;
+                this.listRequest = 0;
+                this._nativeList(text);
+                if (poll) return;
+            }
             this.log.info('cluster-render status: ' + text);
             this._stallsFromStatus(text);
             const ids = sceneIdsOf(text);
@@ -1219,6 +1225,13 @@ class HudApp {
             this._status();
             if (this.client.ready) this.client.status();      // the scene ids (scenesApart) can change: guard, update
         }), 60000);
+        // Local renderer only. One outstanding sample with a bounded retry.
+        if (this.target === 'panel') this.listTimer = setInterval(() => {
+            if (!this.client.ready || this.client.blocked || (!this.listOpen && (!this.activeName || this.activeName === 'off'))) return;
+            if (this.listRequest && mono() - this.listRequest < 2000) return;
+            this.listRequest = mono();
+            this.client.status();
+        }, 250);
         this.statusTimer = setInterval(() => this._guard('status', () => this._status()), 5000);
         if (this.target === 'hud') this.claimTimer = setInterval(() => this._guard('hud claim', () => this._hudClaim()), CLAIM_MS);
         this._status();
@@ -1344,6 +1357,7 @@ class HudApp {
         clearTimeout(this.restartT);
         clearInterval(this.themeTimer);
         clearInterval(this.statusTimer);
+        clearInterval(this.listTimer);
         clearInterval(this.dmeTimer);
         clearInterval(this.claimTimer);
         clearTimeout(this.statusAskT);
@@ -2614,8 +2628,22 @@ class HudApp {
             this._ccmOpen(false);
         }
     }
+    // cluster-render 0.9.7 cluster-render.conf (G05 observation), slots.cpp
+    // rows_text. These are display contents, never a steering-wheel event.
+    _nativeList(text) {
+        const shown = /^slot 0x202 status [1-9]\d*:[^\n]*? 0x0*1000351 class \d+ map [12]\b/im.test(String(text));
+        if (shown) this.listSeen = mono();
+        if (shown === !!this.listOpen || (!shown && mono() - this.listSeen < 1000)) return;
+        this.listOpen = shown;
+        this.log.info('BMW media list ' + (shown ? 'shown' : 'gone'));
+        // No verified rectangle. Step aside instead of punching through
+        // other apps with a guessed, target-wide cutout.
+        this.restoringList = !shown;
+        try { this._rebuild('BMW media list'); } finally { this.restoringList = false; }
+    }
+
     _stockWindow() {
-        return this.ccmOpen && !this.client.canCut;
+        return this.listOpen || (this.ccmOpen && !this.client.canCut);
     }
 
     _cancelCurtain() {
@@ -2672,7 +2700,7 @@ class HudApp {
      */
     _curtainFirst() {
         const cur = this.curtain;
-        if (this._layoutName() === 'off') { this._cancelCurtain(); return false; }
+        if (this._layoutName() === 'off' || this.restoringList) { this._cancelCurtain(); return false; }
         if (cur && cur.pending) return true;                 // already on its way up: the rebuild it runs sees this change too
         if (this.target !== 'panel' || this.setting('loadAnim') === false || !this.client.ready) return false;
         const next = this._layoutName();
@@ -4344,7 +4372,7 @@ class HudApp {
         if (v.sink !== undefined && v.sink !== 0 && v.sink !== 'FRONT') return;
         const m = this.media || (this.media = { title: '', artist: '', elapsed: 0, total: 0, at: 0, moved: 0 });
         this.mediaLogged = (this.mediaLogged || 0) + 1;
-        if (this.mediaLogged <= 6) this.log.info('media ' + kind + ': ' + JSON.stringify(v).slice(0, 300));
+        if (this.mediaLogged <= 6) this.log.info('front media ' + kind + ' received');
         if (kind === 'meta') {
             const type = (t) => MEDIA_TYPES[t] || String(t || '').toUpperCase();
             const lines = [[mediaText(v.firstLineText), type(v.firstLineType)], [mediaText(v.secondLineText), type(v.secondLineType)]];
@@ -4356,9 +4384,10 @@ class HudApp {
                 const rows = String(v.threeRowText).split(/[\r\n]+/).map(mediaText).filter(Boolean);
                 title = rows[0] || ''; artist = rows[1] || '';
             }
-            if (title !== m.title || artist !== m.artist) { m.elapsed = 0; m.total = 0; m.moved = 0; }
-            m.title = title; m.artist = artist;
+            if (v.trackId !== m.trackId || title !== m.title || artist !== m.artist) { m.elapsed = 0; m.total = 0; m.moved = 0; }
+            m.trackId = v.trackId; m.title = title; m.artist = artist;
         } else {
+            if (v.trackId !== undefined && m.trackId !== undefined && v.trackId !== m.trackId) return;
             const e = Number(v.elapsed), t = Number(v.total);
             if (!isFinite(e) || !isFinite(t) || v.hasProgress === false) { m.total = 0; return; }
             // milliseconds or seconds: a track over ~3 hours in seconds is unlikely, so a big total is ms
