@@ -1,42 +1,39 @@
-Прочитай CLUSTER_IMPROVEMENT_PLAN.md и последнюю секцию CLUSTER_WORKLOG.md.
-Запусти git status --short && git log -3 и node bench/server.js (localhost:8078).
-Начни здесь — kit/tools/build.py build — separate test ID, integration and one candidate
+Прочитай CLUSTER_IMPROVEMENT_PLAN.md и §6 CLUSTER_WORKLOG.md.
+Запусти git status --short && git log -3, затем BENCH_TRACE=/tmp/jc-ticks node bench/server.js.
+Начни с shared/hud.js _nativeList и shared/cruise.js takeDisplay, если появятся реальные status и DDS2 с G01.
 
-test/cluster-render-30fps от 5683ba6e756f36d63404d714bf66eda8ad2b2d43. Main не трогать.
-Проверенная реализация на момент записи f973a17b6fcc538861d674f37cc7e299e027edee. Этап 5. Источники и сверка вложений по SHA-256 в §0. Вне клона ../.cluster-research/inputs. Для bench достаточно stub, для пакета только SDK x_call.
-Результаты, команды и открытые ограничения по этапам ниже. Аппаратной связи нет.
-## 0 · 2026-12-17 · test/cluster-render-30fps · вход 5683ba6e756f36d63404d714bf66eda8ad2b2d43
-Гипотеза — достаточно штатного bench. git clone https://github.com/Jitters0/JittersCluster.git JittersCluster, git remote -v origin тот же HTTPS fetch/push, git status --short пуст, origin/HEAD main 1.3.18, git switch -c test/cluster-render-30fps. node bench/server.js (Node 24.22.3), curl localhost:8078/ и /scene → HTML, panel 1920x660, dist/jitters_cluster@1.3.18.tgz с BENCH_STUB, не распространять. node tools/shader_budget.js --all → exit 0. Базовый запуск пройден. Откатов нет.
-В ../.cluster-research/inputs SHA256 someip-interfaces.json 645b929b273197df927dd45d958e82c823a3f1f843f71587baaba03c205c74e4 (схемы), x_call 4.25.3 3ac18809c37880ac70470cba3192bdb6fb0fe03289504098a395323ec42de0e7. tar xOf 2*.tgz javascript/app.js >app.js, node kit/tools/extract_sdk.js ../.cluster-research/inputs/app.js ../.cluster-research/inputs/oap-sdk → 0.0.0-extracted, 126 modules. Других вложений нет.
-git clone --depth 1 из github.com — robertnisipeanu/idrive-apps 3572d196f8611b1d7f7c93e852e3ca80c15d8546 (cluster-render 0.9.7), robertnisipeanu/mgu-store 83185d5a3143f6ea28a81d9814ce6660f49b25db, cauliflowermossgrape/idrive7-apps 24afb6465027f4b4cb342251ae7ae306c8643086. Установленные версии неизвестны.
-curl -fsSL https://github.com/sl0w-apps/gs-apps/releases/download/v1.0.30/{gs_dash%400.116.1,gs_music%400.25.1}.tgz (отдельно -o), sha256sum совпал с /repos/sl0w-apps/gs-apps/releases/tags/v1.0.30 assets.digest соответственно 9d26d138f0adc3b1e7c8e13a7a028d375cd2057cefde97c10ad432be1e0e9e3b и f6e0a8ed4e98110b72e3f9b95e68a26ca527e90f183a567391596c1df9ce341d. tar -tzf → 197/58 JS. Только статическое чтение. Следом baseline.
+## Проверенная точка
+Только test/cluster-render-30fps. Не трогать main, его канал Store и служебные настройки renderer. База 5683ba6e756f36d63404d714bf66eda8ad2b2d43. Код [6497156767a03ec0855b0e6cbef21272e81d47a8](https://github.com/Jitters0/JittersCluster/tree/6497156767a03ec0855b0e6cbef21272e81d47a8), документация отдельным коммитом. Jitters Test 1.3.19, jitters_test, JCT1, другое имя пакета, UUID, папка настроек и heartbeat, без автозапуска. По умолчанию Off, byMode false, demo off, keepStrip true. Пресет Fast выбирается отдельно. Меню основной программы может автоматически вернуть тему при смене режима движения, поэтому её byMode тоже выключить.
 
-## 1 · 2026-12-17 · test/cluster-render-30fps · вход f86f43c911ad77ee1ba8191924d902fa0b6605eb
-Гипотеза — сокет и работа вне тика. Новые bench/trace.js, run-app.js, replay.js. BENCH_TRACE=/tmp/ticks node bench/server.js затем node bench/replay.js /tmp/ticks (Node 24, fresh bench, Fast, 3 s settle, 6 s 20 Hz с пропуском 500 ms и burst, /drop-sockets + 2.6 s). ms/gap p50,p95,p99,max. msg/writes на тик, flushHz = Node _write/_writev в секунду, не native. events за весь цикл false writes/drain/rebuild/connect включая начальные, layers включая assets. Zeiger знаменатель его основной тик, трафик всего процесса. В первом прогоне drop только родителя, затем добавлен дочерний клиент. Отказов в логе 0.
-m5 {"ticks":152,"ms":[1.821,6.455,13.114,24.963],"gap":[34.044,74.518,94.104,95.747],"long":55,"msg":7.68,"writes":7.68,"Bps":457045,"flushHz":195,"peak":0,"rssMiB":167,"events":[188,25,4,10],"layers":31}
-alpina {"ticks":151,"ms":[0.738,1.896,3.044,5.144],"gap":[34.298,72.176,80.449,89.095],"long":60,"msg":2.17,"writes":2.17,"Bps":194120,"flushHz":55,"peak":0,"rssMiB":250,"events":[127,15,2,5],"layers":19}
-highway {"ticks":163,"ms":[0.475,1.389,3.201,4.257],"gap":[33.697,67.751,77.459,87.401],"long":55,"msg":0.6,"writes":0.6,"Bps":27680,"flushHz":16,"peak":0,"rssMiB":250,"events":[76,12,2,5],"layers":31}
-vector {"ticks":157,"ms":[0.798,2.75,4.814,5.211],"gap":[33.676,70.978,90.693,95.064],"long":49,"msg":1.09,"writes":1.09,"Bps":501672,"flushHz":29,"peak":0,"rssMiB":250,"events":[78,14,2,5],"layers":22}
-z_corsa {"ticks":100,"ms":[0.306,0.923,1.21,2.403],"gap":[50.469,99.97,149.631,149.631],"long":79,"msg":8.34,"writes":2.53,"Bps":10621,"flushHz":42,"peak":3319,"rssMiB":252,"events":[166,6,3,9],"layers":58}
-BENCH_CLOSED=1 тот же запуск с m5:
-m5 {"ticks":182,"ms":[1.427,3.754,5.583,6.776],"gap":[33.026,34.348,34.939,46.803],"long":0,"msg":8.01,"writes":8.01,"Bps":477755,"flushHz":243,"peak":0,"rssMiB":98,"events":[265,31,3,10],"layers":31}
-Все темы при открытом MAIN ограничивает общий JS loop (лог 46–50 ms/software frame 10 Hz), M Dials ещё 7.68 записей/тик, Vector много пикселей, Highway мало записей, у Corsa отдельная частота. Нет основания добавлять пул. Карта и ссылки в PLAN. git show 4520009 и 5683ba6 подтверждают выключение prediction и bump. #17 исходное сообщение упоминает обе темы, версию не доказывает. Откатов нет. Далее отказ, reconnect и штатные окна.
+## Повтор
+В чистом checkout ветки, Node 24 + python3. Стенд создаёт локальные настройки и SDK-заглушку. Не передавать его dist на машину. Без BMW данных.
+1. Вручную открыть http://localhost:8078 при необходимости. Во втором терминале из корня выполнить следующие команды.
+```sh
+node bench/coexist.js && node bench/motion.js && node bench/cruise.js && node bench/signals-order.js
+node tools/shader_budget.js --all
+node bench/windows.js new && node bench/media.js
+curl -s -d '{"key":"keepStrip","value":false}' localhost:8078/setting
+node bench/replay.js /tmp/jc-ticks
+SECONDS_PER_THEME=60 node bench/replay.js /tmp/jc-ticks m5
+python3 bench/browser_probe.py
+```
+2. Последняя команда требует python playwright и /usr/bin/chromium. Для модели Node 8 задать BENCH_NODE=/path/to/node8 при запуске сервера. Для старого hello перезапуск с BENCH_RENDERER=old и node bench/windows.js old. Для отказа с BENCH_PIXEL_MIB=4 и node bench/windows.js low. Для карты и fake reset см. §3 и §5. Без эмулятора reset не использовать.
+3. Хеши вложений и версий GitHub в WORKLOG §0. Единственные исходные файлы от владельца — someip-interfaces.json 0.1.0 и x_call 4.25.3. Отдельной прошивки или AppManagement.js нет. Чистая сборка в отдельном каталоге вне клона с R равным абсолютному пути к .cluster-research, SDK уже извлечён по §0. Не коммитить SDK, каталог, dist, пакеты или приватные логи.
+```sh
+work=$(mktemp -d)
+git archive 6497156767a03ec0855b0e6cbef21272e81d47a8 | tar -x -C "$work"
+cd "$work"
+ln -s "$R/inputs/oap-sdk" oap-sdk
+MGU_SOMEIP_CATALOG="$R/inputs/1-someip-interfaces.json" python3 kit/tools/build.py jitters_test
+mkdir usb
+node "$R/mgu-store/deploy/mgu-install.js" usb-repo usb dist/jitters_test@1.3.19.tgz
+```
+Контрольный SHA-256 выданного tgz f41361bd095c0b9d2b6c7986236cbe979f38ccadd7db8595ae24d664fb5b3d3f. Время файлов в tar может отличаться при пересборке. Пользоваться одной копией, не менять источник main в Store.
 
-## 2 · 2026-12-17 · test/cluster-render-30fps · вход 4b082c2b70d5f1aa5fe9daac32191ef58d984c24
-Гипотеза — частичная загрузка оставляет маску. BENCH_PIXEL_MIB=4 node bench/server.js с m5, curl localhost:8078/scene до → 20 объектов при отказах. Первую попытку drop заменил закрытием своих соединений (отказанные refs давали no such layer). После → [], без цикла. shared/hud.js _panelFailed, _cancelCurtain, _wireClientEvents, _stockWindow, app.json keepStrip по умолчанию. Сброс частичной сцены при disconnect, новая после ready. При выборе Off отменяется pending. Не дублируем целую сцену при 11/16 MiB, loader до settle только при переходе, нет гарантии непрерывного физического кадра. Zeiger сохраняет собственный hold (_rebuildInner).
-node bench/windows.js low с лимитом 4, node bench/windows.js new на обычном и node bench/windows.js old с BENCH_RENDERER=old → три OK (первый shell wrapper без export R повторён с корректным путём). Быстрая смена, нет видимых слоёв вне panel/ниже y660 в M Dials, Off, CCM 123 через run-app, /cuts из bench/server.js, drop-sockets, восстановление. Cutout проверен по протоколу, не графически. Физические HUD, карта и watchdog неизвестны. Далее pacing.
+## Одна проверка на стоянке
+Автомобиль неподвижен, P и стояночный тормоз. В основной программе отключить выбор по режиму и выбрать Off. Распаковать ZIP на пустой USB с папкой mgu-repo в корне. В Store выбрать USB и установить только Jitters Test 1.3.19. Убедиться в названии и версии. Выбрать Fast и M Dials. Коротко запустить встроенный Play demo, остановить его. Оценить движение стрелок, отсутствие чёрных кадров, нижнюю полосу и штатные уведомления. На подключённом Bluetooth или CarPlay прокрутить правое колесо, подтвердить один трек, проверить один переход и повторно открыть список. Перейти на Highway. Без уставки не должно быть активного круиза. Не активировать DCC ради проверки. При перекрытии, зависании, двойном действии или ложных данных закончить тест. Выбрать Off в Jitters Test, при необходимости отключить или удалить только его через Store. Сначала убедиться, что вернулась штатная приборка. Не проводить тест в движении.
 
-## 3 · 2026-12-17 · test/cluster-render-30fps · вход db359840aeca22eb52e7c929a6617896845c01a9
-Гипотеза §1 подтверждена A/B. BENCH_TRACE=/tmp/ticks BENCH_FAKE_RESET=accepted node bench/server.js, keepStrip false как в §1, node bench/replay.js /tmp/ticks m5 после группировки + gallery:
-m5 {"ticks":179,"ms":[1.41,3.206,5.739,8.365],"gap":[33.009,34.653,65.055,87.319],"long":2,"msg":7.5,"writes":2.87,"Bps":467829,"flushHz":86,"peak":73653,"rssMiB":127,"events":[108,23,2,9],"layers":31}
-Затем ограничен путь M Dials и устранена утечка. node bench/motion.js на dist после сборки — OK. На 0→1→0.15→0.8, паузе и развороте максимум шага raw 1, JS 0.47143 за 33 ms, _su ключи в границах и snap убирает animation. _smoothRpm обратное время, unknown, 10000 blocked updates, 1000 замен frame → один pending и id 1000 после pump, status не потерян, uncork даже при throw. Без новых потоков и без изменения глобального пресета. bench POST /signals manual speed 0 rpm 800, через 2 s POST /restart-cluster ТОЛЬКО c fake accepted, через 26 s status. До 25 слоёв + 12 assets 13.5 MiB, после restartCluster clear replay 25 + 6 11.0 MiB. Нет реального reset. Не добавлял кэш фона. Границы — Node stream, отсутствие физического FPS, повтор пяти тем в §6. Далее музыка.
+## Открыто
+Нет BMW или аппаратного стенда. Пройденные модели и цифры в WORKLOG. В первую очередь сопоставить с реальными hello/status и наличием 0x202/0x1000351 именно у G01, затем отдельно проверить DDS2 в имеющейся пассивной записи. Отсутствие слота нельзя компенсировать догадкой о координатах. Звонки, счёт команд, 30 видимых FPS, поведение G30 #17, доступность DDS2, штатный HUD, установку и ACL автомобиля стенд не подтверждает. Не менять renderer ради теста.
 
-## 4 · 2026-12-17 · test/cluster-render-30fps · вход 0a93856fcbf122c4afa4fdbb4f94cafbd60a40ed
-Статика G’s Dash 0.116.1 / Music 0.25.1 через tarfile.extractfile. package/manifest.json:140/137 MediaPlayer, далее package/javascript/app.js:7 → gs_product_main.js. Dash music.js:80–96, Music gs_product_main.js:210–215 → car_player.js:36–40,149–161 watch currentItemMetadata/currentItemTime/playerState → feed → asPlayback. Dash manifest:188 body.Light, gs_product_main.js:868–900 IndicatorSteeringColumn → bc_button.js:3 BcButton/Stepper → cluster_source.js:3 выбор источника. kit/renderd.js:308 CCU центрального экрана. В полном поиске нет цепочки штатного правого колеса/окна KOMBI, совпадений 1000351 или HmiMediaState. Не копировал код.
-Гипотеза по описанию владельца — UI вернулся слишком рано. shared/hud.js _nativeList локальный status раз в 250 ms при активной теме, пропуск blocked, при подтверждении снимает свои слои до исчезновения + 1 s защиты от дребезга. Без стороннего cutout и без отправки команд. Убрал сырые metadata из логов, игнорирую прогресс другого трека. node bench/server.js затем node bench/media.js → off/m5/vector/highway OK, синтетический slot, A/B/C, быстрое повторное открытие и disconnect, /scene и /cuts. Откатов нет. На старом status без slot и для звонков надёжного признака нет, использовать Off. Bluetooth/CarPlay, G01, scroll/confirm/next/prev, физическая читаемость и число команд не эмулируются. Далее DDS2.
-
-## 5 · 2026-12-17 · test/cluster-render-30fps · вход f973a17b6fcc538861d674f37cc7e299e027edee
-Полный статический поиск Dash 0.116.1: package/javascript/kit/car.js:187 Vehicle2.statusCarSpeed2.speedVehicleCentreOfGravity, look_pixel2.js:124 игровое CRUISE, skin_core.js:103–111 геометрия. Не нашёл чтения уставки, статуса круиза и выбранной ступени. idrive7-apps apps/live_data/signals.js:139–141 использует DDS для передачи. x_call source/src/someip/someipBuilders.js вызывает buildProxy/init. Доступность сервиса на G01 не следует из каталога.
-До — shared/cruise.js эвристика принимала displayedValueSpeed и unknown active, старые поля освежались вместе. Теперь watch только DDS2:1 rs, kit/runtime/signals.js poll 5000 ms, отбрасывание опоздавшего getter, потеря availability сразу очищает, таймаут 10 s monotonic. OFF/null/unknown, неполное сообщение и stale скрываются, demo не подставляет 130. Отдельные поля XAD не используются. _token, _raw, _update без glide для колец. tools/gen_highway.py → highway.json cc_* / ccm_*; вместо графических bars надпись ACC 1–4. node bench/cruise.js и node bench/signals-order.js OK, numeric/string, 60 mph ↔ 96.56064, OFF, STANDBY, ACTIVE, OVERRIDE, SLD/HDC, stale и reconnect. Первые тёмные подписи осветлил в hud_themes.js и генераторе.
-node bench/fake-waze.js /tmp/wz и WAZE_STATUS=/tmp/wz/status.json WAZE_CTL=/tmp/wz/ctl.sock BENCH_HOST_LAYERS=1 node bench/server.js. POST /setting mapInTheme true, /signals mode manual values.cruise {set:60,mph:true,active:1} затем {set:60,mph:true,dist:4,state:"OVERRIDE"} и null. На /?only=1&clean=1&car=0 Chromium SwiftShader проверены 60 CRUISE ACTIVE MPH зелёный, ACC 4 OVERRIDE серый, пусто для OFF. Слева при hosted 1 и в центре без карты. Это модель карты и окна. Не доказано, что BMW даёт DDS2, нет AppManagement.js для финальной генерации ACL. Далее пакет и стресс.
-
+Краткий итог контрольного повтора Fast на Node 24 — M Dials 181 тик за 6 s вместо 152, p95 34.41 вместо 74.52 ms, 3 вместо 55 длинных интервалов. Chromium SwiftShader показывал только 1.27 компоновки canvas в секунду. На Node 8.16.2 прошли windows, media и m5 → Corsa → m5 с точным содержимым пакета. Цена опроса renderer — дополнительные записи на лёгких темах. Тестовый пакет и историю не публиковать в основном канале.
