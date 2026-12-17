@@ -14,6 +14,17 @@ const feed = (listShown, panelCase = '', ccm = 0, ms = 550, mediaTitle = 'A') =>
 async function keys() {
     return (await read('scene')).filter(l => l.visible && l.target === 'panel' && l.kind !== 'asset').map(l => l.key);
 }
+// Do not send an open event while the M Dials startup curtain is still up.
+async function readyDials() {
+    const start = Date.now();
+    while (Date.now() - start < 8000) {
+        const draw = (await read('scene')).filter(l => l.visible && l.target === 'panel' && l.kind !== 'asset');
+        if (draw.length > 5 && draw.every(l => l.state === 'shown' && l.opacity > 0 &&
+            l.color_mask !== 'none' && !(l.class === 'alert' && l.z === 99))) return draw.map(l => l.key);
+        await wait(100);
+    }
+    assert.fail('M Dials did not finish loading');
+}
 async function check(refs, ids) {
     assert.deepEqual(await keys(), refs);
     const cuts = await read('cuts');
@@ -26,13 +37,12 @@ async function check(refs, ids) {
 async function run() {
     await feed(false);
     await theme('m5');
-    const refs = await keys();
-    assert(refs.length > 5);
+    const refs = await readyDials();
     await feed(true);
     if (process.argv.includes('old')) {
         await check([], []);
         await feed(false,'',0,2600);
-        assert((await keys()).length > 5);
+        await readyDials();
         return;
     }
     await check(refs,[1]);
@@ -58,7 +68,7 @@ async function run() {
         await feed(true);
         await check([],[]);
         await feed(false,'',0,2750);
-        assert((await keys()).length > 5);
+        await readyDials();
         assert.deepEqual(await read('cuts'),[]);
         console.log(fault,'OK');
     }
