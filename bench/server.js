@@ -189,7 +189,20 @@ function log(level, text) {
 
 /* ---------- the fake cluster-render ---------- */
 
-let listShown = false;
+let listShown = false, panelCase = '';
+// Minimal format_status snapshot for the popup replay. No simulated BMW pixels.
+function panelSnapshot() {
+    if (APP_ID !== 'jitters_test' && !listShown && !panelCase) return '';
+    let text = listShown ? 'slot 0x202 status 2: 0x1000351 class 0 map ' + (panelCase === 'listParked' ? 3 : 1) + '\n' : '';
+    if (panelCase === 'unknown') return text;
+    text += 'target panel: slot 0x203 scene 0x10004f8 1920x720: ' + (panelCase === 'parked' ? 'parked' : 'shown') + '\n';
+    layers.forEach(l => {
+        if (l.target === 'panel' && l.kind !== 'asset' && l.kind !== 'font')
+            text += 'layer ' + l.ref + ' ' + l.kind + ' of ' + l.app + ' on panel, content z ' + l.z + ': ' + l.state + '\n';
+    });
+    if (panelCase === 'shared') text += 'layer 999 image of other on panel, content z 0: shown\n';
+    return text;
+}
 const cuts = new Map();
 const layers = new Map();   // key "conn:ref" -> layer
 let nextConn = 1;
@@ -357,6 +370,7 @@ const renderServer = net.createServer((sock) => {
         const l = layers.get(key);
         switch (m.op) {
             case 'cutout': {
+                if (panelCase === 'refuse' && m.id === 1 && m.w) return refuse('cutout', 0, 'limit');
                 const id = conn + ':' + m.target + ':' + (m.id || 0);
                 if (m.w && m.h) cuts.set(id, Object.assign({conn}, m));
                 else cuts.delete(id);
@@ -581,9 +595,10 @@ const renderServer = net.createServer((sock) => {
                 return;
             }
             case 'status':
+                if (panelCase === 'silent') return;
                 const conns = new Set(Array.from(layers.values()).map((l) => l.conn)).size;
                 const assets = layers.size - layerCount();
-                writeEv(sock, { ev: 'status', text: (listShown ? 'slot 0x202 status 2: 0x1000351 class 0 map 1\n' : '') + 'bench: ' + layerCount() + ' layers' + (assets ? ' and ' + assets + ' asset' + (assets > 1 ? 's' : '') : '') + ' on ' + conns + ' connection(s), layer cap ' + (layerCap || 'off') + ', ' + overCap() + ' over it, pixel memory ' + mib(pixelBytes()) + ' of ' + (PIXEL_BYTES ? mib(PIXEL_BYTES) : 'unlimited') });
+                writeEv(sock, { ev: 'status', text: panelSnapshot() + 'bench: ' + layerCount() + ' layers' + (assets ? ' and ' + assets + ' asset' + (assets > 1 ? 's' : '') : '') + ' on ' + conns + ' connection(s), layer cap ' + (layerCap || 'off') + ', ' + overCap() + ' over it, pixel memory ' + mib(pixelBytes()) + ' of ' + (PIXEL_BYTES ? mib(PIXEL_BYTES) : 'unlimited') });
                 return;
             case 'host': {
                 // PROTOCOL.md "Hosting from layers": only "into" (no scene files on the bench), the map only
@@ -825,6 +840,7 @@ const web = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url === '/signals') {
         const b = await body(req);
         listShown = !!(b.values && b.values.listShown);
+        panelCase = (b.values && b.values.panelCase) || '';
         signals = { t: 'signals', mode: b.mode === 'manual' ? 'manual' : 'demo', values: b.values || {} };
         if (child) child.send(signals);
         res.writeHead(204); return res.end();

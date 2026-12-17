@@ -736,7 +736,7 @@ class HudApp {
         // the screen shared with the other app (screen.js): stepping aside while the driver gave it to the other one
         this.screen = new Screen(this.target === 'panel' ? 'cluster' : 'hud', ctx.dataDir, this.log,
             () => !!(this.started && this.activeName && this.activeName !== 'off'), () => this._guard('screen', () => this._rebuild()),
-            () => this.scenesApart === true);
+            () => this.scenesApart === true, ctx.spec && ctx.spec.id === 'jitters_test');
         // cluster-render 0.5.1+ gives the panel its own scene id, so the cluster and the HUD can show at once; null until
         // its status says (sceneIdsOf), false while they share one (older versions, or a panel fallen back after the guard)
         this.scenesApart = null;
@@ -1069,6 +1069,8 @@ class HudApp {
             if (ci === 0) this.everReady = true;
         });
         c.on('disconnected', () => {
+            // Never replay a target-wide cut on a newly shared panel.
+            this._clearListCut();
             // Never replay a partial dial while the other sockets reconnect.
             if (this.widgets.size && this._layerRefs().some((r) => r.c === c)) {
                 this.buildTiming = null;
@@ -1127,12 +1129,14 @@ class HudApp {
         c.on('target', (name, state, holder, reason) => {
             if (name !== this.target) return;
             this.targetState = { state, holder, reason };
+            if (this.listCut && state !== 'shown') this._yieldList('target ' + state);
             this.log.info('target ' + name + tag + ' ' + state + (holder ? ' (holder ' + holder + ')' : '') + (reason ? ': ' + reason : ''));
             this._statusSoon();
         });
         c.on('refused', (op, ref, reason) => {
             const w = this._widgetOf(ci, ref);
             this.log.warn('refused ' + op + ' on ' + ref + tag + (w ? ' (' + w + ')' : '') + ': ' + reason);
+            if (op === 'cutout' && this.listCut) this._yieldList('cutout refused');
             const lookup = op === 'asset' && Array.from(this.atlases.values()).find((a) => a.alpina && a.c === c && a.ref === ref);
             if (lookup || op === 'bind' && Array.from(this.widgets.values()).some((x) => x.alpinaLookup && x.c === c && x.ref === ref)) {
                 if (lookup) lookup.neverCreated = true;
@@ -1227,6 +1231,7 @@ class HudApp {
         }), 60000);
         // Local renderer only. One outstanding sample with a bounded retry.
         if (this.target === 'panel') this.listTimer = setInterval(() => {
+            if (this.listCut && mono() - this.listSeen >= 2000) this._yieldList('status timeout');
             if (!this.client.ready || this.client.blocked || (!this.listOpen && (!this.activeName || this.activeName === 'off'))) return;
             if (this.listRequest && mono() - this.listRequest < 2000) return;
             this.listRequest = mono();
@@ -1358,6 +1363,7 @@ class HudApp {
         clearInterval(this.themeTimer);
         clearInterval(this.statusTimer);
         clearInterval(this.listTimer);
+        this._clearListCut();
         clearInterval(this.dmeTimer);
         clearInterval(this.claimTimer);
         clearTimeout(this.statusAskT);
@@ -1608,7 +1614,7 @@ class HudApp {
     /** The layout name to show now: per drive mode when that's on and known, else the plain setting. */
     _layoutName() {
         if (this.panelFault || this._stockWindow()) return 'off';
-        if (this.screen && this.screen.yielded) return 'off';
+        if (this.screen && (this.screen.regularOn || this.screen.yielded)) return 'off';
         if (this.claimBy) return 'off';
         if (this.vstate.hold()) return 'off';           // the switch-off guard (_vehKeep keeps what is up at 8)
         return this._chosenName();
@@ -1759,6 +1765,7 @@ class HudApp {
         const what = this.target === 'panel' ? 'cluster' : 'HUD';
         if (this.activeName === 'off' && this.vehHeld) return this.label + ' paused: the car is off or switching on / off (vehicle state ' + this.vstate.text() + '); it comes back when the car is on';
         if (this.activeName === 'off' && this.claimBy) return this.label + ' off: ' + this.claimBy.charAt(0).toUpperCase() + this.claimBy.slice(1) + ' has the HUD; it comes back when that app lets go';
+        if (this.screen.regularOn) return this.label + ' off: select Off in the regular cluster app';
         if (this.panelFault) return this.label + ' off: ' + this.panelFault + ' (select a theme to retry)';
         if (this.activeName === 'off' && this.screen.yielded) return this.label + ' off: ' + this.screen.otherName + ' has the screen, pick one here to take it back';
         if (this.activeName === 'off') return this.label + ' off' + mode + ": BMW's own " + what + ' shows';
@@ -1910,6 +1917,7 @@ class HudApp {
         if (this.restarting || !this.started) return false;
         const d = this.car.data();
         if (!d.demo && (!isNum(d.speed) || d.speed > 2)) return false;      // moving, or the speed is unknown
+        this._clearListCut();
         this.restarting = true;
         this.restartNote = '';
         this.log.info('restart cluster: dropping every layer, then resetting the cluster unit');
@@ -2660,6 +2668,9 @@ class HudApp {
     }
 
     _rebuild(reason) {
+        // Any change of layout invalidates the ownership check. Stay on BMW
+        // through this popup instead of opening a hole in the next layout.
+        this._clearListCut();
         this.buildAt = mono();
         this.rebuildLog = (this.rebuildLog || []).filter((r) => tnow() - r.t < 600000);
         this.rebuildLog.push({ t: tnow(), why: reason || 'settings / theme change' });
@@ -2701,17 +2712,61 @@ class HudApp {
     _nativeList(text) {
         const shown = /^slot 0x202 status [1-9]\d*:[^\n]*? 0x0*1000351 class \d+ map [12]\b/im.test(String(text));
         if (shown) this.listSeen = mono();
+        if (this.listCut && !this._listPanelOwned(text)) return this._yieldList('panel unavailable');
+        // The list was visible and is now parked. A transparent area cannot
+        // bring it back while BMW is not compositing that content.
+        if (this.listCut && !shown && /^slot 0x202 status [1-9]\d*:[^\n]*? 0x0*1000351 class \d+ map 3\b/im.test(text))
+            return this._yieldList('list parked');
         if (shown === !!this.listOpen || (!shown && mono() - this.listSeen < 1000)) return;
         this.listOpen = shown;
         this.log.info('BMW media list ' + (shown ? 'shown' : 'gone'));
-        // No verified rectangle. Step aside instead of punching through
-        // other apps with a guessed, target-wide cutout.
+        if (this.listCut) return this._clearListCut();
+        if (shown && this.ctx && this.ctx.spec.id === 'jitters_test' && this.activeName === 'm5') {
+            if (this._listPanelOwned(text)) {
+                // X3 G01 LCI, including the source header. Check Control owns id 0.
+                this.listCut = true;
+                this.client.cutout('panel', { x: 1200, y: 80, w: 656, h: 540 }, 1);
+                this.log.info('BMW list: requested right window');
+                return;
+            }
+            const state = /^target panel: [^\n]*?\d+x\d+: (\w+)/m.exec(text);
+            this.log.info('BMW list: full stock panel (target ' + (state ? state[1] : 'unknown') +
+                ', cutout ' + !!this.client.canCut + ')');
+        }
         this.restoringList = !shown;
         try { this._rebuild('BMW media list'); } finally { this.restoringList = false; }
     }
 
+    // cutout affects every client. Only request it for a complete panel
+    // with the exact set of M Dials layers in this renderer snapshot.
+    _listPanelOwned(text) {
+        if (!this.client.canCut || this.recovering || this.buildTiming || this.curtain ||
+            !/^target panel: slot 0x203 scene 0x[0-9a-f]+ 1920x720: shown\b/im.test(text)) return false;
+        const refs = this._layerRefs();
+        const counts = new Map();
+        refs.forEach(r => counts.set(r.c.app, (counts.get(r.c.app) || 0) + 1));
+        const rows = String(text).split('\n').filter(l => /^layer .* on panel,/.test(l));
+        return refs.length > 0 && refs.length === rows.length && rows.every(l => {
+            const m = /^layer \d+ \w+ of ([\w-]+) on panel,.*: (shown|hidden)\b/.exec(l);
+            if (!m || !counts.get(m[1])) return false;
+            counts.set(m[1], counts.get(m[1]) - 1);
+            return true;
+        });
+    }
+
+    _clearListCut() {
+        if (!this.listCut) return;
+        this.listCut = false;
+        this.client.cutout('panel', null, 1);
+    }
+
+    _yieldList(reason) {
+        this.log.info('BMW list: full stock panel (' + reason + ')');
+        this._rebuild('BMW media list');
+    }
+
     _stockWindow() {
-        return this.listOpen || (this.ccmOpen && !this.client.canCut);
+        return (this.listOpen && !this.listCut) || (this.ccmOpen && !this.client.canCut);
     }
 
     _cancelCurtain() {
@@ -2729,6 +2784,7 @@ class HudApp {
     _panelFailed(reason) {
         if (this.target !== 'panel' || this.panelFault || !this.started) return;
         this.buildTiming = null;
+        this._clearListCut();
         this.panelFault = reason;
         this.log.warn('Returning to BMW: ' + reason);
         // Closing releases even half-created resources whose refs the
@@ -2865,7 +2921,7 @@ class HudApp {
 
     _rebuildInner() {
         if (!this.client.ready || this.recovering) return; // the 'ready' handler calls us again
-        if (!this.panelFault && !this._stockWindow() && this._chosenName() !== 'off' && this._vehKeep()) return;
+        if (!this.screen.regularOn && !this.panelFault && !this._stockWindow() && this._chosenName() !== 'off' && this._vehKeep()) return;
         this.buildTiming = null;
         this._layerRefs().forEach((r) => r.c.drop(r.ref));
         this.placed = [];

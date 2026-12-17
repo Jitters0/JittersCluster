@@ -32,8 +32,8 @@ class Screen {
      * apart(): true when cluster-render gives the panel and the HUD their own scenes (0.5.1+), so both show at once:
      * then neither app steps aside (either app knowing is enough: it writes "apart" in its file).
      */
-    constructor(me, dataDir, log, isOn, onChange, apart) {
-        this.me = me;
+    constructor(me, dataDir, log, isOn, onChange, apart, testApp) {
+        this.me = testApp && me === 'cluster' ? 'jitters_test_z' : me;
         this.other = me === 'cluster' ? 'hud' : 'cluster';
         this.otherName = NAMES[this.other];
         this.dir = process.env.SCREEN_DIR || DIR;
