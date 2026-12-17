@@ -17,7 +17,11 @@ async function off() {
     assert.deepEqual(await read('/cuts'), []);
 }
 async function on(x = 1070, count = 1) {
-    const layers = await read('/scene');
+    let layers = await read('/scene');
+    for (let n = 0; n < 30 && (layers.length !== count || layers.some(l => l.pending)); n++) {
+        await wait(50);
+        layers = await read('/scene');
+    }
     assert.equal(layers.length, count);
     const l = layers.find(layer => layer.x === x);
     assert(l);
@@ -73,8 +77,12 @@ async function run() {
     await button('left');
     const left = await on(40);
     await checkMarks(left);
-    await feed({ speed: 0, listShown: true });
-    assert.equal((await on(40)).key, left.key);
+    for (const panelCase of ['parked', 'unknown', 'shown']) {
+        await post('/signals', { mode: 'manual', values: {speed: 0, listShown: true, panelCase} }, 550);
+        assert.equal((await on(40)).key, left.key);
+    }
+    await button(false);
+    await off();
     await button('both');
     if (process.argv.includes('partial')) return off();
     const pair = [await on(40, 2), await on(1070, 2)];

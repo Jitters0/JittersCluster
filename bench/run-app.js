@@ -70,6 +70,7 @@ Module._load = function (req) {
 let status = '';
 const text = ui.text;
 ui.text = (n, t, row, cell) => {
+    if (spec.id === 'jitters_grid' && (n === 'PHOTO' || n === 'EVENTS')) console.log(n, t);
     if (n === 'STATUS' && !row) { status = String(t); send({ t: 'status', s: status }); }
     return text(n, t, row, cell);
 };

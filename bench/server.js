@@ -195,6 +195,7 @@ function panelSnapshot() {
     if (APP_ID !== 'jitters_test' && !listShown && !panelCase) return '';
     let text = listShown ? 'slot 0x202 status 2: 0x1000351 class 0 map ' + (panelCase === 'listParked' ? 3 : 1) + '\n' : '';
     if (panelCase === 'unknown') return text;
+    text += 'slot 0x203 status 2: 0x10004f8 class 0 map ' + (panelCase === 'parked' ? 3 : 1) + '\n';
     text += 'target panel: slot 0x203 scene 0x10004f8 1920x720: ' + (panelCase === 'parked' ? 'parked' : 'shown') + '\n';
     layers.forEach(l => {
         if (l.target === 'panel' && l.kind !== 'asset' && l.kind !== 'font')
