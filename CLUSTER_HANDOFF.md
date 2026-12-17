@@ -1,7 +1,8 @@
-Прочитай начало CLUSTER_IMPROVEMENT_PLAN.md и §16 CLUSTER_WORKLOG.md.
-Запусти git status -sb && git log -3 --oneline, затем воспроизведи bench/grid.js по инструкции ниже.
-Начни с привязки фото правой шкалы к apps/jitters_grid/grid.js grid() и сверь shared/hud.js _nativeList().
+Прочитай начало CLUSTER_IMPROVEMENT_PLAN.md и §17 CLUSTER_WORKLOG.md.
+Запусти git status -sb && git log -3 --oneline, затем python3 ../.cluster-research/fit.py при наличии локальной оцифровки.
+Начни в shared/hud.js _nativeList с проверки target и владельцев panel. Геометрия X3 x1200 y80 w656 h540, одновременность сцен на машине неизвестна.
 
+Фото получены. §16 и команды Grid ниже только для воспроизведения калибровки. Не публиковать личные материалы.
 ## Статус
 Только test/native-media-windows. Не трогать main, базовую 1.3.19, FPS, круиз, renderer и штатный канал MGU Store. База 8a354fa4ca9bec05ff62cb93f607034153508382. Проверенная реализация [6711cb42c8af1983e30f51f14580991953b0e7d4](https://github.com/Jitters0/JittersCluster/tree/6711cb42c8af1983e30f51f14580991953b0e7d4), Jitters Grid 1.0.0 / jitters_grid / JCG1. Отдельное приложение без автозапуска. Один слой RGBA на panel, только при нулевой скорости и ручном нажатии. Само положение P не читается. Запрос скорости каждые 2 с, пока запущено приложение. После фото утилиту можно удалить. USB содержит только Grid. SHA256 и результаты в §16. Не устанавливать автоматически.
 
