@@ -389,3 +389,21 @@ awk '($1>100||$2>100)&&$3>200{print NR-1,$0}' rows
 ## 26. 2026-12-17 · test/runtime-cleanup · 3dac0933da2e4173772b4b84aecd9c5de82b6648
 Гипотеза — отложенный поиск полей мешает cadence. Восстановлены документы и тесты Cruise из b693ba9. git archive HEAD в чистый каталог, ln -s "$R/inputs/oap-sdk" oap-sdk, export MGU_SOMEIP_CATALOG="$R/inputs/1-someip-interfaces.json", python3 kit/tools/build.py jitters_cluster && python3 kit/tools/build.py jitters_cruise && node bench/cruise.js && node bench/signals-order.js — OK. ESLint 8.57.1 (bash "$R/lint", shared/*.js kit/runtime/*.js apps/*/*.js) выявил 7 неиспользуемых символов.
 [Таймер](https://github.com/Jitters0/JittersCluster/blob/3dac0933da2e4173772b4b84aecd9c5de82b6648/shared/hud.js#L1020) вызывает timeInterfaces, cruiseInterfaces и при отсутствии данных probe и dump. "$R/node8" "$R/cost.js" (по порядку эти 4 вызова, info считает байты) 5 раз 613–1027 мс, 3175 сообщений по сумме 245251 байт. Новый bench/catalog-fixture.js подставляет каталог только в bench. SECONDS_PER_THEME=30 bash ../run-audit 19032 before-audit replay m5 — 6 чтений, gap p50/p95/p99/max 32.999/34.460/40.403/934.435 мс. BENCH_NODE="$R/node8" node bench/startup.js dist/jitters_cluster m5 5 — both 632/487/546/572/561 мс. Видимый FPS неизвестен. Первый общий replay остановлен из-за safe_start (Alpina → Minimal), повторить с session.json {"starts":1}. База установлена, дальше убрать поиск из runtime и перепроверить.
+
+## 27. 2026-12-17 · test/runtime-cleanup · 3dac093 → fd0c3c1
+Гипотеза §26 проверена. [HudApp](https://github.com/Jitters0/JittersCluster/blob/fd0c3c1e356d40a6d757b8ec3eaab7e32aba34cd/shared/hud.js#L1018) сохраняет подписки без таймера каталога. Удалены неиспользуемые Cartime.available, Cruise.heard, kindsOf, переменные HudApp, z_hud и sheet, повтор MEDIA_INST. z_hud использует общие calibration, sun и Runs, совпадение кроме заголовков проверено diff, авторство сохранено. Из app.json убраны 4 модуля. node tools/timeprobe.js "$MGU_SOMEIP_CATALOG" | wc -l даёт 3174 строки без метки локальных часов, один разбор. [Time](https://github.com/Jitters0/JittersCluster/blob/fd0c3c1e356d40a6d757b8ec3eaab7e32aba34cd/shared/page.js#L902) включает cartime. [Cruise](https://github.com/Jitters0/JittersCluster/blob/fd0c3c1e356d40a6d757b8ec3eaab7e32aba34cd/apps/jitters_cruise/sources.js#L63) разделяет compact/detail, пропускает повторные подписи и ошибку чтения прежней ревизии.
+Команды сборки и тестов в начале HANDOFF. ESLint 7 → 0, 114 JS прошли Node 8 --check, обе сборки OK. bench/runtime-cleanup.js сначала упал на необязательном HUD nav. Проверены layouts, ни один nav не использует. Оставил поддержку внешнего HUD и тест на появление nav в комплекте. Проверены 57 модулей и фильтры, тесты motion, signals-order, cruise, 8 полей каталога и cruise-sources (ускоренно и 40 с, в том числе поздний отказ и отсутствие getter) OK. windows и media OK, включая 500 циклов и reconnect. Startup both 614/527/545/512/513 мс, медиана 561 → 527, те же 26 слоёв, 8147840 байт, pending 0. Один TGZ JittersCluster 20175931 → 20168987 байт.
+
+Два прогона M Dials по 30 с в порядке до/после, после/до. Отдельно 5 тем по 6 с после 3 с прогрева со вторым запуском. Замер JS, интервалы в мс p50/p95/p99/max, длинный >50. Результаты относятся к активной части, не загрузке и смене тем.
+
+|Сценарий|До|После|>50 до → после|
+|---|---|---|---|
+|m5 30|32.999/34.46/40.403/934.435|32.998/34.618/40.558/80.265|2 → 4|
+|m5 repeat|33.003/35.234/51.25/1129.184|32.999/34.644/38.442/63.486|9 → 2|
+|m5 5|33.012/34.143/35.438/40.209|32.996/35.132/44.363/64.085|0 → 1|
+|alpina 5|32.997/34.307/37.214/54.678|33/34.181/39.988/41.047|1 → 0|
+|highway 5|33.006/34.816/39.72/41.15|32.981/34.827/47.239/78.656|0 → 1|
+|vector 5|32.999/34.202/37.084/37.55|33.003/34.309/36.056/57.935|0 → 1|
+|z_corsa 5|50.826/52.478/53.505/53.873|50.925/52.7/57.476/57.759|109 → 114|
+
+В каждой паре 6 → 0 чтений, основной выброс через ~25 с исчез. В первом прогоне стало больше небольших задержек, при смене Vector на новой сборке отмечено 212 мс вне окна замера. Zeiger Corsa сохраняет интервал около 51 мс. Не менять cadence ради метрик. Цель аудита выполнена, на BMW не проверено. Дальше при необходимости отдельно измерить переходы в bench/replay.js, физический вывод и доступность DCC остаются неизвестными. main не менять.

@@ -1,6 +1,50 @@
-Прочитай §26 WORKLOG и план аудита.
-Запусти git status -sb и git log -3 --oneline.
-Начни с shared/hud.js:1020, ветка test/runtime-cleanup, проверенная база 3dac0933da2e4173772b4b84aecd9c5de82b6648. Не менять main. Команды в §26.
+Прочитай §27 CLUSTER_WORKLOG.md и раздел аудита CLUSTER_IMPROVEMENT_PLAN.md.
+Запусти git status -sb && git log -3 --oneline, затем команды ниже.
+Начни с bench/replay.js run() и bench/gaps.js для повторения замеров. В Highway по-прежнему нужен реальный источник. Не менять main.
+
+test/runtime-cleanup от 3dac0933da2e4173772b4b84aecd9c5de82b6648. Проверенный код fd0c3c1e356d40a6d757b8ec3eaab7e32aba34cd. Версии 1.3.19 и 1.0.0 не повышались, это проверка ветки. SDK x_call 4.25.3 и каталог 0.1.0 из §0/25 вне репозитория. Host Node 24, приложение Node 8.16.2. Собрать в пустой директории.
+
+```bash
+set -e
+R="$(cd ../.cluster-research && pwd)"
+D=$(mktemp -d "$R/audit.XXXXXX")
+git archive fd0c3c1 | tar -x -C "$D"
+cd "$D"
+ln -s "$R/inputs/oap-sdk" oap-sdk
+export MGU_SOMEIP_CATALOG="$R/inputs/1-someip-interfaces.json" BENCH_NODE="$R/node8"
+python3 kit/tools/build.py jitters_cluster
+python3 kit/tools/build.py jitters_cruise
+node bench/cruise.js && node bench/signals-order.js && node bench/motion.js
+"$BENCH_NODE" bench/runtime-cleanup.js
+python3 bench/cruise-catalog.py "$MGU_SOMEIP_CATALOG" dist/jitters_cruise/source/manifest.json
+BENCH_DATA=$(mktemp -d) "$BENCH_NODE" bench/cruise-sources.js
+BENCH_DATA=$(mktemp -d) "$BENCH_NODE" bench/cruise-sources.js real
+find dist/*/source/javascript -name '*.js' -print0 | xargs -0 -P4 -n1 "$BENCH_NODE" --check
+node bench/startup.js dist/jitters_cluster m5 5
+export BENCH_CATALOG="$MGU_SOMEIP_CATALOG" BENCH_STAGE="$PWD/dist/jitters_cluster"
+# Для исходной базы собрать f5fe10d и повторить блок ниже.
+run_cluster_case() (
+    export BENCH_DATA=$(mktemp -d) BENCH_PORT=19032
+    export BENCH_TRACE="$BENCH_DATA/trace" SCREEN_DIR="$BENCH_DATA"
+    if test "$1" != m5; then echo '{"starts":1}' > "$BENCH_DATA/session.json"; fi
+    NODE_OPTIONS="--require $PWD/bench/catalog-fixture.js" node bench/server.js > "$BENCH_DATA/server.log" 2>&1 &
+    pid=$!
+    trap 'kill "$pid"' EXIT
+    sleep 2
+    case "$1" in
+      m5) SECONDS_PER_THEME=30 node bench/replay.js "$BENCH_TRACE" m5 ;;
+      five) node bench/replay.js "$BENCH_TRACE" ;;
+      *) node "bench/$1.js" ;;
+    esac
+    grep -c 'bench catalog read' "$BENCH_DATA/server.log" || true
+)
+run_cluster_case m5
+run_cluster_case five
+run_cluster_case windows
+run_cluster_case media
+```
+
+Штатное скрытие при выборе музыки сохранено. Физический FPS и выдача DCC неизвестны. Не путать отсутствие выборки с OFF. Следующий шаг по круизу при наличии фото Done — apps/jitters_cruise/sources.js describe(). Исторические команды ниже не использовать для текущей сборки.
 
 ### История Cruise
 Прочитай §25 CLUSTER_WORKLOG.md и начало CLUSTER_IMPROVEMENT_PLAN.md.
