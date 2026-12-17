@@ -1,3 +1,11 @@
+# Jitters TEST - do not install
+
+> **Тестовая сборка, не устанавливать.** Это не обычное приложение: на нём владелец проверяет изменения до выпуска в JittersCluster. Ставьте **JittersCluster**.
+>
+> **Test build, do not install.** Used only by the developer to try changes before they go into JittersCluster. Install **JittersCluster** instead. It installs next to JittersCluster under its own id (`jitters_test`), does not start by itself and starts with the theme Off; if it is installed, pick Off in JittersCluster before choosing a theme here.
+
+The rest of this file is JittersCluster's own README, kept as it is for reference.
+
 # JittersCluster
 
 <img src="icon.png" width="72" align="left" alt="JittersCluster icon">

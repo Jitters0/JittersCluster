@@ -2,6 +2,11 @@
 
 Newest first. Dates are when the build was pushed.
 
+## Dec 17 2026 (Jitters TEST 1.3.22, test app — do not install)
+
+- **New in the Store list: Jitters TEST - do not install** (`apps/jitters_test`). The owner's test build for checking changes before they reach JittersCluster; regular users should not install it. JittersCluster itself stays at 1.3.18 and is not updated by this change.
+- What the test build tries: M Dials shows its scales and needles together; the centre-screen page no longer holds up the cluster (software frames drawn in slices, layouts not re-read on every page frame, logs written in the background); swelling scale numbers are cached. Gaps over 100 ms in the cluster updates are logged with what caused them. Checked on the bench only. Details: CLUSTER_WORKLOG.md.
+
 ## Dec 15 2026 (JittersCluster 1.3.17)
 
 - **Highway:** reads the cruise set speed, state and ACC distance from the cluster's `DisplayDataServer2` signal. The Cruise log shows the received values for comparison with the BMW display. Checked with simulated signals.

@@ -43,6 +43,8 @@ JittersCluster перерисовывает всю приборку (1920x720) �
 3. Поставьте **JittersCluster**. Store собирает его прямо на машине из этого репозитория (`mgu-repo.json`) и обновляет, когда растёт `version` в `apps/jitters_cluster/app.json`.
 4. Откройте **JittersCluster** из меню приложений и выберите тему на вкладке Themes.
 
+**Jitters TEST — не устанавливайте.** В том же списке Store есть второе приложение, **Jitters TEST - do not install** (`apps/jitters_test`). Это тестовая сборка владельца для проверки изменений до выпуска, а не замена JittersCluster.
+
 **Если у вас стоит Cluster Themes или KurdBimmer Themes**, удалите их или выберите в них Off: два приложения, рисующие приборку одновременно, мешают друг другу. Настройки JittersCluster начинаются с чистого листа (у него свой id, `jitters_cluster`).
 
 **С флешки (без интернета):** на компьютере с Node 18+:
