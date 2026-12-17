@@ -118,13 +118,13 @@ setInterval(() => {
     if (manual.cruise !== undefined) {
         const cruise = manual.cruise;
         hu.feed('de.bmw.infotainment.displaydata.DisplayDataServer2', 'functionalLibraryData', {
-            speed: { unitFirstSpeed: 1 },
+            speed: { unitFirstSpeed: cruise && cruise.mph ? 2 : 1 },
             ldmSetSpeed: {
                 ldmSetSpeedValue: cruise ? Math.round(num2(cruise.set, 130)) : 0,
                 ldmSetSpeedColour: cruise ? (cruise.active ? 1 : 2) : 0,
             },
             ldmIconId: cruise ? (cruise.dist ? 5 : 3) : 0,
-            ldmIconState: cruise ? (cruise.active ? 2 : 1) : 0,
+            ldmIconState: cruise ? (cruise.state || (cruise.active ? 2 : 1)) : 0,
             ldmAccBars: cruise ? num2(cruise.dist, 0) : 0,
         });
     }

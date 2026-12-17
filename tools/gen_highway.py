@@ -43,16 +43,17 @@ def ring(id, x, y, size, signal, color, **kw):
 
 
 def cruise(prefix, rx, ry, size, wx, toggle):
-    """Ring at (rx, ry), the set speed in it, CRUISE and SET / PAUSED to its right from x wx."""
+    """Ring at (rx, ry), the set speed in it, mode, state and unit to its right from x wx."""
     set_font = 'hw_set'
     return [
         ring(prefix + 'ring_on', rx, ry, size, 'cruiseOn', 'arc', toggle=toggle),
         ring(prefix + 'ring_paused', rx, ry, size, 'cruisePause', 'paused', toggle=toggle),
         text(prefix + 'set', rx, ry + (size - cell(set_font)) // 2, size, '{{cruiseSet}}', set_font,
              colorBy='cruise', toggle=toggle),
-        text(prefix + 'word', wx, ry + size // 2 - cell('hw_word') - 2, 170, '{{cruiseWord}}', 'hw_word', 'arc', 'left',
+        text(prefix + 'word', wx, ry + size // 2 - cell('hw_word') - 18, 136, '{{cruiseWord}}', 'hw_word', 'arc', 'left',
              colorBy='cruise', toggle=toggle),
-        text(prefix + 'state', wx, ry + size // 2 + 6, 170, '{{cruiseState}}', 'unit', 'dim', 'left', toggle=toggle),
+        text(prefix + 'unit', wx, ry + size // 2 + 19, 136, '{{cruiseUnit}}', 'unit', 'fg', 'left', toggle=toggle),
+        text(prefix + 'state', wx, ry + size // 2 - 18, 136, '{{cruiseState}}', 'unit', 'fg', 'left', toggle=toggle),
     ]
 
 

@@ -198,7 +198,7 @@ const THEMES = {
         rev: { from: [47, 211, 138], to: [47, 211, 138] },
         bg: [0, 0, 0, 255], panel: [0, 0, 0, 255], line: [40, 42, 46, 255], head: [125, 138, 150, 255],
         ink: [244, 244, 244, 255], accent: [47, 211, 138, 255], well: [0, 0, 0, 255], rule: [40, 42, 46, 255],
-        hot: [255, 66, 54, 255], paused: [92, 100, 108, 255],
+        hot: [255, 66, 54, 255], paused: [184, 192, 202, 255],
     },
     // Dyno (layout dyno.json, Nov 8 2026): readout tiles in BMW M's colours: near-black tiles with an M light-blue
     // strip, bars light blue -> dark blue -> red (bar1, bar2, hot), a tile goes M red (warn) over its warning limit

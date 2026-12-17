@@ -300,8 +300,8 @@
  * {{runLabel}} (0-60 MPH, 0-100 KM/H): runs.js. {{warm}}: WARMING UP while the oil is under 80 C, then ENGINE WARM.
  * {{badge}}: the model picked on the Badge tab (badges.js), "BMW X3 M40i" with the lettering on, '' for none.
  * Cruise control (cruise.js, not yet confirmed on a car; '' / 0 while it is off or the car sends nothing): {{cruiseSet}} (the set
- * speed in the display unit), {{cruiseWord}} (CRUISE), {{cruiseState}} (SET while it holds the speed, PAUSED while set but not
- * holding); signals "cruiseOn" / "cruisePause" (1 or 0) for an arc or meter.
+ * speed in the display unit), {{cruiseWord}} (CRUISE), {{cruiseState}} (ACTIVE, OVERRIDE or STANDBY,
+ * with {{cruiseUnit}}); signals "cruiseOn" / "cruisePause" (1 or 0) for an arc or meter.
  * Warnings: a text showing oil, coolant or boost (a {{oil}} / {{coolant}} / {{boost}} token, or a readout slot with that
  * sensor) flashes in the shift red while the value is over "warnOil" / "warnCoolant" (C) / "warnBoost" (bar); 0 = off.
  * Shift-light test (testShift(), the page's Alerts tab): for about 4 s the rpm every widget sees climbs from 1500 to just
@@ -2505,10 +2505,14 @@ class HudApp {
                 return base + (this.driveVariant === 'plus' ? ' PLUS' : this.driveVariant === 'individual' ? ' INDIVIDUAL' : '');
             }
             // the cruise control (cruise.js), '' while it is off or nothing came from the car: its set speed in the
-            // display unit, CRUISE, and SET (holding) or PAUSED (set, not holding)
-            case 'cruiseSet': { const c = this._cruiseNow(); return c ? String(Math.round(us ? c.set * 0.621371 : c.set)) : ''; }
-            case 'cruiseWord': return this._cruiseNow() ? 'CRUISE' : '';
-            case 'cruiseState': { const c = this._cruiseNow(); return c ? (c.active ? 'SET' : 'PAUSED') : ''; }
+            // display unit, mode and DDS2 state
+            case 'cruiseSet': { const c = this._cruiseNow(); return c ? String(Math.round(us ? c.set / 1.609344 : c.set)) : ''; }
+            case 'cruiseWord': {
+                const c = this._cruiseNow();
+                return !c ? '' : !c.acc ? 'CRUISE' : c.dist ? 'ACC ' + c.dist : 'ACC';
+            }
+            case 'cruiseUnit': return this._cruiseNow() ? (us ? 'MPH' : 'KM/H') : '';
+            case 'cruiseState': { const c = this._cruiseNow(); return c ? c.state : ''; }
             case 'gear': {
                 const d = this.car.data();
                 if (d.stage === 'P' || d.stage === 'R' || d.stage === 'N') return d.stage;
@@ -2535,7 +2539,7 @@ class HudApp {
     /** The cruise control now (cruise.js), subscribing to it the first time: { active, set (km/h), dist } or null. */
     _cruiseNow() {
         if (!this.cruiseWatched) { this.cruiseWatched = true; this._guard('cruise watch', () => this.cruise.watch()); }
-        return this.cruise.now(!!this.car.data().demo);
+        return this.cruise.now();
     }
 
     /** The fuel tank's size in litres: the "tankLitres" setting, else config.tankLitres (the car sends litres only). */
@@ -4698,7 +4702,7 @@ class HudApp {
         } else if (w.type === 'nav') this._navUpdate(x, now, force);
         else if (w.type === 'garland') this._garlandTick(x, now);
         else if (w.type === 'text') {
-            if (!force && now - x.lastPaint < (w.rate || TEXT_MS)) return;
+            if (!force && now - x.lastPaint < (w.rate || TEXT_MS) && !/^ccm?_/.test(w.id)) return;
             let s = (w.navHide && this.navShown) || smartTemps.hidden(this, w) || !this._shownNow(w) ? '' : this._resolve(w.text);   // nav turn showing / "showWhen"
             // "titleCase": SPORT PLUS -> Sport Plus (the M Dials' setup labels, as the M5's)
             if (w.titleCase) s = s.toLowerCase().replace(/(^|[\s/])([a-z])/g, (m, a, b) => a + b.toUpperCase());
@@ -4899,7 +4903,7 @@ class HudApp {
             const key = q + '|' + pk;
             if (!force && key === x.last) return;
             x.last = key;
-            this._su(x, 'u_value', [q]);
+            this._su(x, 'u_value', [q], sig === 'cruiseOn' || sig === 'cruisePause');
             if (w.peak) x.c.uniform(x.ref, 'u_peak', [pk > q ? pk : -1]);
         } else if (w.type === 'sdash') {
             const us = this.setting('units') === 'us';
