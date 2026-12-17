@@ -26,7 +26,7 @@ export BENCH_NODE=$R/node8 BENCH_STAGE=$work/dist/jitters_test
 node bench/startup.js dist/jitters_test m5 5
 BENCH_UNITS=metric node bench/startup.js dist/jitters_test m5 3
 BENCH_NEEDLE_MS=3000 node bench/startup.js dist/jitters_test m5 1
-node bench/coexist.js && node bench/gallery.js && node bench/motion.js && node bench/cruise.js && node bench/signals-order.js
+node bench/gallery.js && node bench/motion.js && node bench/cruise.js && node bench/signals-order.js
 node tools/shader_budget.js --all
 BENCH_TRACE=$work/ticks BENCH_DATA=$(mktemp -d) SCREEN_DIR=$(mktemp -d) node bench/server.js
 ```
