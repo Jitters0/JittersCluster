@@ -15,3 +15,7 @@
 - [renderer 0.9.7](https://github.com/robertnisipeanu/idrive-apps/blob/3572d196f8611b1d7f7c93e852e3ca80c15d8546/native/cluster-render/cluster-render.conf#L85) README.md:83–95 map 0x100 1088×480 scene 0x010004f0, panel 0x203 1920×720 0x010004f8 fallback 0x01000400 общий с HUD. HUD 0x323 800×480 auto → 0x373 480×240 после 10 s при отсутствии основного. Это слоты/сцены, не CAN/SOME/IP. src/unit_idrive7.cpp:155 poll → service.cpp:117 after_poll → compositor.cpp:2365 slots.want с contend, :2863 flush → dcsm2_link.cpp:61 VSOMEIP. PROTOCOL.md:1151 parked за stock ≠ shown. Не обходить locks / contend. conf:388–412,451 30 Hz, общий upload 5500→2000 KB/s шаг 500, burst 250 ms, watchdog 1.2 s при компиляции. cutout только hello capability. Bench hello синтетический, не измеряет DCSM.
 - Этап 1. Далее shared/hud.js _rebuildInner — fail safely on partial scenes
 - Этап 2. Далее shared/page.js render + HudApp._tick — reduce work per frame
+
+### Изменения по замерам
+Оставить M Dials отдельные baked детали, вместо нового 1920×660 RGBA (двойной буфер ещё 9.67 MiB). Приоритет у тика. shared/page.js start ограничивает повтор галереи, kick инвалидирует сразу, shared/hud.js _tick группирует записи, _update не копит замещаемые показания. На M Dials spd/spd_n путь e36.nextPath без coast, rev/rev_n без prediction. При сбросе снять и кэш replay.
+- Этап 3. Далее shared/hud.js _wireClientEvents — verify native list visibility

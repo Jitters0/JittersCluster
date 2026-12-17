@@ -1,9 +1,9 @@
 Прочитай CLUSTER_IMPROVEMENT_PLAN.md и последнюю секцию CLUSTER_WORKLOG.md.
 Запусти git status --short && git log -3 и node bench/server.js (localhost:8078).
-Начни здесь — shared/page.js render + HudApp._tick — reduce work per frame
+Начни здесь — shared/hud.js _wireClientEvents — verify native list visibility
 
 test/cluster-render-30fps от 5683ba6e756f36d63404d714bf66eda8ad2b2d43. Main не трогать.
-Проверенная реализация на момент записи 4b082c2b70d5f1aa5fe9daac32191ef58d984c24. Этап 2. Источники и сверка вложений по SHA-256 в §0. Вне клона ../.cluster-research/inputs. Для bench достаточно stub, для пакета только SDK x_call.
+Проверенная реализация на момент записи db359840aeca22eb52e7c929a6617896845c01a9. Этап 3. Источники и сверка вложений по SHA-256 в §0. Вне клона ../.cluster-research/inputs. Для bench достаточно stub, для пакета только SDK x_call.
 Результаты, команды и открытые ограничения по этапам ниже. Аппаратной связи нет.
 ## 0 · 2026-12-17 · test/cluster-render-30fps · вход 5683ba6e756f36d63404d714bf66eda8ad2b2d43
 Гипотеза — достаточно штатного bench. git clone https://github.com/Jitters0/JittersCluster.git JittersCluster, git remote -v origin тот же HTTPS fetch/push, git status --short пуст, origin/HEAD main 1.3.18, git switch -c test/cluster-render-30fps. node bench/server.js (Node 24.22.3), curl localhost:8078/ и /scene → HTML, panel 1920x660, dist/jitters_cluster@1.3.18.tgz с BENCH_STUB, не распространять. node tools/shader_budget.js --all → exit 0. Базовый запуск пройден. Откатов нет.
@@ -25,4 +25,9 @@ m5 {"ticks":182,"ms":[1.427,3.754,5.583,6.776],"gap":[33.026,34.348,34.939,46.80
 ## 2 · 2026-12-17 · test/cluster-render-30fps · вход 4b082c2b70d5f1aa5fe9daac32191ef58d984c24
 Гипотеза — частичная загрузка оставляет маску. BENCH_PIXEL_MIB=4 node bench/server.js с m5, curl localhost:8078/scene до → 20 объектов при отказах. Первую попытку drop заменил закрытием своих соединений (отказанные refs давали no such layer). После → [], без цикла. shared/hud.js _panelFailed, _cancelCurtain, _wireClientEvents, _stockWindow, app.json keepStrip по умолчанию. Сброс частичной сцены при disconnect, новая после ready. При выборе Off отменяется pending. Не дублируем целую сцену при 11/16 MiB, loader до settle только при переходе, нет гарантии непрерывного физического кадра. Zeiger сохраняет собственный hold (_rebuildInner).
 node bench/windows.js low с лимитом 4, node bench/windows.js new на обычном и node bench/windows.js old с BENCH_RENDERER=old → три OK (первый shell wrapper без export R повторён с корректным путём). Быстрая смена, нет видимых слоёв вне panel/ниже y660 в M Dials, Off, CCM 123 через run-app, /cuts из bench/server.js, drop-sockets, восстановление. Cutout проверен по протоколу, не графически. Физические HUD, карта и watchdog неизвестны. Далее pacing.
+
+## 3 · 2026-12-17 · test/cluster-render-30fps · вход db359840aeca22eb52e7c929a6617896845c01a9
+Гипотеза §1 подтверждена A/B. BENCH_TRACE=/tmp/ticks BENCH_FAKE_RESET=accepted node bench/server.js, keepStrip false как в §1, node bench/replay.js /tmp/ticks m5 после группировки + gallery:
+m5 {"ticks":179,"ms":[1.41,3.206,5.739,8.365],"gap":[33.009,34.653,65.055,87.319],"long":2,"msg":7.5,"writes":2.87,"Bps":467829,"flushHz":86,"peak":73653,"rssMiB":127,"events":[108,23,2,9],"layers":31}
+Затем ограничен путь M Dials и устранена утечка. node bench/motion.js на dist после сборки — OK. На 0→1→0.15→0.8, паузе и развороте максимум шага raw 1, JS 0.47143 за 33 ms, _su ключи в границах и snap убирает animation. _smoothRpm обратное время, unknown, 10000 blocked updates, 1000 замен frame → один pending и id 1000 после pump, status не потерян, uncork даже при throw. Без новых потоков и без изменения глобального пресета. bench POST /signals manual speed 0 rpm 800, через 2 s POST /restart-cluster ТОЛЬКО c fake accepted, через 26 s status. До 25 слоёв + 12 assets 13.5 MiB, после restartCluster clear replay 25 + 6 11.0 MiB. Нет реального reset. Не добавлял кэш фона. Границы — Node stream, отсутствие физического FPS, повтор пяти тем в §6. Далее музыка.
 
