@@ -173,7 +173,10 @@ process.on('message', (m) => {
         // and, over 5 km/h, take it for a moving car (Demo data On gives way to a moving car)
         if (mode !== 'manual') hu.feed('de.bmw.infotainment.vehicle.Vehicle2', 'statusCarSpeed2', { speedVehicleCentreOfGravity: 0 });
         if (settings.item('demo') && settings.get('demo') !== want) press('demo', want);
-    } else if (m.t === 'grid' && spec.id === 'jitters_grid') ui.comp(m.show ? 'SHOW_GRID' : 'HIDE_GRID').emit('action', {});
+    } else if (m.t === 'grid' && spec.id === 'jitters_grid') {
+        const button = m.show === 'both' ? 'SHOW_BOTH' : m.show === 'left' ? 'SHOW_LEFT' : m.show ? 'SHOW_GRID' : 'HIDE_GRID';
+        ui.comp(button).emit('action', {});
+    }
     else if (m.t === 'set') press(m.key, m.value);
     else if (m.t === 'drive') drive = m.value;
     else if (m.t === 'shiftTest' && hud) hud.testShift();

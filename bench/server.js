@@ -850,7 +850,7 @@ const web = http.createServer(async (req, res) => {
     }
     if (req.method === 'POST' && url === '/grid' && APP_ID === 'jitters_grid') {
         const b = await body(req);
-        if (!child || typeof b.show !== 'boolean') { res.writeHead(400); return res.end(); }
+        if (!child || ![true, false, 'left', 'both'].includes(b.show)) { res.writeHead(400); return res.end(); }
         child.send({ t: 'grid', show: b.show });
         res.writeHead(204); return res.end();
     }

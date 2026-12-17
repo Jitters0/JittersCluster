@@ -16,10 +16,11 @@ async function off() {
     assert.deepEqual(await read('/scene'), []);
     assert.deepEqual(await read('/cuts'), []);
 }
-async function on() {
+async function on(x = 1070, count = 1) {
     const layers = await read('/scene');
-    assert.equal(layers.length, 1);
-    const l = layers[0];
+    assert.equal(layers.length, count);
+    const l = layers.find(layer => layer.x === x);
+    assert(l);
     assert.deepEqual([l.app, l.target, l.kind, l.exclusive, l.state, l.pending],
         ['jitters_grid', 'panel', 'image', 0, 'shown', false]);
     assert.deepEqual(await read('/cuts'), []);
@@ -27,6 +28,7 @@ async function on() {
 }
 async function checkMarks(l) {
     const { x, y, w, h } = l;
+    const left = x === 40;
     const r = await fetch(base + '/px?key=' + l.key + '&x=0&y=0&w=' + w + '&h=' + h);
     const px = new Uint8Array(await r.arrayBuffer());
     assert.equal(px.length, w * h * 4);
@@ -37,10 +39,11 @@ async function checkMarks(l) {
         for (let j = y; j < y + h; ++j) {
             if (!alpha(i, j)) continue;
             marked++;
-            assert(i > 1060 && j >= top && j < 660 && !(j >= 595 && i < 1222), [i, j].join(','));
+            if (left) assert(!(i >= 450 && i <= 750 && j >= 300 && j <= 450));
+            assert((left ? i < 880 : i > 1060) && j >= top && j < 660 && !(j >= 595 && i >= 697 && i < 1222), [i, j].join(','));
         }
     }
-    for (const i of [1300, 1400, 1500, 1600, 1700]) {
+    for (const i of left ? [200, 300, 400] : [1300, 1400, 1500, 1600, 1700]) {
         for (let j = 100; j <= 600; j += 100) {
             assert(alpha(i, j) && alpha(i - 8, j) && alpha(i, j + 8));
         }
@@ -67,10 +70,22 @@ async function run() {
     }
     await button(true);
     assert.equal((await on()).key, l.key);
+    await button('left');
+    const left = await on(40);
+    await checkMarks(left);
+    await feed({ speed: 0, listShown: true });
+    assert.equal((await on(40)).key, left.key);
+    await button('both');
+    if (process.argv.includes('partial')) return off();
+    const pair = [await on(40, 2), await on(1070, 2)];
+    for (const layer of pair) await checkMarks(layer);
+    await feed({ speed: 0, listShown: false });
+    await feed({ speed: 0, listShown: true });
+    for (const layer of pair) assert.equal((await on(layer.x, 2)).key, layer.key);
     await button(false);
     await off();
-    await button(true);
-    await on();
+    await button('both');
+    await on(40, 2);
     await post('/drop-sockets', {}, 1500);
     await off();
     await button(true);
@@ -88,8 +103,10 @@ async function run() {
         await feed({ speed: 0 });
         await button(true);
         await on();
-        await wait(118000);
-        await on();
+        await wait(115000);
+        await button('both');
+        await wait(2600);
+        await on(40, 2);
         await wait(2500);
         await off();
     }
