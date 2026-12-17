@@ -111,3 +111,19 @@ node bench/gallery.js && node bench/coexist.js && node bench/motion.js && node b
 ```
 В bench/server.js добавлено pending, в bench/startup.js BENCH_UNITS. Первый тест ошибочно читал часть сцены, добавлено ожидание набора слоёв в bench/stress.js. Проверено 12 сочетаний единиц, модели и полосы. С полосой US 9457688 → 8147840 байт, 22 → 26 слоёв (7+8+5+6), 2614380 → 2106912 байт листов. Metric 9548960 → 7972104 байт, 20 → 27 слоёв (8+8+6+5). Без полосы 10,7 и 10,2 МиБ. 51 тема без калибровок, 3 reconnect, тесты OK. Только геометрия и загрузка в модели, GPU-цена дополнительных слоёв не проверена.
 Уточнение владельца — разрыв между шкалами и стрелками. Это меняет критерий готовности. В [Compositor::state](https://github.com/robertnisipeanu/idrive-apps/blob/3572d196f8611b1d7f7c93e852e3ca80c15d8546/native/cluster-render/src/compositor.cpp#L3533) waiting включает очередь шейдеров. _curtainWatch считает waiting готовностью, а при отключённой заставке проверки нет. Следующий P0 — синхронизировать показ M Dials и инъекция задержки стрелок.
+
+## §10 • 2026-12-17 • test/cluster-render-30fps • 51f45c8
+Уточнение владельца проверено инъекцией waiting у обоих u_ntex в bench/server.js. 1.3.19 при +3000 мс, с загрузочной анимацией — первая доступная шкала 2631, стрелка 4277 мс, без анимации 1783 и 4785 мс. Заставка считала waiting готовым. Реальное происхождение задержки события неизвестно. В upstream [постановка шейдеров в очередь](https://github.com/robertnisipeanu/idrive-apps/blob/3572d196f8611b1d7f7c93e852e3ca80c15d8546/native/cluster-render/README.md#L426) и [раздельные имена подключений](https://github.com/robertnisipeanu/idrive-apps/blob/3572d196f8611b1d7f7c93e852e3ca80c15d8546/native/cluster-render/src/server.h#L184) при recovery могут разнести готовность во времени. Защиты не изменялись.
+В shared/hud.js _curtainFirst, _createSheet, _create, _rebuildInner и _shownTiming при hello render_state M Dials создаёт свои эффекты с [color_mask none](https://github.com/robertnisipeanu/idrive-apps/blob/3572d196f8611b1d7f7c93e852e3ca80c15d8546/native/cluster-render/PROTOCOL.md#L509), изображения с opacity 0. Не добавляет непрозрачную заставку. После всех shown, привязок шкал и стрелок и опустошения локальной очереди отправляет set группой на каждом сокете. Отказ или 5 с ожидания — закрывает слои, без автоповтора до выбора темы. Исправлена ошибка первой пробы, у bind ключ начинается с 0: для эффекта, поэтому проверка считала ресурсы неполными и возвращала BMW. Старый клиент с заставкой тоже ждёт shown. Без render_state и с отключённой заставкой одновременный показ не обеспечен.
+```sh
+python3 kit/tools/build.py jitters_test
+export BENCH_NODE=$R/node8
+for f in "$R/candidate-tree/dist/jitters_test" dist/jitters_test; do
+ for a in 1 0; do BENCH_LOAD_ANIM=$a BENCH_NEEDLE_MS=3000 node bench/startup.js "$f" m5 1; done
+done
+BENCH_RENDERER=old BENCH_NEEDLE_MS=3000 node bench/startup.js dist/jitters_test m5 1
+BENCH_NEEDLE_MS=30000 BENCH_STAGE=$PWD/dist/jitters_test BENCH_DATA=$(mktemp -d) node bench/server.js
+# отдельный терминал
+node bench/partial.js
+```
+Сцену проверяют bench/startup.js, bench/partial.js и bench/stress.js, в bench/page.html учтена маска. Новый вариант +3000, оба доступны в пробе 3802 мс, без анимации 3768, старый hello с заставкой 4563. Без инъекции 730 мс. При +30000 через 5093 мс пустая панель приложения, все 134 пробы ожидания прозрачны. Проверено до уточнения сообщения тайм-аута, повтор в интеграции. Разрешение наблюдения около 10 мс, браузер, нативный flush и разные сокеты не гарантируют единого кадра. Время снятия старой заставки оценивается по drop, её fade начинается раньше. Далее интеграция.

@@ -1130,7 +1130,6 @@ class HudApp {
                 clearTimeout(this.stallTimers.get(key)); this.stallTimers.delete(key);
                 if (old && old.state === 'stalled' && old.long) this.log.info(name() + ' ' + state + ' after ' + ((tnow() - old.since) / 1000).toFixed(1) + ' s stalled');
             }
-            if (this.buildTiming && state === 'shown') this._shownTiming();
             this._statusSoon();
         });
         c.on('target', (name, state, holder, reason) => {
@@ -1154,7 +1153,7 @@ class HudApp {
                 }
                 return;
             }
-            if (/^(layer|font|asset|bind)$/.test(op) && c.layers.has(ref)) {
+            if ((/^(layer|font|asset|bind)$/.test(op) || (op === 'set' && this.stageDials)) && c.layers.has(ref)) {
                 this._panelFailed(op + ': ' + reason);
                 return;
             }
@@ -1566,7 +1565,7 @@ class HudApp {
     _guard(what, fn) {
         try { fn(); } catch (e) {
             this.log.error('hud ' + what + ': ' + (e && e.stack || e));
-            if (what === 'rebuild') this._panelFailed('layout failed');
+            if (what === 'rebuild' || (what === 'panel startup' && this.stageDials)) this._panelFailed('layout failed');
         }
     }
 
@@ -2615,8 +2614,37 @@ class HudApp {
             const s = this.layerStates.get(r.key);
             if (s && s.state === 'shown') shown++;
         });
-        if (shown && !b.first) b.first = Math.round(mono() - b.start);
+        const ms = Math.round(mono() - b.start);
+        if (b.hold) {
+            // Only the renderer can confirm attachment. Do not count a
+            // locally queued texture, waiting shader or parked target.
+            if (ms >= CURTAIN_MAX_MS) {
+                const missing = ['spd','rev','spd_n','rev_n'].filter(id => b[id] === undefined);
+                this._panelFailed('M Dials incomplete after ' + ms + ' ms (' + shown + '/' + wanted +
+                    ' shown, pending dials ' + (missing.join(',') || 'none') + ')');
+                return;
+            }
+            for (const key of ['spd', 'rev', 'spd_n', 'rev_n']) {
+                const w = this.widgets.get(key);
+                const st = w && this.layerStates.get(w.ci + ':' + w.ref);
+                if (st && st.state === 'shown' && b[key] === undefined) b[key] = ms;
+            }
+        }
+        if (shown && b.first === undefined) b.first = ms;
         if (shown && wanted === shown && !this._uploading()) {
+            if (b.hold) {
+                if (this._layoutName() !== 'm5' || this.recovering) return;
+                const sockets = this.clients.filter(c => c.ready && c.sock).map(c => c.sock);
+                sockets.forEach(sock => sock.cork());
+                try {
+                    b.refs.forEach(r => {
+                        const l = r.c.layers.get(r.ref);
+                        r.c.set(r.ref, l.kind === 'effect' ? {color_mask:'rgba'} : {opacity:1});
+                    });
+                } finally { sockets.forEach(sock => sock.uncork()); }
+                this.log.info('M Dials shown ms speed/rpm ' + b.spd + '/' + b.rev +
+                    ', needles ' + b.spd_n + '/' + b.rev_n + ', reveal sent ' + ms);
+            }
             this.log.info('panel ' + this.activeName + ' first shown ' + b.first + ' ms, ' + shown +
                 ' shown and local upload drained ' + Math.round(mono() - b.start) + ' ms');
             this.buildTiming = null;
@@ -2706,6 +2734,7 @@ class HudApp {
     // theme selection can retry. A reconnect alone must not loop on OOM.
     _panelFailed(reason) {
         if (this.target !== 'panel' || this.panelFault || !this.started) return;
+        this.buildTiming = null;
         this.panelFault = reason;
         this.log.warn('Returning to BMW: ' + reason);
         // Closing releases even half-created resources whose refs the
@@ -2747,6 +2776,8 @@ class HudApp {
     _curtainFirst() {
         const cur = this.curtain;
         if (this._layoutName() === 'off' || this.restoringList) { this._cancelCurtain(); return false; }
+        // No opaque loader while M Dials can stage transparently over BMW.
+        if (this._layoutName() === 'm5' && this.client.renderState) { this._cancelCurtain(); return false; }
         if (cur && cur.pending) return true;                 // already on its way up: the rebuild it runs sees this change too
         if (this.target !== 'panel' || this.setting('loadAnim') === false || !this.client.ready) return false;
         const next = this._layoutName();
@@ -2793,10 +2824,14 @@ class HudApp {
             else {
                 const waiting = this._layerRefs().filter((r) => {
                     const st = this.layerStates.get(r.key);
-                    return this._mapVariantVisible(r.mapLive) && (!st || st.state === 'stalled');
+                    return this._mapVariantVisible(r.mapLive) && (!st || st.state === 'stalled' || (name === 'm5' && st.state !== 'shown'));
                 });
                 if (waiting.length || this._uploading()) cur.quiet = 0; else if (!cur.quiet) cur.quiet = now;
                 ready = !!cur.quiet && now - cur.quiet >= CURTAIN_SETTLE_MS;
+            }
+            if (!ready && name === 'm5' && now - cur.at >= CURTAIN_MAX_MS) {
+                this._panelFailed('M Dials loader timeout');
+                return;
             }
             if (ready || now - cur.at >= CURTAIN_MAX_MS) { this._curtainDown(ready ? 'ready' : 'timed out'); return; }
             cur.checkT = setTimeout(check, 100);
@@ -2857,6 +2892,10 @@ class HudApp {
             this.atlases.delete(key);
         });
         this.activeName = name;
+        // 'visible:false' would report hidden, with no proof of readiness.
+        // render_state allows effects to write no colour channels. Images
+        // use ordinary zero alpha. Both keep their normal readiness events.
+        this.stageDials = name === 'm5' && this.client.renderState === true;
         this.holidayAt = this._holidayNow();     // the light string's holiday (garland.js); the minute timer rebuilds when it changes
         this.mapLayout = false;
         this.mapLive = false;
@@ -3033,7 +3072,19 @@ class HudApp {
         const atlasBytes = this._atlasBytes();
         px += atlasBytes;
         this.pixelBytes = px;
-        this.buildTiming = { start: this.buildAt, refs: this._layerRefs() };
+        const refs = this._layerRefs();
+        if (this.stageDials) {
+            const bound = (id, sampler) => {
+                const x = this.widgets.get(id), l = x && x.c.layers.get(x.ref);
+                return l && l.binds['0:' + sampler];
+            };
+            if (refs.length !== plan.length || !bound('spd','u_art') || !bound('rev','u_art') ||
+                    !bound('spd_n','u_ntex') || !bound('rev_n','u_ntex')) {
+                this._panelFailed('incomplete M Dials resources');
+                return;
+            }
+        }
+        this.buildTiming = { start: this.buildAt || mono(), refs, hold: this.stageDials };
         this.log.info('panel build ' + name + ' registered after ' + Math.round(mono() - this.buildAt) + ' ms');
         const n = this._layerRefs().length, counts = this._connCounts(plan);
         this.log.info('layout "' + layout.name + '": ' + shown.length + ' widgets, ' + this._layerCount(n) + ' (' + effects + ' effects, ' +
@@ -3219,7 +3270,7 @@ class HudApp {
     _createSheet(s) {
         const c = this._clientAt(s.conn);
         const ref = c.image({ target: this.target, klass: s.klass, z: s.z, x: s.x, y: s.y, w: s.w, h: s.h, iw: s.w, ih: s.h,
-            visible: this._mapVariantVisible(s.members[0].mapLive) });
+            visible: this._mapVariantVisible(s.members[0].mapLive), opacity: this.stageDials ? 0 : 1 });
         if (!ref) { this.log.warn('sheet ' + s.klass + '/' + s.z + ' at ' + s.x + ',' + s.y + ' ' + s.w + 'x' + s.h + ': layer refused'); return; }
         s.ref = ref; s.c = c; s.ci = s.conn;
         this.placed.push({ c, ref, x: s.x, y: s.y, w: s.w, h: s.h });
@@ -3306,7 +3357,11 @@ class HudApp {
             // "rotate" (degrees clockwise about the box's centre; an "own" layer): the M Dials' upright km/h and 1/min x 1000
             if (isNum(w.rotate) && w.rotate) base.rotate = w.rotate;
             if (!this._mapVariantVisible(w.mapLive)) base.visible = false;
-            if (w.nativeDigits && c.texts) {
+            if (this.stageDials) {
+                if (IMAGE_TYPES[w.type]) base.opacity = 0;
+                else base.color_mask = 'none';
+            }
+            if (w.nativeDigits && c.texts && !this.stageDials) {
                 ref = this._createDigits(w, c, base);
                 nativeText = !!ref;
             }
@@ -4524,7 +4579,7 @@ class HudApp {
 
     _tickStats() {
         const t = mono(), st = this.tickStats || (this.tickStats = { t0: t, last: t, n: 0, max: 0, rpm: 0, prev: null, work: 0, workMax: 0 });
-        if (this.buildTiming) this._shownTiming();
+        if (this.buildTiming) this._guard('panel startup', () => this._shownTiming());
         if (!st.gaps) st.gaps = [];
         if (st.n) st.gaps.push(t - st.last);
         st.max = Math.max(st.max, t - st.last);

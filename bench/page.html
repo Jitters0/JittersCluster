@@ -345,7 +345,7 @@
       ctx.clearRect(0, 0, VW, VH);
       if (document.getElementById('road').checked) (view === 'panel' ? drawStockCluster : drawRoad)();
       // a layer over the layer cap (state waiting) is never drawn, as on the car
-      const hud = scene.filter((l) => l.target === view && l.visible && l.state !== 'waiting' && l.kind !== 'asset')
+      const hud = scene.filter((l) => l.target === view && l.visible && l.color_mask !== 'none' && l.state !== 'waiting' && l.kind !== 'asset')
         .sort((a, b) => (CLASS_ORDER[a.class] - CLASS_ORDER[b.class]) || (a.z - b.z));
       let start = 0;
       hud.forEach((l, i) => { if (l.exclusive) start = i; });

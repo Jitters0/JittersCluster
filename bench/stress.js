@@ -25,7 +25,7 @@ async function load(theme, old) {
     if(theme) await set('hudLayout',theme); else await post('drop-sockets');
     const rows=await until(a=>{
         const ls=panel(a);
-        return ls.length >= (!theme || theme==='m5' ? 18 : 1) && ls.every(l=>!old.has(l.key) && l.z!==99) && a.every(l=>!l.pending);
+        return (theme && theme!=='m5' || ls.every(l=>l.color_mask!=='none' && l.opacity!==0)) && ls.length >= (!theme || theme==='m5' ? 18 : 1) && ls.every(l=>!old.has(l.key) && l.z!==99) && a.every(l=>!l.pending);
     },theme||'reconnect');
     await wait(200);
     const final=await scene();

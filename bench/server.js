@@ -148,7 +148,7 @@ function textStyle(l, m) {
 }
 // BENCH_RENDERER=old: the hello of a cluster-render before 0.8.5 (no "curves": replacing an animation was costly)
 // text 1 (cluster-render 0.8.11): fonts and text layers; BENCH_NO_TEXT=1 leaves it out (a 0.8.10 or older)
-const HELLO_FLAGS = process.env.BENCH_RENDERER === 'old' ? {} : Object.assign({ curves: 1, cutout: 1 }, process.env.BENCH_NO_TEXT ? {} : { text: 1 });
+const HELLO_FLAGS = process.env.BENCH_RENDERER === 'old' ? {} : Object.assign({ curves: 1, cutout: 1, render_state: 1 }, process.env.BENCH_NO_TEXT ? {} : { text: 1 });
 
 const TOTAL_ASSETS = 32, ASSETS_PER_CLIENT = 16;   // CompositorLimits assets / assets_per_client
 const mib = (b) => (b / 1048576).toFixed(1) + ' MiB';
@@ -239,7 +239,7 @@ function overCap() { return Array.from(layers.values()).filter((l) => l.state ==
 function sceneMeta() {
     return Array.from(layers.values()).filter((l) => l.kind !== 'font').map((l) => ({
         key: l.key, conn: l.conn, ref: l.ref, app: l.app, kind: l.kind, target: l.target,
-        class: l.class, z: l.z, x: l.x, y: l.y, w: l.w, h: l.h, visible: l.visible, opacity: l.opacity,
+        color_mask: l.color_mask, class: l.class, z: l.z, x: l.x, y: l.y, w: l.w, h: l.h, visible: l.visible, opacity: l.opacity,
         sx: l.sx, sy: l.sy, px: l.px, py: l.py, rotate: l.rotate,
         exclusive: l.exclusive, iw: l.iw, ih: l.ih, fs: l.fs, time: l.time, uniforms: l.uniforms, binds: l.binds, format: l.format,
         state: l.state, reason: l.reason, warnings: l.kind === 'asset' ? [] : layerWarnings(l),
@@ -375,7 +375,7 @@ const renderServer = net.createServer((sock) => {
                 }
                 const nl = {
                     key, conn, ref: m.ref, app: st.app, kind: m.kind, target: m.target,
-                    class: m.class || 'content', z: m.z || 0, x: m.x || 0, y: m.y || 0, w: m.w || 0, h: m.h || 0,
+                    color_mask: m.color_mask, class: m.class || 'content', z: m.z || 0, x: m.x || 0, y: m.y || 0, w: m.w || 0, h: m.h || 0,
                     visible: m.visible === undefined ? 1 : m.visible, opacity: m.opacity === undefined ? 1 : m.opacity,
                     exclusive: m.exclusive || 0, uniforms: {}, state: 'shown', reason: '',
                 };
@@ -438,7 +438,16 @@ const renderServer = net.createServer((sock) => {
                 layers.set(key, nl);   // its visibility warnings (hood, gear box, belt light, HUD window) ride along in sceneMeta()
                 if (nl.kind === 'text') sendTextPixels(nl);
                 if (nl.state === 'waiting') writeEv(sock, { ev: 'layer', ref: m.ref, state: 'waiting', reason: nl.reason });
-                else if (STALL_MS && m.kind === 'image') {
+                else if (m.kind === 'effect' && m.z === 6 && m.fs.includes('u_ntex') && +process.env.BENCH_NEEDLE_MS > 0) {
+                    nl.state = 'waiting';
+                    writeEv(sock, { ev:'layer', ref:m.ref, state:'waiting', reason:'bench: shader waiting' });
+                    setTimeout(() => {
+                        if (layers.get(key) !== nl || sock.destroyed) return;
+                        nl.state = 'shown';
+                        writeEv(sock,{ev:'layer', ref:m.ref, state:'shown'});
+                        sceneChanged();
+                    }, +process.env.BENCH_NEEDLE_MS);
+                } else if (STALL_MS && m.kind === 'image') {
                     writeEv(sock, { ev: 'layer', ref: m.ref, state: 'stalled', reason: 'bench: no frame yet' });
                     setTimeout(() => { if (layers.get(key) === nl && !sock.destroyed) writeEv(sock, { ev: 'layer', ref: m.ref, state: 'shown' }); }, STALL_MS);
                 } else writeEv(sock, { ev: 'layer', ref: m.ref, state: 'shown' });
@@ -508,7 +517,7 @@ const renderServer = net.createServer((sock) => {
             }
             case 'set': {
                 if (!l) return refuse('set', m.ref, 'no such layer');
-                ['class', 'z', 'x', 'y', 'w', 'h', 'visible', 'exclusive', 'opacity', 'sx', 'sy', 'px', 'py', 'rotate'].forEach((k) => { if (m[k] !== undefined) l[k] = m[k]; });
+                ['class', 'z', 'x', 'y', 'w', 'h', 'visible', 'exclusive', 'opacity', 'color_mask', 'sx', 'sy', 'px', 'py', 'rotate'].forEach((k) => { if (m[k] !== undefined) l[k] = m[k]; });
                 if (l.kind === 'text' && (l.w !== l.iw || l.h !== l.ih)) { l.iw = l.w; l.ih = l.h; l.image = Buffer.alloc(l.w * l.h * 4); drawTextLayer(l); sendTextPixels(l); }
                 sceneChanged();
                 return;
@@ -530,7 +539,7 @@ const renderServer = net.createServer((sock) => {
                 layers.delete(key);
                 if (boot && boot.loader === key) {
                     boot.drop = age();
-                    setTimeout(startupSample, 500);
+                    if (process.env.BENCH_STARTUP !== 'm5') setTimeout(startupSample, 500);
                 }
                 sceneChanged();
                 return;
@@ -660,6 +669,25 @@ let stopping = false;
 // Optional fork-to-receive probe for startup.js. No build, browser or GPU time.
 let boot;
 const age = () => Math.round(performance.now() - boot.start);
+// Approximate on-screen eligibility, sampled at 10 ms. A held effect
+// writes no channels, and the old loader covers the panel until its drop.
+function observeDials() {
+    if (!boot || boot.done) return;
+    const all = Array.from(layers.values());
+    const ready = (l,k) => l.state === 'shown' && l.binds && l.binds[k] && layers.get(l.binds[k])?.sentWhole;
+    const drawn = l => l.visible && l.color_mask !== 'none' && !layers.has(boot.loader);
+    const dials = all.filter(l=>ready(l,'u_art') && l.z===2);
+    const needles = all.filter(l=>ready(l,'u_ntex') && l.z===6);
+    if (!boot.scaleReady && dials.length===2) boot.scaleReady = age();
+    if (!boot.needleReady && needles.length===2) boot.needleReady = age();
+    if (!boot.scale && dials.some(drawn)) boot.scale = age();
+    if (!boot.needle && needles.some(drawn)) boot.needle = age();
+    if (dials.filter(drawn).length===2 && needles.filter(drawn).length===2) {
+        boot.both = age();
+        boot.done = true;
+        setTimeout(startupSample,500);
+    }
+}
 function startupSample() {
     const scene = Array.from(layers.values());
     const textures = scene.filter(l => l.kind === 'image' || l.kind === 'asset');
@@ -694,6 +722,7 @@ function startApp() {
     const opts = { cwd: DATA_DIR, stdio: ['ignore', 'pipe', 'pipe', 'ipc'], env: Object.assign({}, process.env, { HUD_CLUSTER_SOCKET: SOCK }) };
     if (APP_NODE) opts.execPath = APP_NODE;
     if (process.send && process.env.BENCH_STARTUP) boot = { start: performance.now() };
+    if (boot && process.env.BENCH_STARTUP === 'm5') setInterval(observeDials, 10);
     child = fork(path.join(__dirname, 'run-app.js'), [STAGE, DATA_DIR], opts);
     const c = child;
     if (drive.value !== null) c.send(drive);

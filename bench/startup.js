@@ -10,17 +10,17 @@ if (!fs.existsSync(path.join(stage, 'meta.json'))) throw Error('Build a dist dir
 async function trial() {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jitters-start-'));
     fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({
-        hudLayout: theme, units: process.env.BENCH_UNITS || 'us', byMode: false, loadAnim: true, keepStrip: true, updateRate: 'fast', demo: 'off'
+        hudLayout: theme, units: process.env.BENCH_UNITS || 'us', byMode: false, loadAnim: process.env.BENCH_LOAD_ANIM !== '0', keepStrip: true, updateRate: 'fast', demo: 'off'
     }));
     const c = fork(path.join(__dirname, 'server.js'), [], {silent: true, env: {
         ...process.env, BENCH_PORT: process.env.BENCH_PORT || '18078',
-        BENCH_STAGE: stage, BENCH_DATA: dir, BENCH_STARTUP: '1'
+        BENCH_STAGE: stage, BENCH_DATA: dir, BENCH_STARTUP: theme
     }});
     let log = '', timer;
     for (const pipe of [c.stdout, c.stderr]) pipe.on('data', chunk => log += chunk);
     try {
         const sample = await new Promise((resolve, reject) => {
-            timer = setTimeout(() => reject(Error('no loader drop')), 60000);
+            timer = setTimeout(() => reject(Error('no complete panel')), 60000);
             c.once('message', resolve);
             c.once('exit', () => reject(Error('server stopped')));
         });
