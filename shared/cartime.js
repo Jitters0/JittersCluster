@@ -73,7 +73,6 @@ class CarTime {
         const t = (this.kombiMs + (mono() - this.kombiAt)) % 86400000;
         return { h: Math.floor(t / 3600000), mi: Math.floor(t / 60000) % 60, s: Math.floor(t / 1000) % 60 };
     }
-    available() { return this.baseMs !== null || num(this.kombiMs); }
     /** Car-local now as { y, mo (1..12), d, h, mi, s }, ticked with elapsed time, or null; y, mo and d are missing when
      * only the cluster's time of day is known. */
     now() {

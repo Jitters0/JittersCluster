@@ -1,4 +1,5 @@
 'use strict';
+// Also used by Zeiger (https://github.com/vucko-adv/apps, MIT, Copyright (c) 2026 vucko-adv, parts bimmer-lab, MIT).
 /**
  * runs.js - the 0-60 timer (the Drag theme): 0 to 60 mph, or 0 to 100 km/h in metric units.
  *

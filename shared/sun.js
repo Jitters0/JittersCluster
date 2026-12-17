@@ -1,4 +1,5 @@
 'use strict';
+// Also used by Zeiger (https://github.com/vucko-adv/apps, MIT, Copyright (c) 2026 vucko-adv, parts bimmer-lab, MIT).
 /**
  * Sunrise / sunset for the Auto theme, from date and location alone (no car
  * signal needed). NOAA's solar position equations, worked in UTC epoch time, so

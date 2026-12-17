@@ -8,6 +8,7 @@ const manifest = require(path.join(stage,'source/manifest.json'));
 const hu = require('../kit/tools/hu-stub').headUnit(stage,{dataDir:process.env.BENCH_DATA});
 const labels = {}, configs = {}, proxies = {}, reads = {};
 hu.ctx.ui.text = (n,t) => { labels[n] = t; };
+let rejectOld;
 let scenario = 0, closed = 0, timer;
 const real = process.argv.includes('real');
 if (!real) {
@@ -41,6 +42,7 @@ const someip = {buildProxy: async (cfg,id) => {
             assert.equal(timeout,3000);
             assert(cfg.fields[field].getter);
             reads[k]=(reads[k]||0)+1;
+            if (scenario === 2 && k === 'REF') return new Promise((resolve,reject)=>{rejectOld=reject;});
             if (scenario) throw Error('timeout');
             return sample[k];
         },
@@ -53,7 +55,8 @@ vm.runInNewContext(fs.readFileSync(path.join(js,'kit/signals.js'),'utf8'),{
     module:binding,__dirname:path.join(js,'kit'),setImmediate,
     require:n=>n==='someip'?someip:n==='fs'?{readFileSync:f=>{
         const cfg=configs[path.basename(f)];
-        if (scenario && cfg.key==='AD') throw Error('missing');
+        if (scenario === 1 && cfg.key==='AD') throw Error('missing');
+        if (scenario === 2 && cfg.key==='AD') return JSON.stringify({key:'AD',fields:{functionAvailabilityDriverAssistance:{}}});
         return JSON.stringify(cfg);
     }}:require(n)
 });
@@ -104,6 +107,19 @@ async function test(){
     assert(labels.EXTRA.includes('Vehicle2 fail'));
     assert(!labels.EXTRA.includes('XAD XS'));
     assert.equal(labels.STATUS,'Stopped');
+    scenario = 2;
+    hu.handlers.START();
+    await flush();
+    proxies.REF.up=false;
+    proxies.REF.avail(false);
+    await flush();
+    rejectOld(Error('old read'));
+    await flush();
+    hu.handlers.START();
+    await flush();
+    assert(labels.EXTRA.includes('AD no getter'));
+    assert(labels.EXTRA.includes('Vehicle2 off'));
+    assert.equal(closed,18);
     console.log('cruise probe OK');
 }
 test().catch(e=>{console.error(e);process.exit(1);});

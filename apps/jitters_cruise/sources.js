@@ -60,32 +60,43 @@ function run(sig, text, done) {
         key, name, fields, state:'starting', seen:new Set(), read:false, errors:0
     }));
     const extra = {XAD:'-', AD:'-', REF:'-'};
-    function report(r) {
+    function compact(r) {
+        if (r.seen.size) {
+            let code = 'OK';
+            if (r.key === 'XAD') {
+                const [xad, speed] = r.fields;
+                code = (r.seen.has(xad) ? 'X' : '-') + (r.seen.has(speed) ? 'S' : '-');
+            } else if (r.key === 'AD') code = r.detail;
+            return code + (r.down ? '*' : '');
+        }
+        if (r.subError) return 'sub';
+        if (r.state === 'no config') return 'cfg';
+        if (r.state === 'proxy failed') return 'err';
+        if (r.errors) return 'fail';
+        if (r.noGetter) return 'no getter';
+        if (r.up) return 'idle';
+        return r.state === 'offline' ? 'off' : '?';
+    }
+    function detail(r) {
         let line = r.state;
         if (r.seen.size) {
-            line = r.key === 'XAD' ? 'XAD ' + (r.seen.has(r.fields[0]) ? 'yes' : '-') +
-                ' / speed ' + (r.seen.has(r.fields[1]) ? 'yes' : '-') : r.detail;
-            line += (r.read ? ' R' : '') + (r.event ? ' N' : '');
+            line = r.detail + (r.read ? ' R' : '') + (r.event ? ' N' : '');
             if (r.down) line += ' (lost)';
         } else if (r.up) {
             line = r.errors ? 'read failed' : r.getting ? 'reading' : 'online, no samples';
         }
         if (r.subError) line += ' / sub failed';
         if (r.noGetter) line += ' / no getter';
-        if (line !== r.last) {
-            r.last = line;
-            if (!(r.key in extra)) return text(r.key, r.key + '  ' + line);
-            let code = r.state === 'no config' ? 'cfg' : r.state === 'proxy failed' ? 'err' :
-                r.errors ? 'fail' : r.up ? 'idle' : r.state === 'offline' ? 'off' : '?';
-            if (r.subError) code = 'sub';
-            if (r.seen.size) {
-                code = r.key === 'XAD' ? (r.seen.has(r.fields[0]) ? 'X' : '-') +
-                    (r.seen.has(r.fields[1]) ? 'S' : '-') : r.key === 'AD' ? r.detail : 'OK';
-                if (r.down) code += '*';
-            }
-            extra[r.key] = code;
-            text('EXTRA','XAD ' + extra.XAD + '   AD ' + extra.AD + '   Vehicle2 ' + extra.REF);
-        }
+        return line;
+    }
+    function report(r) {
+        const short = r.key in extra;
+        const line = short ? compact(r) : detail(r);
+        if (line === r.last) return;
+        r.last = line;
+        if (!short) return text(r.key, r.key + '  ' + line);
+        extra[r.key] = line;
+        text('EXTRA','XAD ' + extra.XAD + '   AD ' + extra.AD + '   Vehicle2 ' + extra.REF);
     }
     function receive(r, field, v, event) {
         if (!active || !v || typeof v !== 'object') return;
@@ -115,7 +126,7 @@ function run(sig, text, done) {
         r.getting = true;
         Promise.resolve().then(() => p.getValue(r.fields[0],3000)).then(v => {
             if (active && r.up && rev === r.revision) receive(r,r.fields[0],v,false);
-        }).catch(() => { if (active) r.errors++; }).then(() => { r.getting = false; });
+        }).catch(() => { if (active && rev === r.revision) r.errors++; }).then(() => { r.getting = false; });
     }
     async function connect(r) {
         let cfg;

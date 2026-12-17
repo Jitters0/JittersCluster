@@ -840,7 +840,7 @@ class Page {
      * The app's own log file (kit/runtime/mgu.js writes data/<app id>.log, rotated at 256 KB to .log.1): its last
      * LOG_TAIL bytes, read again at most once a second while this screen shows. Newest at the bottom; it follows new
      * lines while scrolled to the bottom. Filters: everything, the cruise control's lines (cruise.js: "cruise: ...",
-     * "cruise raw: ..."), or the
+     * "cruise raw: ..."), car time (cartime: and legacy time: entries), or the
      * warnings and errors. For checking on the car without SSH.
      */
     logFile() { return path.join(this.ctx.dataDir || '.', ((this.ctx.spec && this.ctx.spec.id) || 'app') + '.log'); }
@@ -899,7 +899,7 @@ class Page {
         if (rowsKey !== L.rowsKey) {
             L.rowsKey = rowsKey;
             const off = this.logOffset() * 60000;
-            const keep = L.filter === 'cruise' ? (l) => /^cruise\b/.test(l.text) : L.filter === 'time' ? (l) => /^time:/.test(l.text)
+            const keep = L.filter === 'cruise' ? (l) => /^cruise\b/.test(l.text) : L.filter === 'time' ? (l) => /^(?:car)?time:/.test(l.text)
                 : L.filter === 'warn' ? (l) => /WARN|ERROR|FATAL/.test(l.level) : () => true;
             L.rows = [];
             L.lines.filter(keep).forEach((l) => {

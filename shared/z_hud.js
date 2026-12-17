@@ -327,18 +327,18 @@ const { ClusterRender, DEFAULT_PATH } = require('./z_cluster_render_client.js');
 const Layouts = require('./z_layouts');
 const { THEMES, M_STRIPE, LIGHTS, VERDICT, color } = require('./z_hud_themes');
 const ShiftScore = require('./z_shift_score');
-const sun = require('./z_sun');
+const sun = require('./sun');
 const textRaster = require('./z_hud_text');
 const { paintIcon } = require('./z_icons');
 const pictures = require('./z_pictures');
 const hudData = require('./z_hud_data');
 const shaders = require('./z_shaders');
-const calibration = require('./z_calibration');
+const calibration = require('./calibration');
 const Car = require('./kit/car');
 const Waze = require('./z_waze');
 const Screen = require('./z_screen');
 const badges = require('./z_badges');
-const Runs = require('./z_runs');
+const Runs = require('./runs');
 const tz = require('./z_tz');
 // sharing the HUD with other kit apps (Redline, issue #4): kit/runtime/hud_claim.js, from cauliflowermossgrape's kit
 // (MIT). HUD Widgets is a "standing" app, like Cluster functions: it gives way while another app holds a fresh
@@ -4794,7 +4794,7 @@ class HudApp {
 
     /** An "above" bar (measure "redFrom"): the segments from where the red zone starts now up lit, the rest clear. */
     _updateAbove(x, now, force) {
-        const w = x.w, segs = w.segs, steps = w.steps, p = x.pic;
+        const w = x.w, segs = w.segs, steps = w.steps;
         const from = this._zones().red;
         const st = segs.map((s, i) => (i < steps.length && steps[i] >= from ? 1 : 0));
         const old = x.zoneSt || [];

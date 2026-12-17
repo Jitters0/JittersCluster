@@ -1,4 +1,5 @@
 'use strict';
+// Also used by Zeiger (https://github.com/vucko-adv/apps, MIT, Copyright (c) 2026 vucko-adv, parts bimmer-lab, MIT).
 /**
  * Calibration probes for the car photos (hud.js types "swatch" and "swatchimg", each app's grid layout).
  *

@@ -1,17 +1,7 @@
 'use strict';
-/**
- * timeprobe.js - where could the right time come from? (JittersCluster 1.3.3, a test)
- *
- * On an X3 (Dec 12 2026) the head unit's own clock, which our themes' {{time}} reads, said 10 Mar 22:08 while BMW's
- * strip and the centre screen showed the right time: the MGU's Linux clock is not the car's clock. No SOME/IP field
- * for the time is known yet, so once after each start this reads the unit's SOME/IP catalog
- * (/etc/oap/someip/someip-interfaces.json, the one the installer builds the app's interface configs from) and logs
- * every interface member whose name says time, date or clock, as "time: ..." lines (Settings > Log > Time), together
- * with what the unit's clock says. Reads a file; asks the car nothing. Plain Node 8.
- */
+// Offline inspection only. Run with a local catalog, outside the cluster process.
 const fs = require('fs');
 
-const CATALOG = '/etc/oap/someip/someip-interfaces.json';
 const WORD = /time|date|clock/i;
 const SKIP = /timeout|timer|lifetime|runtime|update|validat|candidate|intermediate/i;
 const IFACE = /^[a-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+){2,}$/;
@@ -21,12 +11,9 @@ const MAX = 120;
 // state are not known. For every interface whose name matches ifaceRe, log its member / sub-field names.
 const CRUISE_IFACES = /(\.dass\.|driverassistance|XADAndSpeed|cruise|speedlimit|speedlock|foresight|adas)/i;
 const DUMP_MAX = 200;
-function dump(log, ifaceRe, prefix, file) {
-    file = file || CATALOG;
+function dump(log, ifaceRe, prefix, db) {
     ifaceRe = ifaceRe || CRUISE_IFACES;
     prefix = prefix || 'cruise';
-    let db;
-    try { db = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { log.info(prefix + ': can\'t read ' + file + ': ' + e.message); return []; }
     const out = [];
     // the names beneath an interface node (its fields, methods and the members of their value types), to about 6 deep
     const members = (node) => {
@@ -64,11 +51,7 @@ function dump(log, ifaceRe, prefix, file) {
     return out;
 }
 
-function probe(log, file) {
-    file = file || CATALOG;
-    log.info('time: the head unit\'s clock says ' + new Date().toISOString() + ' (UTC)');
-    let db;
-    try { db = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { log.info('time: can\'t read ' + file + ': ' + e.message); return []; }
+function probe(log, db) {
     const found = [], seen = {};
     // every key path; the nearest key above that looks like an interface name ("de.bmw.x.Y") is its interface
     const walk = (v, iface, depth) => {
@@ -105,9 +88,7 @@ function typeName(t) {
     if (t && typeof t === 'object') return typeof t.name === 'string' ? t.name : typeof t.type === 'string' ? t.type : typeof t.dataRef === 'string' ? t.dataRef : JSON.stringify(t).slice(0, 80);
     return String(t);
 }
-function topLevel(log, ifaceRe, prefix, file) {
-    let db;
-    try { db = JSON.parse(fs.readFileSync(file || CATALOG, 'utf8')); } catch (e) { return; }
+function topLevel(log, ifaceRe, prefix, db) {
     // the unit's catalog (kit/tools/build.py fit_to_unit): { interfaces: { <iface>: { fields: { <name>: { getter,
     // notifier, setter, type ... } }, methods, events } }, instanceIDs: { <iface>: { <name>: id } } }
     const have = db && typeof db.interfaces === 'object' ? db.interfaces : null, ids = (db && db.instanceIDs) || {};
@@ -132,7 +113,18 @@ function topLevel(log, ifaceRe, prefix, file) {
     });
     log.info(prefix + ': ' + n + ' interface(s) with attributes listed');
 }
-function timeInterfaces(log, file) { topLevel(log, /autotime|timemanager|TimeManager|AutoTime|KombiIF|KombiInterface/, 'time', file); return dump(log, TIME_IFACES, 'time', file); }
-function cruiseInterfaces(log, file) { topLevel(log, /\.dass\./, 'cruise', file); return dump(log, DASS_IFACES, 'cruise', file); }
+function timeInterfaces(log, db) { topLevel(log, /autotime|timemanager|TimeManager|AutoTime|KombiIF|KombiInterface/, 'time', db); return dump(log, TIME_IFACES, 'time', db); }
+function cruiseInterfaces(log, db) { topLevel(log, /\.dass\./, 'cruise', db); return dump(log, DASS_IFACES, 'cruise', db); }
 
-module.exports = { probe, dump, timeInterfaces, cruiseInterfaces, CATALOG };
+if (require.main === module) {
+    if (!process.argv[2]) {
+        console.error('Usage: node tools/timeprobe.js <someip-interfaces.json>');
+        process.exitCode = 2;
+    } else {
+        const db = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+        timeInterfaces(console, db);
+        cruiseInterfaces(console, db);
+        probe(console, db);
+        dump(console, null, null, db);
+    }
+}

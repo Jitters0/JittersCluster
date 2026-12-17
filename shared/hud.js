@@ -1004,7 +1004,7 @@ class HudApp {
         // the car's own local time (cartime.js): the head unit's Linux clock can be months off, this is the car's clock
         extra[CarTimeIF] = { $instance: CarTimeInst, [CarTimeField]: (v) => { this._diagValue('AutoTime.current', v); this.cartime.feed(v); } };
         extra[MEDIA_IF] = {
-            $instance: 'HMI_CID',        // the front screen (the unit names its instances; there is no "1")
+            $instance: MEDIA_INST,        // the front screen (the unit names its instances; there is no "1")
             playerMetadata: (v) => this._mediaFeed('meta', v),
             trackProgress: (v) => this._mediaFeed('progress', v),
         };
@@ -1017,15 +1017,6 @@ class HudApp {
         // one drive's worth of everything that might matter, to the full log (diaglog.js; build.py diagSignals)
         this.diag = new DiagLog(this.log);
         if (this.ctx.dataDir) this._guard('diag', () => this.diag.start(this.ctx.signals));
-        // 25 s in: if the car's clock hasn't arrived, log the catalog's time entries; if the cruise control was never
-        // heard, dump the driver-assistance interfaces so the real cruise fields can be found (timeprobe.js, tests)
-        if (this.ctx.dataDir) setTimeout(() => {
-            // 1.3.13, the listening test: the interfaces with their attributes always (one drive answers it all)
-            this._guard('time interfaces', () => require('./timeprobe').timeInterfaces(this.log));
-            this._guard('cruise interfaces', () => require('./timeprobe').cruiseInterfaces(this.log));
-            if (!this.cartime.available()) this._guard('time probe', () => require('./timeprobe').probe(this.log));
-            if (!this.cruise.heard()) this._guard('cruise probe', () => require('./timeprobe').dump(this.log));
-        }, 25000);
         this.car.setRedline(this.setting('redline'));
         this.gBuf = [];                  // [t, lat, long] of the last G_AVG_MS
         this.gSm = null;                 // { lat, long, at }: their average
@@ -1578,7 +1569,7 @@ class HudApp {
      *   maint  a tyre under 1.7 bar (when the car reports them)    eps     moving on the electric motor alone (engine off)
      */
     _lamp(id) {
-        const d = this.car.data(), num = (v) => (isNum(v) ? v : null);
+        const d = this.car.data();
         const g = this._raw('gLong'), rpm = this._raw('rpm'), sp = this._raw('speed');
         switch (id) {
             case 'brake': return isNum(g) && g <= -0.2;
@@ -2444,7 +2435,7 @@ class HudApp {
             case 'torque': { const v = this._raw('torque'); return fix(isNum(v) ? (us ? v * 0.737562 : v) : v, 0); }
             case 'evmode': { const d = this.car.data(); return isNum(d.rpm) && d.rpm >= 150 ? 'HYBRID' : 'ELECTRIC'; }
             case 'ready': return this._lamp('key') ? 'READY' : '';
-            case 'powerKw': { const e = this.config.engine || {}, d = this.car.data(); if (!isNum(d.torque) || !isNum(d.rpm)) return '0'; const kw = Math.max(0, d.torque * d.rpm / 9549); return kw >= 10 ? String(Math.round(kw)) : String(Math.round(kw * 10) / 10); }
+            case 'powerKw': { const d = this.car.data(); if (!isNum(d.torque) || !isNum(d.rpm)) return '0'; const kw = Math.max(0, d.torque * d.rpm / 9549); return kw >= 10 ? String(Math.round(kw)) : String(Math.round(kw * 10) / 10); }
             case 'evRange': {          // the electric range: the battery charge of the range when full ("evRangeKm"), km or miles
                 const v = this._raw('hvSoc'), full = Number(this.setting('evRangeKm')) || 50;
                 return isNum(v) ? fix((v / 100) * full * (us ? 0.621371 : 1), 1) : '--';
@@ -4668,8 +4659,7 @@ class HudApp {
         // the count-in's latched flash: the shift bars and arcs flash with it at 5 Hz (shift_cue.js)
         if (!flashing && this._countIn() && this.cue.now.shift) this.flash = this.cue.blink(now);
         if (process.env.KB_PROF) {            // the bench: KB_PROF=1 logs where the update time goes, by widget type, every 10 s
-            const pf = this.prof || (this.prof = { t0: tnow(), n: 0, by: {}, rest: 0 });
-            const tt = process.hrtime();
+            const pf = this.prof || (this.prof = { t0: tnow(), n: 0, by: {} });
             this.widgets.forEach((x) => { const h = process.hrtime(); this._guard('widget ' + x.w.id, () => this._update(x, now, false)); const d = process.hrtime(h); pf.by[x.w.type] = (pf.by[x.w.type] || 0) + d[0] * 1e3 + d[1] / 1e6; });
             pf.n++;
             if (tnow() - pf.t0 > 10000) {

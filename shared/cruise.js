@@ -39,8 +39,6 @@ class Cruise {
         }).catch((e) => this.log.warn('cruise DDS2: ' + e));
     }
 
-    heard() { return this.displayAt !== null; }
-
     // A single bounded summary, only when Highway has requested this
     // source. Never log the payload, location or actual speed.
     summary() {
