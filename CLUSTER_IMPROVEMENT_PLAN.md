@@ -19,3 +19,7 @@
 ### Изменения по замерам
 Оставить M Dials отдельные baked детали, вместо нового 1920×660 RGBA (двойной буфер ещё 9.67 MiB). Приоритет у тика. shared/page.js start ограничивает повтор галереи, kick инвалидирует сразу, shared/hud.js _tick группирует записи, _update не копит замещаемые показания. На M Dials spd/spd_n путь e36.nextPath без coast, rev/rev_n без prediction. При сбросе снять и кэш replay.
 - Этап 3. Далее shared/hud.js _wireClientEvents — verify native list visibility
+
+### Штатный список
+Данные каталога 0.1.0 HmiMediaState 45181 HMI_CID=1 playerMetadata 32770 trackProgress 32771 → _setupVehicleData/_mediaFeed FRONT → Vector media_title, _mediaElapsed. Это не ввод. KombiIF 46363 instance 1 statusMenuCCMessage 32796 отдельный Check Control. [cluster-render.conf:157](https://github.com/robertnisipeanu/idrive-apps/blob/3572d196f8611b1d7f7c93e852e3ca80c15d8546/native/cluster-render/cluster-render.conf#L157) G05: HUD list 0x322, popup 0x321 (в т.ч. звонки) не задают координат панели. Указан контент списка KOMBI 0x1000351 в 0x202. [slots.cpp:238](https://github.com/robertnisipeanu/idrive-apps/blob/3572d196f8611b1d7f7c93e852e3ca80c15d8546/native/cluster-render/src/slots.cpp#L238) map 1/2, :550–575 формат. Проверить сигнал на G01. Не менять panel_yield_slots глобально.
+- Этап 4. Далее shared/cruise.js takeDisplay — check catalogue versus Highway UI
