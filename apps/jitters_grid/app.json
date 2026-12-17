@@ -1,0 +1,28 @@
+{
+  "id": "jitters_grid",
+  "title": "Jitters Grid",
+  "description": "Parked photo calibration for the stock BMW media and phone window. Turn JittersCluster off first. Requires cluster-render and a stationary car.",
+  "version": "1.0.0",
+  "vendor": "custom",
+  "loggingId": "JCG1",
+  "autostart": false,
+  "iconGlyph": "JG",
+  "shared": ["cluster_render_client.js", "visible.js"],
+  "config": {"target": "panel"},
+  "signals": {
+    "de.bmw.infotainment.vehicle.Vehicle2": {"statusCarSpeed2": "rs"}
+  },
+  "settings": [],
+  "screens": [{
+    "name": "MAIN",
+    "kind": "menu",
+    "title": "Jitters Grid 1.0.0",
+    "items": [
+      ["header", "PARK", "Park in P and set JittersCluster to Off first"],
+      ["button", "SHOW_GRID", "Show grid for 2 minutes"],
+      ["button", "HIDE_GRID", "Hide grid"],
+      ["text", "STATUS", "Grid off"],
+      ["text", "PHOTO", "Open the BMW track list and photograph the whole cluster."]
+    ]
+  }]
+}
