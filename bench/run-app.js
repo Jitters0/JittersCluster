@@ -172,8 +172,9 @@ process.on('message', (m) => {
         // back to the demo drive: the manual car "stops" first (speed 0), else car.js would keep its last manual speed
         // and, over 5 km/h, take it for a moving car (Demo data On gives way to a moving car)
         if (mode !== 'manual') hu.feed('de.bmw.infotainment.vehicle.Vehicle2', 'statusCarSpeed2', { speedVehicleCentreOfGravity: 0 });
-        if (settings.get('demo') !== want) press('demo', want);
-    } else if (m.t === 'set') press(m.key, m.value);
+        if (settings.item('demo') && settings.get('demo') !== want) press('demo', want);
+    } else if (m.t === 'grid' && spec.id === 'jitters_grid') ui.comp(m.show ? 'SHOW_GRID' : 'HIDE_GRID').emit('action', {});
+    else if (m.t === 'set') press(m.key, m.value);
     else if (m.t === 'drive') drive = m.value;
     else if (m.t === 'shiftTest' && hud) hud.testShift();
     else if (m.t === 'dropSockets' && hud) { (hud.clients.concat(hud.zeiger.hud ? hud.zeiger.hud.clients : [])).forEach((c) => { if (c.sock) c.sock.destroy(); }); log.info('bench: every cluster-render connection dropped'); }

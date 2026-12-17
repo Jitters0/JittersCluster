@@ -80,3 +80,7 @@ node bench/stress.js 500 100
 # restart the server with BENCH_NEEDLE_MS=30000 for this case only
 node bench/partial.js
 ```
+
+### Parked photo calibration
+
+Run `node bench/server.js jitters_grid` and then `node bench/grid.js timeout` in a second terminal. The fixture presses the app's RHMI buttons via `POST /grid {"show":true}` or `{"show":false}`. Use manual speed 0 first. It checks panel pixels, button presses, list transitions, connection loss, motion, stale data and the real two-minute deadline. Omit `timeout` for the short run. With `BENCH_PIXEL_MIB=1` on the server, run `node bench/grid.js refused` to check cleanup on rejection. The list flag is renderer status only. The bench cannot show where the real BMW window appears or whether the two scenes are displayed simultaneously.

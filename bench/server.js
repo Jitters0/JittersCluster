@@ -347,7 +347,7 @@ const renderServer = net.createServer((sock) => {
             st.app = m.app || '?';
             if (m.proto !== 1) bad('hello proto ' + m.proto + ', service speaks 1');
             log('info', 'renderer: hello from ' + st.app + ' (proto ' + m.proto + ')');
-            const hello = () => !sock.destroyed && writeEv(sock, Object.assign({ ev: 'hello', backend: 'bench', targets: Object.keys(TARGETS).join(',') }, HELLO_FLAGS, HOST_LAYERS ? { host_layers: 1 } : {}));
+            const hello = () => !sock.destroyed && writeEv(sock, Object.assign({ ev: 'hello', backend: 'bench', targets: Object.keys(TARGETS).map(t => t + ':' + TARGETS[t].join('x')).join(',') }, HELLO_FLAGS, HOST_LAYERS ? { host_layers: 1 } : {}));
             const delay = conn === 1 && Number(process.env.BENCH_FIRST_HELLO_MS);
             if (delay > 0) setTimeout(hello, delay); else hello();
             return;
@@ -848,10 +848,17 @@ const web = http.createServer(async (req, res) => {
         child.send({ t: 'cleanRam' });
         res.writeHead(204); return res.end();
     }
+    if (req.method === 'POST' && url === '/grid' && APP_ID === 'jitters_grid') {
+        const b = await body(req);
+        if (!child || typeof b.show !== 'boolean') { res.writeHead(400); return res.end(); }
+        child.send({ t: 'grid', show: b.show });
+        res.writeHead(204); return res.end();
+    }
     if (req.method === 'POST' && url === '/drop-sockets') {
         // the cluster-render service going away for a moment: the app's connections are cut, and its clients reconnect by themselves
         if (!child) { res.writeHead(409); return res.end('app not running'); }
-        child.send({ t: 'dropSockets' });
+        if (APP_ID === 'jitters_grid') renderSocks.forEach(s => s.destroy());
+        else child.send({ t: 'dropSockets' });
         res.writeHead(204); return res.end();
     }
     if (req.method === 'POST' && url === '/restart-cluster') {
