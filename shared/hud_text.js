@@ -131,6 +131,35 @@ function tint(m, boxW, boxH, opts) {
     return out;
 }
 
+/**
+ * An RGBA picture (straight, w x h) scaled by k about its centre into a new buffer, bilinear per channel; what falls
+ * outside is cut and what comes from outside is 0 (M Dials' swelling scale numbers). Byte for byte the old per-pixel
+ * closure version, with the source columns / rows and their weights worked out once per call instead of per channel.
+ */
+function scale(src, w, h, k) {
+    const out = Buffer.alloc(w * h * 4, 0), cx = (w - 1) / 2, cy = (h - 1) / 2;
+    const xo0 = new Int32Array(w), xo1 = new Int32Array(w), fxs = new Float64Array(w);
+    for (let x = 0; x < w; x++) {
+        const sx = cx + (x - cx) / k, x0 = Math.floor(sx);
+        fxs[x] = sx - x0;
+        xo0[x] = x0 >= 0 && x0 < w ? x0 * 4 : -1;          // -1: off the picture, reads 0
+        xo1[x] = x0 + 1 >= 0 && x0 + 1 < w ? (x0 + 1) * 4 : -1;
+    }
+    for (let y = 0; y < h; y++) {
+        const sy = cy + (y - cy) / k, y0 = Math.floor(sy), fy = sy - y0;
+        const r0 = y0 >= 0 && y0 < h ? y0 * w * 4 : -1, r1 = y0 + 1 >= 0 && y0 + 1 < h ? (y0 + 1) * w * 4 : -1;
+        for (let x = 0; x < w; x++) {
+            const fx = fxs[x], a0 = xo0[x], a1 = xo1[x], o = (y * w + x) * 4;
+            for (let c = 0; c < 4; c++) {
+                const p00 = r0 < 0 || a0 < 0 ? 0 : src[r0 + a0 + c], p10 = r0 < 0 || a1 < 0 ? 0 : src[r0 + a1 + c];
+                const p01 = r1 < 0 || a0 < 0 ? 0 : src[r1 + a0 + c], p11 = r1 < 0 || a1 < 0 ? 0 : src[r1 + a1 + c];
+                out[o + c] = Math.round((p00 * (1 - fx) + p10 * fx) * (1 - fy) + (p01 * (1 - fx) + p11 * fx) * fy);
+            }
+        }
+    }
+    return out;
+}
+
 /** Drops every loaded font atlas (they load again when a widget next draws with them). */
 function clearCache() { loadedFonts.clear(); warnedMissing.clear(); }
 
@@ -186,4 +215,4 @@ function bend(m, sw, sh, ow, oh, cx, cy, r, deg) {
     return out;
 }
 
-module.exports = { bend, rotate, drawText, mask, tint, measure, loadFont, clearCache };
+module.exports = { bend, rotate, scale, drawText, mask, tint, measure, loadFont, clearCache };

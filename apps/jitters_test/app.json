@@ -2,7 +2,7 @@
   "id": "jitters_test",
   "title": "Jitters Test",
   "description": "JittersCluster test for M Dials, stock media lists and Highway cruise. Select Off in the regular app before choosing a theme.",
-  "version": "1.3.20",
+  "version": "1.3.21",
   "vendor": "custom",
   "loggingId": "JCT1",
   "maxDiskUsage": 67108864,

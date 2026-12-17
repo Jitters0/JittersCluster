@@ -427,22 +427,6 @@ const NEEDLE_W = 28;             // 1/s: a steady sweep trails the value by 2 / 
 const PATH_KEEP = 0.06;          // s
 const PATH_AHEAD = 0.07;         // s: then on to where the needle will be by then
 const PATH_COAST = 0.25, PATH_COAST_K = 0.5;   // s, and of its speed: then on a little further, for an update that comes late (e36.nextPath)
-/** Scale straight RGBA w x h in place about its centre by k (bilinear; what falls outside is cut): M Dials' swelling scale numbers. */
-function scaleRgba(buf, w, h, k) {
-    const src = Buffer.from(buf), cx = (w - 1) / 2, cy = (h - 1) / 2;
-    for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-            const sx = cx + (x - cx) / k, sy = cy + (y - cy) / k;
-            const x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0, o = (y * w + x) * 4;
-            for (let c = 0; c < 4; c++) {
-                const at = (xx, yy) => (xx < 0 || yy < 0 || xx >= w || yy >= h ? 0 : src[(yy * w + xx) * 4 + c]);
-                const v = (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
-                buf[o + c] = Math.round(v);
-            }
-        }
-    }
-}
-
 function mono() { const t = process.hrtime(); return t[0] * 1000 + t[1] / 1e6; }
 // Durations, timers and "how long ago" run on this, never on Date.now(): the head unit's Linux clock jumps (a car's log,
 // Dec 14 2026: back 452 days in one step, from a March 2028 to December 2026), and a gap worked out across the jump came
@@ -3307,6 +3291,12 @@ class HudApp {
      * A whole repaint of an image widget: the first time (or while its sheet is being filled) the whole widget
      * goes up; after that only the one rectangle around the pixels that changed, or nothing at all.
      */
+    /** A text widget's flat raster made ready to send: swollen by "grow" (a new buffer), then turned by "angle" (clockwise about the box's centre, a number on a dial). */
+    _textFinish(w, buf, grow) {
+        const b = grow !== 1 ? textRaster.scale(buf, w.w, w.h, grow) : buf;
+        return w.angle ? textRaster.rotate(b, w.w, w.h, w.angle) : b;
+    }
+
     _blitDiff(x, buf) {
         const w = x.w, was = x.px;
         x.px = buf;
@@ -4854,6 +4844,10 @@ class HudApp {
             const key = s + '|' + role + '|' + grow;
             if (!force && key === x.last) return;
             x.last = key; x.lastPaint = now;
+            // the flat raster before "grow" depends only on the text and its colour: while a scale number swells or shrinks
+            // with the needle (M Dials, a new size every 0.02) only the cheap scale below runs again, not the glyphs
+            const baseKey = s + '|' + color(this.theme, role).join(',');
+            if (x.baseKey === baseKey && x.base) { this._blitDiff(x, this._textFinish(w, x.base, grow)); return; }
             // "fit": smaller fonts to fall back on when the text is wider than the box (a readout slot showing a
             // longer value than its default) or has a character the font lacks (Retro's seven-segment digits have no
             // letters, + or °), on the same baseline
@@ -4882,8 +4876,8 @@ class HudApp {
             const buf = bd ? textRaster.tint(textRaster.bend(textRaster.mask(bd.w, bd.h, s, { ...topts, align: 'center' }), bd.w, bd.h, w.w, w.h,
                 bd.center[0] - w.x, bd.center[1] - w.y, bd.radius, bd.angle), w.w, w.h, topts) : textRaster.drawText(w.w, w.h, s, topts);
             if (w.lead && s) this._leadIcon(buf, w, s, font, color(this.theme, role));
-            if (grow !== 1) scaleRgba(buf, w.w, w.h, grow);
-            this._blitDiff(x, w.angle ? textRaster.rotate(buf, w.w, w.h, w.angle) : buf);      // "angle": turned clockwise about the box's centre (a number on a dial)
+            x.baseKey = baseKey; x.base = buf;         // kept as drawn: nothing below or after writes into it
+            this._blitDiff(x, this._textFinish(w, buf, grow));
         } else if (w.type === 'lamp') {
             // a warning lamp (Arc Digital): its icon or text in the lit colour while _lamp(id) says so, else in the dim one
             if (!force && now - x.lastPaint < 200) return;
