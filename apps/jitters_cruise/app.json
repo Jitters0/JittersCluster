@@ -1,0 +1,32 @@
+{
+  "id": "jitters_cruise",
+  "title": "Jitters Cruise",
+  "description": "Parked read-only source check for Highway. Press Start in P and photograph the results after 40 seconds. Does not draw on the cluster.",
+  "version": "1.0.0",
+  "vendor": "custom",
+  "loggingId": "JCC1",
+  "autostart": false,
+  "iconGlyph": "CC",
+  "signals": {
+    "de.bmw.dass.driverassistanceapplications.TrafficSignDisplayControl": {"displayDriverAssistanceLongitudinal":"s","_optional":"Longitudinal display"},
+    "de.bmw.infotainment.fasus.FASuS": {"displayDriverAssistenceSystemLongitudinalGuidance":"s","_optional":"Longitudinal guidance"},
+    "de.bmw.infotainment.displaydata.DisplayDataServer2": {"functionalLibraryData":"rs","_optional":"DDS2 cruise display"},
+    "de.bmw.infotainment.displaydataserver.DisplayDataServer": {"functionalLibraryData":"rs","_optional":"DDS cruise display"},
+    "de.bmw.dass.driverassistanceapplications.StatusDisplayXADAndSpeed": {"statusDisplayXAD":"s","statusDisplaySpeed":"s","_optional":"XAD notifications"},
+    "de.bmw.dass.driverassistanceapplications.MultimodalControlDriverAssistance": {"functionAvailabilityDriverAssistance":"rs","_optional":"Assistance availability"},
+    "de.bmw.infotainment.vehicle.Vehicle2": {"statusCarSpeed2":"rs","_optional":"Reference provider"}
+  },
+  "settings": [],
+  "screens": [{
+    "name": "MAIN", "kind": "menu", "title": "Jitters Cruise 1.0.0",
+    "items": [
+      ["button","START","Start check in P / Stop"],
+      ["text","STATUS","Park first. Check takes 40 seconds."],
+      ["text","DDS2","DDS2 -"],
+      ["text","DDS","DDS -"],
+      ["text","LDM","LDM -"],
+      ["text","FAS","FAS -"],
+      ["text","EXTRA","XAD -   AD -   Vehicle2 -"]
+    ]
+  }]
+}
