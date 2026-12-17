@@ -347,7 +347,9 @@ const renderServer = net.createServer((sock) => {
             st.app = m.app || '?';
             if (m.proto !== 1) bad('hello proto ' + m.proto + ', service speaks 1');
             log('info', 'renderer: hello from ' + st.app + ' (proto ' + m.proto + ')');
-            writeEv(sock, Object.assign({ ev: 'hello', backend: 'bench', targets: Object.keys(TARGETS).join(',') }, HELLO_FLAGS, HOST_LAYERS ? { host_layers: 1 } : {}));
+            const hello = () => !sock.destroyed && writeEv(sock, Object.assign({ ev: 'hello', backend: 'bench', targets: Object.keys(TARGETS).join(',') }, HELLO_FLAGS, HOST_LAYERS ? { host_layers: 1 } : {}));
+            const delay = conn === 1 && Number(process.env.BENCH_FIRST_HELLO_MS);
+            if (delay > 0) setTimeout(hello, delay); else hello();
             return;
         }
         if (!st.hello) return bad(m.op + ' before hello');
@@ -707,6 +709,7 @@ function startApp() {
     pipe(c.stdout, 'info');
     pipe(c.stderr, 'warn');
     c.on('message', (m) => {
+        if (boot && m && m.t === 'gallery' && !boot.gallery) boot.gallery = age();
         if (m && m.t === 'settings') lastSettings = m;
         if (m && m.t === 'status') { lastStatus = m; log('info', 'center screen status: ' + m.s); }
         if (m && (m.t === 'values' || m.t === 'settings' || m.t === 'status')) send(m);

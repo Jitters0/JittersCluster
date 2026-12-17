@@ -1065,6 +1065,7 @@ class HudApp {
         const tag = ci ? ' [connection ' + (ci + 1) + ']' : '';
         c.on('ready', () => {
             this.log.info('cluster-render ready' + tag + ' (backend=' + c.backend + (c.hostLayers ? ', hosts from layers' : '') + (c.curves ? ', curves' : ', no curves') + ')');
+            if (!ci && !this.everReady) this.log.info('startup: connect to first hello ' + Math.round(mono() - this.connectAt) + ' ms');
             if (ci === 0 && this.waze && this.target === 'panel') this.waze.hosting(c.hostLayers === true);
             // every (re)connect draws the layout again: the map host (_mapHost) is only set up by a rebuild
             if (this.recovering) {
@@ -1078,6 +1079,7 @@ class HudApp {
         c.on('disconnected', () => {
             // Never replay a partial dial while the other sockets reconnect.
             if (this.widgets.size && this._layerRefs().some((r) => r.c === c)) {
+                this.buildTiming = null;
                 this.recovering = true;
                 this._cancelCurtain();
                 this._layerRefs().forEach((r) => r.c.drop(r.ref));
@@ -1128,6 +1130,7 @@ class HudApp {
                 clearTimeout(this.stallTimers.get(key)); this.stallTimers.delete(key);
                 if (old && old.state === 'stalled' && old.long) this.log.info(name() + ' ' + state + ' after ' + ((tnow() - old.since) / 1000).toFixed(1) + ' s stalled');
             }
+            if (this.buildTiming && state === 'shown') this._shownTiming();
             this._statusSoon();
         });
         c.on('target', (name, state, holder, reason) => {
@@ -1200,7 +1203,10 @@ class HudApp {
         });
     }
 
-    start() {
+    start(entered) {
+        this.connectAt = mono();
+        const init = entered && process.hrtime(entered);
+        if (init) this.log.info('startup: entry to connect ' + Math.round(init[0]*1000 + init[1]/1e6) + ' ms');
         this.log.info('connecting to cluster-render at ' + this.socketPath);
         this.started = true;
         this.clients.forEach((c) => c.connect());
@@ -2597,7 +2603,42 @@ class HudApp {
 
     /* ---------------- layers ---------------- */
 
+    // A 'shown' layer event can arrive before its texture leaves our socket.
+    // Ignore held resources and the independent loader connection.
+    _shownTiming() {
+        const b = this.buildTiming;
+        if (!b || !b.refs.length) return;
+        let wanted = 0, shown = 0;
+        b.refs.forEach(r => {
+            if (!this._mapVariantVisible(r.mapLive)) return;
+            wanted++;
+            const s = this.layerStates.get(r.key);
+            if (s && s.state === 'shown') shown++;
+        });
+        if (shown && !b.first) b.first = Math.round(mono() - b.start);
+        if (shown && wanted === shown && !this._uploading()) {
+            this.log.info('panel ' + this.activeName + ' first shown ' + b.first + ' ms, ' + shown +
+                ' shown and local upload drained ' + Math.round(mono() - b.start) + ' ms');
+            this.buildTiming = null;
+        }
+    }
+
+    _uploading() {
+        return this.clients.some((c, ci) => {
+            if (ci === CURTAIN_CONN || !c.layers.size) return false;
+            if (!c.ready || c.blocked) return true;
+            for (const pair of c.layers) if (pair[1].whole && !c._held(pair[0])) return true;
+            return false;
+        });
+    }
+
+    panelStarting() {
+        return this.target === 'panel' && this._layoutName() !== 'off' &&
+            (!this.activeName || this._uploading());
+    }
+
     _rebuild(reason) {
+        this.buildAt = mono();
         this.rebuildLog = (this.rebuildLog || []).filter((r) => tnow() - r.t < 600000);
         this.rebuildLog.push({ t: tnow(), why: reason || 'settings / theme change' });
         let later = false;
@@ -2754,7 +2795,7 @@ class HudApp {
                     const st = this.layerStates.get(r.key);
                     return this._mapVariantVisible(r.mapLive) && (!st || st.state === 'stalled');
                 });
-                if (waiting.length) cur.quiet = 0; else if (!cur.quiet) cur.quiet = now;
+                if (waiting.length || this._uploading()) cur.quiet = 0; else if (!cur.quiet) cur.quiet = now;
                 ready = !!cur.quiet && now - cur.quiet >= CURTAIN_SETTLE_MS;
             }
             if (ready || now - cur.at >= CURTAIN_MAX_MS) { this._curtainDown(ready ? 'ready' : 'timed out'); return; }
@@ -2773,6 +2814,7 @@ class HudApp {
         cur.dropT = setTimeout(() => this._guard('curtain drop', () => {
             if (this.curtain === cur) this.curtain = null;
             cur.c.drop(cur.ref);
+            this.log.info('panel loader drop ' + Math.round(tnow() - cur.at) + ' ms (' + why + ')');
         }), CURTAIN_OUT_MS + 50);
         this.log.info('loading screen down after ' + ((tnow() - cur.at) / 1000).toFixed(1) + ' s (' + why + ')');
     }
@@ -2795,6 +2837,7 @@ class HudApp {
     _rebuildInner() {
         if (!this.client.ready || this.recovering) return; // the 'ready' handler calls us again
         if (!this.screen.regularOn && !this.panelFault && !this._stockWindow() && this._chosenName() !== 'off' && this._vehKeep()) return;
+        this.buildTiming = null;
         this._layerRefs().forEach((r) => r.c.drop(r.ref));
         this.placed = [];
         this.widgets.clear();
@@ -2983,6 +3026,8 @@ class HudApp {
         const atlasBytes = this._atlasBytes();
         px += atlasBytes;
         this.pixelBytes = px;
+        this.buildTiming = { start: this.buildAt, refs: this._layerRefs() };
+        this.log.info('panel build ' + name + ' registered after ' + Math.round(mono() - this.buildAt) + ' ms');
         const n = this._layerRefs().length, counts = this._connCounts(plan);
         this.log.info('layout "' + layout.name + '": ' + shown.length + ' widgets, ' + this._layerCount(n) + ' (' + effects + ' effects, ' +
             sheets + ' image sheets' + (dims.length ? ' [' + dims.join(' ') + ']' : '') + (own ? ', ' + own + ' own image layers' : '') +
@@ -4469,6 +4514,9 @@ class HudApp {
 
     _tickStats() {
         const t = mono(), st = this.tickStats || (this.tickStats = { t0: t, last: t, n: 0, max: 0, rpm: 0, prev: null, work: 0, workMax: 0 });
+        if (this.buildTiming) this._shownTiming();
+        if (!st.gaps) st.gaps = [];
+        if (st.n) st.gaps.push(t - st.last);
         st.max = Math.max(st.max, t - st.last);
         st.last = t;
         st.n++;
@@ -4478,6 +4526,11 @@ class HudApp {
         if (span < 30) return;
         const ms = this._tickPeriod();
         if (this.activeName && this.activeName !== 'off') {
+            const gaps = st.gaps.sort((a, b) => a - b);
+            const q = p => (gaps[Math.max(0, Math.ceil(p * gaps.length) - 1)] || 0).toFixed(1);
+            this.log.info('JS gaps p95/p99 ' + q(.95) + '/' + q(.99) + ' ms, RSS ' + mib(process.memoryUsage().rss) +
+                ', pixels ' + mib(this.pixelBytes || 0) + ', sockets blocked now ' + this.clients.filter(c => c.blocked).length +
+                ', disconnects ' + (this.dropCount || 0) + ', MAIN ' + (this.ctx.ui && this.ctx.ui.isVisible && this.ctx.ui.isVisible('MAIN') ? 'open' : 'closed'));
             this.log.info('updates: ' + (st.n / span).toFixed(1) + ' a second (asked ' + (1000 / ms).toFixed(1) + '), longest gap ' + Math.round(st.max) +
                 ' ms, rpm changed ' + (st.rpm / span).toFixed(1) + ' times a second, theme ' + this.activeName +
                 '; an update itself ' + (st.work / Math.max(1, st.n)).toFixed(1) + ' ms (max ' + Math.round(st.workMax) + ')');

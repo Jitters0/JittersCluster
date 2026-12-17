@@ -1,6 +1,6 @@
-Прочитай PLAN и §7 CLUSTER_WORKLOG.md.
-Запусти git status --short и BENCH_NODE=$R/node8 node bench/startup.js dist/jitters_test m5 5 после сборки.
-Начни с shared/page.js Page.start и shared/hud.js _curtainWatch. Продолжение от a13a497, проверенный код §6 ниже.
+Прочитай PLAN и §8 CLUSTER_WORKLOG.md.
+Запусти python3 kit/tools/build.py jitters_test и node bench/gallery.js, затем повтор §8.
+Начни с shared/hud.js _packFree и apps/jitters_test/hud/layouts/m5.json. Этап от e724885, ниже пакет §6.
 
 ## Проверенная точка
 Только test/cluster-render-30fps. Не трогать main, его канал Store и служебные настройки renderer. База 5683ba6e756f36d63404d714bf66eda8ad2b2d43. Код [6497156767a03ec0855b0e6cbef21272e81d47a8](https://github.com/Jitters0/JittersCluster/tree/6497156767a03ec0855b0e6cbef21272e81d47a8), документация отдельным коммитом. Jitters Test 1.3.19, jitters_test, JCT1, другое имя пакета, UUID, папка настроек и heartbeat, без автозапуска. По умолчанию Off, byMode false, demo off, keepStrip true. Пресет Fast выбирается отдельно. Меню основной программы может автоматически вернуть тему при смене режима движения, поэтому её byMode тоже выключить.

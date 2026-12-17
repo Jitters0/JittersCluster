@@ -110,18 +110,31 @@ class Page {
 
     start() {
         const ctx = this.ctx;
+        // Let the panel upload first. Never gate the controls indefinitely
+        // on a missing renderer. The loop already follows MAIN visibility.
+        const opened = process.hrtime();
         this.loop = ctx.loop('MAIN', 10, () => {
-            // The gallery is static between taps. In particular, avoid
-            // rasterising every thumbnail ten times a second in software.
-            const elapsed = this.lastGallery && process.hrtime(this.lastGallery);
-            if (this.tab === 'look' && elapsed && elapsed[0] < 2) return;
+            if (!this.painted && this.hud.panelStarting && this.hud.panelStarting() &&
+                    process.hrtime(opened)[0] < 1) return;
+            if (this.tab === 'look') {
+                const h = this.hud, d = h.car && h.car.data(), playing = h.demoPlaying && h.demoPlaying();
+                const key = [h.activeName, h.driveMode, h.drivePhev, h.driveVariant, h.phevSeen,
+                    d && d.demo, d && d.demoShow, d && !(d.speed <= 2), h.isRestarting && h.isRestarting(),
+                    playing ? Math.ceil(h.demoLeft() / 1000) : h.demoBlocked && h.demoBlocked(),
+                    this.yieldNote(), h.lockText && h.lockText()].join('|');
+                if (this.lastGallery === key) return;
+                this.lastGallery = key;
+            } else this.lastGallery = null;
+            this.painted = true;
             return this.render();
+        });
+        if (ctx.ui.onVisible) ctx.ui.onVisible((name, on) => {
+            if (on && name === 'MAIN') this.kick();
         });
         ctx.settings.onChange(() => this.kick());
         if (ctx.fullLog && ctx.fullLog.onChange) ctx.fullLog.onChange(() => { this.fullSize = null; this.kick(); });
         ctx.onLayout(() => this.kick());
         this.hud.onStatus(() => this.kick());
-        this.render();
     }
     kick() { this.lastGallery = null; if (this.loop && this.loop.kick) this.loop.kick(); }
 
@@ -231,7 +244,6 @@ class Page {
 
     /* ---------- drawing ---------- */
     render() {
-        this.lastGallery = this.tab === 'look' ? process.hrtime() : null;
         const cv = this.ctx.canvas(W, H);
         const bottom = G.pageBottom(cv);
         const h = bottom + 8;
