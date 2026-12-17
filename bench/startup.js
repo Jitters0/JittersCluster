@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path'), os = require('os');
 const { fork } = require('child_process');
 const { once } = require('events');
-const stage = path.resolve(process.argv[2] || 'dist/jitters_test');
+const stage = path.resolve(process.argv[2] || 'dist/jitters_cluster');
 const theme = process.argv[3] || 'm5';
 if (!fs.existsSync(path.join(stage, 'meta.json'))) throw Error('Build a dist directory first');
 async function trial() {

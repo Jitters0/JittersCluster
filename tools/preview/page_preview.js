@@ -18,7 +18,7 @@ const zlib = require('zlib');
 const pics = [];
 fs.writeFileSync(path.join(stage, 'previews.js'), `'use strict';
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
-const dir = ${JSON.stringify(path.join(root, 'apps', 'jitters_test', 'hud', 'previews'))};
+const dir = ${JSON.stringify(path.join(root, 'apps', 'jitters_cluster', 'hud', 'previews'))};
 const cache = {};
 module.exports = { get(name, size) {
     const k = name + ':' + size;
@@ -38,7 +38,7 @@ const { Canvas } = require(path.join(stage, 'kit', 'canvas'));
 const themes = require(path.join(stage, 'kit', 'themes'));
 const Page = require(path.join(stage, 'page'));
 
-const spec = JSON.parse(fs.readFileSync(path.join(root, 'apps', 'jitters_test', 'app.json'), 'utf8'));
+const spec = JSON.parse(fs.readFileSync(path.join(root, 'apps', 'jitters_cluster', 'app.json'), 'utf8'));
 const store = {};
 spec.settings.forEach((s) => { store[s.key] = s.default; });
 store.hudLayout = 'apex'; store.units = 'metric'; store.mapInTheme = true;
@@ -53,7 +53,7 @@ const quiet = (target) => new Proxy(target, {
 let last = null;
 const seen = new Set();
 const ctx = {
-    spec, dataDir: process.env.PREVIEW_LOG_DIR || path.join(root, 'bench', '.data', 'jitters_test'),
+    spec, dataDir: process.env.PREVIEW_LOG_DIR || path.join(root, 'bench', '.data', 'jitters_cluster'),
     canvas: (w, h) => { const c = new Canvas(w, h); if (process.env.COLLECT) { const t0 = c.text.bind(c); c.text = (str, ...a) => { seen.add(String(str)); return t0(str, ...a); }; } c.target = function () { return c; }; c.pointer = null; c.image = (id, x, y, w, h) => { const p = global.__pics[id]; if (p) c.drawImage(p.px, p.w, p.h, x, y, w, h); }; return c; },
     theme: () => themes.THEMES.m_tricolour,
     loop: () => ({ stop() {} }),
@@ -76,8 +76,8 @@ const hud = quiet({
     themeLocked: (n) => !!process.env.PREVIEW_LOCKED && ['alpina', 'live', 'concept'].indexOf(n) >= 0,
     lockText: () => (process.env.PREVIEW_LOCKED ? 'Alpina, Live Cockpit and Concept unlock the next time the app or the car starts' : ''),
     waze: { info: () => ({ text: 'Map showing in the theme', up: true, ok: true }) },
-    // the real logo lookup on the bench's data folder (put test PNGs in bench/.data/jitters_test/logos/)
-    logos: new (require(path.join(stage, 'logos.js')).Logos)(path.join(root, 'bench', '.data', 'jitters_test'), { info() {}, warn() {} }),
+    // the real logo lookup on the bench's data folder (put test PNGs in bench/.data/jitters_cluster/logos/)
+    logos: new (require(path.join(stage, 'logos.js')).Logos)(path.join(root, 'bench', '.data', 'jitters_cluster'), { info() {}, warn() {} }),
 });
 const outDir = path.join(__dirname, 'out');
 fs.mkdirSync(outDir, { recursive: true });

@@ -8,6 +8,7 @@
  * closed (OAP apps stay up in the background), so the page is only needed for changes. The kit's own
  * settings list stays one tap away (the bar's All settings).
  */
+const entered = process.hrtime();
 const mgu = require('./kit/mgu');
 const HudApp = require('./hud');
 const Page = require('./page');
@@ -18,7 +19,7 @@ const Page = require('./page');
 function startHud(ctx) {
     try {
         const hud = new HudApp(ctx);
-        hud.start();
+        hud.start(entered);
         process.on('exit', () => { try { hud.stop(); } catch (e) { /* exiting anyway */ } });
         return hud;
     } catch (e) {

@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
-const P = require('../dist/'+(process.env.BENCH_APP || 'jitters_test')+'/source/javascript/hud').prototype;
+const P = require('../dist/'+(process.env.BENCH_APP || 'jitters_cluster')+'/source/javascript/hud').prototype;
 const {nextPath,pathAt} = require('../shared/e36');
 const {ClusterRender} = require('../shared/cluster_render_client');
 const opts = {setting:()=>true};

@@ -2,8 +2,8 @@
 // 1 hour + 10 seconds of synthetic monotonic time, not a real-time soak.
 // Exercise the shipped handlers and layouts including renderer clock wrap.
 const assert = require('node:assert/strict');
-const P = require('../dist/jitters_test/source/javascript/hud').prototype;
-const {widgets}=require('../apps/jitters_test/hud/layouts/m5.json');
+const P = require('../dist/jitters_cluster/source/javascript/hud').prototype;
+const {widgets}=require('../apps/jitters_cluster/hud/layouts/m5.json');
 let now=0, speed=0, rpm=0;
 const hud=Object.assign(Object.create(P),{activeName:'m5', setting:k=>k==='units'?'metric':true,
     _engineOff:()=>false, _raw:k=>k==='rpm'?rpm:speed});

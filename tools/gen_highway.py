@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the Highway theme's layout (apps/jitters_test/hud/layouts/highway.json). Edit this and run it again:
+"""Write the Highway theme's layout (apps/jitters_cluster/hud/layouts/highway.json). Edit this and run it again:
 
     python3 tools/gen_highway.py
 
@@ -18,8 +18,8 @@ Rules the layout keeps (from the other themes and the car):
 import json, os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, '..', 'apps', 'jitters_test', 'hud', 'layouts', 'highway.json')
-FONTS = os.path.join(HERE, '..', 'apps', 'jitters_test', 'hud', 'fonts')
+OUT = os.path.join(HERE, '..', 'apps', 'jitters_cluster', 'hud', 'layouts', 'highway.json')
+FONTS = os.path.join(HERE, '..', 'apps', 'jitters_cluster', 'hud', 'fonts')
 
 
 def cell(font):

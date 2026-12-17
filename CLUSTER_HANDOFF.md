@@ -1,3 +1,5 @@
+> **17.12.2026: тестовое приложение удалено.** Проверенный на машине код Jitters TEST 1.3.22 выпущен в main как JittersCluster 1.3.19 (см. CLUSTER_WORKLOG.md §14). Указания ниже про отдельную ветку и jitters_test устарели.
+
 Прочитай CLUSTER_IMPROVEMENT_PLAN.md и §11 CLUSTER_WORKLOG.md, сверь git status --short и git log -3.
 Запусти node bench/startup.js dist/jitters_test m5 5 после сборки в отдельном каталоге по инструкции ниже.
 Начни с shared/hud.js _shownTiming. Сопоставь hello, разницу shown шкал и стрелок и момент reveal с пассивным журналом BMW, если он появится.

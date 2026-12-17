@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
-const Page = require('../dist/jitters_test/source/javascript/page');
+const Page = require('../dist/jitters_cluster/source/javascript/page');
 let tick, visible, change, paints = 0, busy = true;
 const d = {speed:0};
 const ctx = {

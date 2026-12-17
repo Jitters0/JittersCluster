@@ -133,7 +133,7 @@ CLUSTER_FONTS = [
     ('hw_set', 'BarlowCondensed-Bold.ttf', 66, DIGITS + '-'),
     ('hw_word', 'BarlowCondensed-SemiBold.ttf', 38, UPPER + DIGITS + ' /.'),
 ]
-FONTS = {'jitters_test': CLUSTER_FONTS}     # (HUD_FONTS: the HUD Widgets app, not in JittersCluster)
+FONTS = {'jitters_cluster': CLUSTER_FONTS}     # (HUD_FONTS: the HUD Widgets app, not in JittersCluster)
 PAD = 2
 ATLAS_W = 1024
 

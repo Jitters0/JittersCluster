@@ -33,7 +33,7 @@ class Screen {
      * then neither app steps aside (either app knowing is enough: it writes "apart" in its file).
      */
     constructor(me, dataDir, log, isOn, onChange, apart) {
-        this.me = me === 'cluster' ? 'jitters_test_z' : me;
+        this.me = me;
         this.other = me === 'cluster' ? 'hud' : 'cluster';
         this.otherName = NAMES[this.other];
         this.dir = process.env.SCREEN_DIR || DIR;

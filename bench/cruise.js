@@ -2,7 +2,7 @@
 // node bench/cruise.js after the normal bench build
 const assert = require('node:assert/strict');
 const {Cruise} = require('../shared/cruise');
-const Hud = require('../dist/'+(process.env.BENCH_APP || 'jitters_test')+'/source/javascript/hud');
+const Hud = require('../dist/'+(process.env.BENCH_APP || 'jitters_cluster')+'/source/javascript/hud');
 let sub;
 const signals = {watch(iface,instance,h,log,opts){sub={iface,instance,h,opts};}};
 const c = new Cruise({signals},{info(){},warn(){assert.fail('watch');}});

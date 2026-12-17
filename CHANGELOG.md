@@ -2,10 +2,19 @@
 
 Newest first. Dates are when the build was pushed.
 
-## Dec 17 2026 (Jitters TEST 1.3.22, test app — do not install)
+## Dec 17 2026 (JittersCluster 1.3.19)
 
-- **New in the Store list: Jitters TEST - do not install** (`apps/jitters_test`). The owner's test build for checking changes before they reach JittersCluster; regular users should not install it. JittersCluster itself stays at 1.3.18 and is not updated by this change.
-- What the test build tries: M Dials shows its scales and needles together; the centre-screen page no longer holds up the cluster (software frames drawn in slices, layouts not re-read on every page frame, logs written in the background); swelling scale numbers are cached. Gaps over 100 ms in the cluster updates are logged with what caused them. Checked on the bench only. Details: CLUSTER_WORKLOG.md.
+The code the owner checked on the car as Jitters TEST 1.3.22 (steady frame rate, no stalls, much faster first draw). The separate test app is removed from the Store list.
+
+- **Smoothness:** the centre-screen page no longer holds up the cluster: its software frames are drawn in short slices between cluster updates, and the layouts are no longer re-read on every page frame (a page frame took 223 ms on the car before). Logs are written in the background. Writes to cluster-render go out in one batch per update. Gaps over 100 ms are counted in the log, and over 200 ms logged with what caused them.
+- **M Dials:** the scales, labels and needles appear together instead of piece by piece (the theme stays transparent until all are ready, and gives the panel back to BMW after 5 s if they never are); one needle texture for both dials; the swelling scale numbers are cached.
+- **Music:** while the car's own track list from the steering wheel is open, the theme makes room for it; the wheel's commands are left to the car.
+- **Highway cruise:** stale or unrelated DisplayDataServer2 data is ignored; without data the set speed is not shown.
+- **Page:** the theme previews upload after the cluster's own pictures.
+
+## Dec 15 2026 (JittersCluster 1.3.18)
+
+- **M Dials:** predictive rev animation off; version bumped for a retest on the car.
 
 ## Dec 15 2026 (JittersCluster 1.3.17)
 

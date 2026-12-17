@@ -260,3 +260,9 @@ gallery и motion OK. USB-пакет не собран: в этой среде �
 Оставшиеся колбэки >15 мс в 1.3.22 — сборка темы при её выборе (panel build 282 и 123 мс) и первый кадр страницы при старте; во время показа темы их нет. Цифры ПК; на машине страница была ~4,5 раза медленнее (223 мс против ~49 мс здесь до правок), но куски ограничены по времени самого устройства.
 Регрессии: gallery, motion, media (vector, highway), windows new, coexist, cruise, signals-order OK; shader_budget --all без отметок падения.
 Не проверено: путь GPU-рендерера страницы (там растеризации в JS нет), реальная машина. USB-пакет не собран (нет oap-sdk). На машине смотреть `cluster update held up`, `gaps over 100 ms` и `longest slice` в Settings → Log.
+
+## §14 • 2026-12-17 • main • 3f5d21e → JittersCluster 1.3.19
+Владелец проверил Jitters TEST 1.3.22 на машине: стабильный FPS, лагов нет, отрисовка намного быстрее. Код перенесён в основное приложение, тестовое удалено.
+- apps/jitters_cluster: main.js, hud/layouts/m5.json, highway.json из apps/jitters_test; app.json — только version 1.3.19 (id, UUID, loggingId OAC1, autostart, значения по умолчанию основного приложения сохранены).
+- Убраны изменения, нужные только тестовому id: shared/screen.js и shared/z_screen.js возвращены к 5683ba6 (тестовая версия писала heartbeat под именем jitters_test и уступала панель основному приложению), из shared/hud.js убраны три проверки screen.regularOn.
+- apps/jitters_test удалён, ссылки в bench/ и tools/ снова на jitters_cluster. Записи CHANGELOG 1.3.18 (не было) и 1.3.19.

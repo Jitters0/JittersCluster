@@ -62,7 +62,7 @@ async function run(){
         }
         return;
     }
-    const themes=require('../apps/jitters_test/app.json').settings.find(x=>x.key==='hudLayout')
+    const themes=require('../apps/jitters_cluster/app.json').settings.find(x=>x.key==='hudLayout')
         .options.map(o=>o[0]).filter(t=>!['off','grid','mapcal'].includes(t));
     let rows=[];
     const keys=()=>new Set(panel(rows).map(l=>l.key));

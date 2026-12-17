@@ -30,7 +30,7 @@ async function run(){
 run();
 
 // Fast state-machine coverage. Keep separate from the live socket test above.
-const proto=require('../dist/jitters_test/source/javascript/hud').prototype;
+const proto=require('../dist/jitters_cluster/source/javascript/hud').prototype;
 let changes=0;
 const model={log:{info(){}}, _rebuild(){changes++;}};
 const slot='slot 0x202 status 2: 0x1000351 class 0 map 1';

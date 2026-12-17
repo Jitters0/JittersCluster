@@ -15,7 +15,7 @@
 # cauliflowermossgrape/idrive7-apps' docs) and SSH access as root.
 set -euo pipefail
 
-APP_ID="${APP:-jitters_test}"
+APP_ID="${APP:-jitters_cluster}"
 OAP_ROOT="/var/opt/public/oap"
 
 usage() {

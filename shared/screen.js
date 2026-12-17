@@ -31,8 +31,7 @@ class Screen {
      * then neither app steps aside (either app knowing is enough: it writes "apart" in its file).
      */
     constructor(me, dataDir, log, isOn, onChange, apart) {
-        this.me = me === 'cluster' ? 'jitters_test' : me;
-        this.regularOn = false;
+        this.me = me;
         this.other = me === 'cluster' ? 'hud' : 'cluster';
         this.otherName = NAMES[this.other];
         this.dir = process.env.SCREEN_DIR || DIR;
@@ -72,20 +71,6 @@ class Screen {
 
     beat() {
         this._read();
-        if (this.me === 'jitters_test') {
-            // The main app keeps its own heartbeat. Never overwrite it
-            // and never compete with a fresh claim to the panel.
-            let active = false;
-            try {
-                const f = path.join(this.dir, 'cluster.json');
-                const age = Date.now() - fs.statSync(f).mtime.getTime();
-                active = age >= 0 && age < FRESH_MS && JSON.parse(fs.readFileSync(f, 'utf8')).on === true;
-            } catch (e) { /* no regular instance */ }
-            if (active !== this.regularOn) {
-                this.regularOn = active;
-                this.onChange();
-            }
-        }
         this._write(this.isOn());
     }
 
