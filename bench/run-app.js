@@ -112,6 +112,7 @@ setInterval(() => {
     hu.feed('de.bmw.infotainment.KombiIF', 'statusRangeTankStatus', { fluidLevelFuelTank: Math.round(num('fuelL', 40)), range: Math.round(num('range', 450)) });
     // BMW's vehicle state (the switch-off guard, shared/vehicle_state.js), only when the POST carries `condition`
     // (a number such as 10, 12, 5, or a name such as 'FAHREN'): without it the app sees no state, as on an older car
+    if (manual.ccm !== undefined) hu.feed('de.bmw.infotainment.KombiIF', 'statusMenuCCMessage', {numberCheckControlMessage1:manual.ccm});
     if (manual.condition !== undefined && manual.condition !== null) hu.feed('de.bmw.infrastructure.VehicleCondition', 'VehicleCondition', { statusConditionVehicle: manual.condition });
     // the cruise control (shared/cruise.js), only when the POST carries `cruise`: { set (km/h), active (1 / 0) }, or null for off.
     if (manual.cruise !== undefined) {

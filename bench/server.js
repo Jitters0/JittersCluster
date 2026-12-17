@@ -148,7 +148,7 @@ function textStyle(l, m) {
 }
 // BENCH_RENDERER=old: the hello of a cluster-render before 0.8.5 (no "curves": replacing an animation was costly)
 // text 1 (cluster-render 0.8.11): fonts and text layers; BENCH_NO_TEXT=1 leaves it out (a 0.8.10 or older)
-const HELLO_FLAGS = process.env.BENCH_RENDERER === 'old' ? {} : Object.assign({ curves: 1 }, process.env.BENCH_NO_TEXT ? {} : { text: 1 });
+const HELLO_FLAGS = process.env.BENCH_RENDERER === 'old' ? {} : Object.assign({ curves: 1, cutout: 1 }, process.env.BENCH_NO_TEXT ? {} : { text: 1 });
 
 const TOTAL_ASSETS = 32, ASSETS_PER_CLIENT = 16;   // CompositorLimits assets / assets_per_client
 const mib = (b) => (b / 1048576).toFixed(1) + ' MiB';
@@ -189,6 +189,7 @@ function log(level, text) {
 
 /* ---------- the fake cluster-render ---------- */
 
+const cuts = new Map();
 const layers = new Map();   // key "conn:ref" -> layer
 let nextConn = 1;
 // hosting from layers (BENCH_HOST_LAYERS=1): the map's host { conn, sock, app, m, state, reason }, one at most
@@ -322,6 +323,7 @@ const renderServer = net.createServer((sock) => {
         let n = 0;
         layers.forEach((l, k) => { if (l.conn === conn) { layers.delete(k); n++; } });
         log('info', 'renderer: ' + st.app + ' disconnected, dropped its ' + n + ' layer(s)');
+        cuts.forEach((v,k) => { if (v.conn === conn) cuts.delete(k); });
         renderSocks.delete(conn);
         if (mapHost && mapHost.conn === conn) hostEnd('client gone');
         sceneChanged();
@@ -350,6 +352,12 @@ const renderServer = net.createServer((sock) => {
         const key = conn + ':' + m.ref;
         const l = layers.get(key);
         switch (m.op) {
+            case 'cutout': {
+                const id = conn + ':' + m.target + ':' + (m.id || 0);
+                if (m.w && m.h) cuts.set(id, Object.assign({conn}, m));
+                else cuts.delete(id);
+                return;
+            }
             case 'layer': {
                 if (!TARGETS[m.target]) return refuse('layer', m.ref, 'unknown target ' + m.target);
                 if (m.class && CLASSES.indexOf(m.class) < 0) return refuse('layer', m.ref, 'unknown class ' + m.class);
@@ -725,6 +733,7 @@ const web = http.createServer(async (req, res) => {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
         return fs.createReadStream(path.join(__dirname, 'page.html')).pipe(res);
     }
+    if (req.method === 'GET' && url === '/cuts') return res.end(JSON.stringify(Array.from(cuts.values())));
     if (req.method === 'GET' && url === '/scene') {
         // the layers as the service holds them (for checking from a script): sceneMeta plus a text layer's string and font
         const out = sceneMeta().map((m) => { const l = layers.get(m.key) || {}; return Object.assign({}, m, { fs: undefined, text: l.text, font: l.fontKey }); });

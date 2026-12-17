@@ -2945,7 +2945,7 @@
       "key": "keepStrip",
       "label": "Leave BMW's bottom strip clear",
       "type": "bool",
-      "default": false
+      "default": true
     },
     {
       "key": "mModel",

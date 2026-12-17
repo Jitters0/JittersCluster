@@ -767,6 +767,7 @@ class HudApp {
         this.layouts.onChange(() => this._rebuild());
         ctx.settings.onChange((key) => {
             // a theme or layout picked anywhere (the page asks first, the kit's All settings list doesn't): no longer stepping aside
+            if (THEME_KEYS_ALL.indexOf(key) >= 0 || key === 'byMode') this.panelFault = null;
             if ((THEME_KEYS_ALL.indexOf(key) >= 0 || key === 'byMode') && this.screen.yielded) this.screen.release();
             if (PLACE_KEYS.indexOf(key) >= 0) this._guard('place', () => this._place());
             else if (LIVE_KEYS.indexOf(key) >= 0) this.widgets.forEach((x) => { x.last = null; });
@@ -1066,10 +1067,24 @@ class HudApp {
             this.log.info('cluster-render ready' + tag + ' (backend=' + c.backend + (c.hostLayers ? ', hosts from layers' : '') + (c.curves ? ', curves' : ', no curves') + ')');
             if (ci === 0 && this.waze && this.target === 'panel') this.waze.hosting(c.hostLayers === true);
             // every (re)connect draws the layout again: the map host (_mapHost) is only set up by a rebuild
-            if (ci === 0) this._rebuild(this.everReady ? 'cluster-render came back' : 'start'); else this._status();
+            if (this.recovering) {
+                if (this.clients.every((client) => client.ready)) {
+                    this.recovering = false;
+                    this._rebuild('renderer connections restored');
+                }
+            } else if (ci === 0) this._rebuild(this.everReady ? 'cluster-render came back' : 'start'); else this._status();
             if (ci === 0) this.everReady = true;
         });
         c.on('disconnected', () => {
+            // Never replay a partial dial while the other sockets reconnect.
+            if (this.widgets.size && this._layerRefs().some((r) => r.c === c)) {
+                this.recovering = true;
+                this._cancelCurtain();
+                this._layerRefs().forEach((r) => r.c.drop(r.ref));
+                this.widgets.clear();
+                this.placed = [];
+                this.sheets = [];
+            }
             this.dropCount = (this.dropCount || 0) + 1;
             this.log.warn('cluster-render disconnected' + tag + ', client will retry (' + this.dropCount + ' so far)');
             if (ci === this.hostCi && this.waze) this.waze.hostState(null);
@@ -1093,6 +1108,10 @@ class HudApp {
             const name = () => { const w = this._widgetOf(ci, ref); return 'layer ' + ref + tag + (w ? ' (' + w + ')' : ''); };
             if (state === 'error' || (state === 'waiting' && !same)) this.log.warn(name() + ' ' + state + (reason ? ': ' + reason : ''));
             // a layer with u_time: its clock starts (again) as it is attached, about when it shows: paths start over
+            if (c.layers.has(ref) && (state === 'error' || (state === 'waiting' && /layer cap|too many|memory/i.test(reason)))) {
+                this._panelFailed(name() + ' ' + state);
+                return;
+            }
             if (state === 'shown' && !same) this.widgets.forEach((x) => { if (x.ci === ci && x.ref === ref && (x.w.type === 'e36needles' || (x.w.type === 'adial' && x.w.path))) { x.t0 = mono(); x.path = null; x.last = null; } });
             if (state === 'stalled' && !same) {
                 // normal for a moment after a rebuild (pixels on their way); a problem only if it lasts
@@ -1102,6 +1121,7 @@ class HudApp {
                     const now = this.layerStates.get(key);
                     if (now !== st) return;
                     st.long = true;
+                    if (c.layers.has(ref)) this._panelFailed(name() + ' stalled');
                     this.log.warn(name() + ' still stalled after ' + STALL_WARN_MS / 1000 + ' s: no pixels reached cluster-render' + (reason ? ' (' + reason + ')' : ''));
                 }), STALL_WARN_MS));
             } else if (state !== 'stalled') {
@@ -1129,6 +1149,10 @@ class HudApp {
                         if (this.started && this.activeName === 'alpina') this._rebuild('Alpina lookup refused; using the procedural shader');
                     });
                 }
+                return;
+            }
+            if (/^(layer|font|asset|bind)$/.test(op) && c.layers.has(ref)) {
+                this._panelFailed(op + ': ' + reason);
                 return;
             }
             if (!this.refused) this.refused = (w || op) + ': ' + reason;   // the first one, until the next rebuild
@@ -1520,7 +1544,10 @@ class HudApp {
     }
 
     _guard(what, fn) {
-        try { fn(); } catch (e) { this.log.error('hud ' + what + ': ' + (e && e.stack || e)); }
+        try { fn(); } catch (e) {
+            this.log.error('hud ' + what + ': ' + (e && e.stack || e));
+            if (what === 'rebuild') this._panelFailed('layout failed');
+        }
     }
 
     /* ---------------- status line (the center screen's first row) ---------------- */
@@ -1566,6 +1593,7 @@ class HudApp {
 
     /** The layout name to show now: per drive mode when that's on and known, else the plain setting. */
     _layoutName() {
+        if (this.panelFault || this._stockWindow()) return 'off';
         if (this.screen && this.screen.yielded) return 'off';
         if (this.claimBy) return 'off';
         if (this.vstate.hold()) return 'off';           // the switch-off guard (_vehKeep keeps what is up at 8)
@@ -1717,6 +1745,7 @@ class HudApp {
         const what = this.target === 'panel' ? 'cluster' : 'HUD';
         if (this.activeName === 'off' && this.vehHeld) return this.label + ' paused: the car is off or switching on / off (vehicle state ' + this.vstate.text() + '); it comes back when the car is on';
         if (this.activeName === 'off' && this.claimBy) return this.label + ' off: ' + this.claimBy.charAt(0).toUpperCase() + this.claimBy.slice(1) + ' has the HUD; it comes back when that app lets go';
+        if (this.panelFault) return this.label + ' off: ' + this.panelFault + ' (select a theme to retry)';
         if (this.activeName === 'off' && this.screen.yielded) return this.label + ' off: ' + this.screen.otherName + ' has the screen, pick one here to take it back';
         if (this.activeName === 'off') return this.label + ' off' + mode + ": BMW's own " + what + ' shows';
         const name = this._layoutLabel(this.activeName);
@@ -2577,11 +2606,53 @@ class HudApp {
             this._ccmOpen(false);
         }
     }
+    _stockWindow() {
+        return this.ccmOpen && !this.client.canCut;
+    }
+
+    _cancelCurtain() {
+        const cur = this.curtain;
+        if (!cur) return;
+        this.curtain = null;
+        clearTimeout(cur.pending);
+        clearTimeout(cur.checkT);
+        clearTimeout(cur.dropT);
+        if (cur.ref) cur.c.drop(cur.ref);
+    }
+
+    // Drop the whole partial layout, including cached textures. A deliberate
+    // theme selection can retry. A reconnect alone must not loop on OOM.
+    _panelFailed(reason) {
+        if (this.target !== 'panel' || this.panelFault || !this.started) return;
+        this.panelFault = reason;
+        this.log.warn('Returning to BMW: ' + reason);
+        // Closing releases even half-created resources whose refs the
+        // renderer refused. Do not send drops against unregistered refs.
+        this.clients.forEach((c) => {
+            c.close();
+            c.layers.clear();
+            c.pendingFrames.clear();
+            c.layerHosts.clear();
+        });
+        this._cancelCurtain();
+        this.widgets.clear();
+        this.sheets = [];
+        this.placed = [];
+        this.activeName = 'off';
+        this.mapLayout = false;
+        this._wazeWant();
+        setImmediate(() => { if (this.started && !this.restarting) this.clients.forEach((c) => c.connect()); });
+        this.atlases.clear();
+        if (this.gEnvTex) this.gEnvTex.clear();
+        this._status();
+    }
+
     _ccmOpen(open, why) {
         if (open === !!this.ccmOpen) return;
         this.ccmOpen = open;
         const [x, y, w, h] = CCM_WINDOW;
         this.client.cutout('panel', open ? { x, y, w, h } : null);
+        if (!this.client.canCut && this.started) this._rebuild('BMW Check Control');
         this.log.info('check control window ' + (open ? 'open' : 'closed') + (why ? ' (' + why + ')' : ''));
     }
 
@@ -2593,12 +2664,14 @@ class HudApp {
      */
     _curtainFirst() {
         const cur = this.curtain;
+        if (this._layoutName() === 'off') { this._cancelCurtain(); return false; }
         if (cur && cur.pending) return true;                 // already on its way up: the rebuild it runs sees this change too
         if (this.target !== 'panel' || this.setting('loadAnim') === false || !this.client.ready) return false;
         const next = this._layoutName();
         if (!next || next === 'off' || next === this.activeName || CAL_LAYOUTS[next]) return false;
         if (cur && !cur.leaving) { this._curtainWatch(); return false; }     // still up (a quick second change): rebuild under it now
         this._curtainUp();
+        if (!this.curtain) return false;
         this.curtain.pending = setTimeout(() => this._guard('curtain rebuild', () => {
             this.curtain.pending = null;
             this._guard('rebuild', () => this._rebuildInner());
@@ -2679,8 +2752,8 @@ class HudApp {
     }
 
     _rebuildInner() {
-        if (!this.client.ready) return; // the 'ready' handler calls us again
-        if (this._vehKeep()) return;
+        if (!this.client.ready || this.recovering) return; // the 'ready' handler calls us again
+        if (!this.panelFault && !this._stockWindow() && this._chosenName() !== 'off' && this._vehKeep()) return;
         this._layerRefs().forEach((r) => r.c.drop(r.ref));
         this.placed = [];
         this.widgets.clear();
