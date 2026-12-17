@@ -27,7 +27,7 @@ import json
 import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LAYOUTS = os.path.join(ROOT, 'apps', 'jitters_cluster', 'hud', 'layouts')
+LAYOUTS = os.path.join(ROOT, 'apps', 'jitters_test', 'hud', 'layouts')
 STRIP_TOP = 660
 GAP = 4                      # what is left between the theme and BMW's strip
 

@@ -7,7 +7,7 @@ apps/<app>/hud/previews/<layout>.json = { big, small[, full]: {w, h, z} } (full:
 zlib-deflated RGBA rows (opaque). The build packs hud/ into hud.pack; previews.js inflates them.
 
     # the app's bench must be running (node bench/server.js <app>, BENCH_PORT=...)
-    uv run -q --with pillow python -I tools/previews.py jitters_cluster 8078
+    uv run -q --with pillow python -I tools/previews.py jitters_test 8078
     (the KurdBimmer themes' pictures: see tools/preview/ and the README)
 
 The bench's settings are put back afterwards. The raw shots are kept in ../design/previews-src/<app>/.

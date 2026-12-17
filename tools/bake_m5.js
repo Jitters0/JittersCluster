@@ -29,7 +29,7 @@ const shaders = require('../shared/shaders');
 const BENCH = process.argv[2] || 'http://localhost:8078';
 const US = process.argv[3] === 'us';     // the bench's units are US: only the speed dial's scale differs, baked as m5-spd-us
 const ROOT = path.join(__dirname, '..');
-const HUD = path.join(ROOT, 'apps/jitters_cluster/hud');
+const HUD = path.join(ROOT, 'apps/jitters_test/hud');
 const OUT = '/tmp/bake_m5';
 const layout = JSON.parse(fs.readFileSync(path.join(HUD, 'layouts/m5.json'), 'utf8'));
 const byId = {};

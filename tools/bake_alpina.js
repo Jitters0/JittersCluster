@@ -6,7 +6,7 @@ const path = require('path');
 const zlib = require('zlib');
 const { signature, localPath, wordmark } = require('../shared/alpina_geometry');
 
-const hud = path.join(__dirname, '../apps/jitters_cluster/hud');
+const hud = path.join(__dirname, '../apps/jitters_test/hud');
 const w = JSON.parse(fs.readFileSync(path.join(hud, 'layouts/alpina.json'), 'utf8')).widgets.find((x) => x.type === 'aview');
 const local = (pts) => pts.map(([x, y]) => [x - w.x, y - w.y]);
 const { path: scale, cum } = localPath(w);
