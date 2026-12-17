@@ -311,3 +311,21 @@ DoD утилиты на эмуляторе пройден. Нет установ
 python3 ../.cluster-research/fit.py (локальный NumPy, ручная оцифровка). Два независимых преобразования пикселей фото в panel по 30 крестам, ещё 15 контрольных на каждом, максимальная невязка 2.09 и 1.68 px с округлением вверх. Поправки на сдвиг камеры по логотипу, спидометру и правому краю шкалы (+2,+3) и (−1,−1). Рамка фото (1215,700) (1646,703) (1648,1008) (1217,1011) даёт x≈1221…1833 y≈179…602, значок заголовка с y≈105, низ панели с y≈640. Запас до x=1200…1856 y=80…620 учитывает тень, точность ручной привязки и заголовок. Невязка по меткам не гарантирует точность границ для других машин.
 
 git ls-remote origin HEAD refs/heads/main refs/heads/test/native-media-windows подтвердил main 9f7d564 и тест 5081993. git -C ../.cluster-research/idrive-apps show c3e38c8:native/cluster-render/src/server.cpp и [format_status](https://github.com/robertnisipeanu/idrive-apps/blob/c3e38c830b0f71e4eb9537c08ddd1ce7bbc4a2b4/native/cluster-render/src/server.cpp#L2497-L2616) дают target и владельцев слоёв. Это upstream, версия BMW неизвестна. DoD геометрии пройден, изменены только PLAN, WORKLOG и HANDOFF, откатов нет. Далее проверить одновременную видимость в модели, оставить BMW при отсутствии подтверждения.
+## 18. 2026-12-17 • test/native-media-windows • 6460f00
+По просьбе владельца сравнить исчезновение левой и правой сетки при открытии музыки. [Jitters Grid 1.1.0](https://github.com/Jitters0/JittersCluster/blob/61d3b5b617be52ef9978594f0043ec4396c2ef65/apps/jitters_grid/main.js#L38-L82), тот же jitters_grid / JCG1. grid.js grid(rect) оставляет прозрачными скорость X3, Check Control и нижнюю полосу. main.js show(side) выводит только выбранные слои, без реакции на музыку. Таймер общий внутри сеанса, повторный выбор не продлевает его. Один сокет для двух независимых image на общей цели panel. P вручную, приложение проверяет только свежую нулевую скорость. Нет автозапуска, управления рулём, запроса статуса слотов или диагностики. Изменены только Grid и bench/grid.js, run-app.js, server.js. Черновик M Dials исключён из коммита.
+
+Команды из чистой копии исходников с oap-sdk и каталогом §0. Пути временных файлов за пределами git.
+```sh
+R=/workspace/.cluster-research
+D="$R/g11"
+(cd "$D" && MGU_SOMEIP_CATALOG="$R/inputs/1-someip-interfaces.json" python3 kit/tools/build.py jitters_grid)
+find "$D/dist/jitters_grid/source/javascript" -name '*.js' -print0 | xargs -0 -n1 "$R/node8" --check
+(cd "$D" && node "$R/g11test.js" 61d3b5b617be52ef9978594f0043ec4396c2ef65)
+bash "$R/startg11" 18691 timeout
+BENCH_PIXEL_MIB=5 bash "$R/startg11" 18692 partial
+BENCH_PIXEL_MIB=1 bash "$R/startg11" 18693 refused
+BENCH_RENDERER=old bash "$R/startg11" 18694
+```
+startg11 задаёт BENCH_NODE=$R/node8, BENCH_STAGE=$D/dist/jitters_grid, BENCH_PORT из первого аргумента и новый BENCH_DATA, запускает node bench/server.js jitters_grid и через 1.5 с node bench/grid.js со вторым аргументом. g11test.js вызывает repoCatalog и catalog.plan из MGU Store 83185d5 для установленных 1.3.19 и Grid 1.0.0. Результаты installed и update соответственно. TGZ SHA256 b761a2457a4f0db0055a8a393f3041c77075f563cd2ac4bc6f75fd1d259384d9, Node 8 syntax OK. Buffer.equals правого grid() из 1.0.0 с grid(right) из 1.1.0 дал true, 13374 из 494100 пикселей. Слева 11482 из 512400. Отдельные режимы по одному слою, Both два. Ни одного пикселя в проверенных запрещённых зонах. Имитация списка не трогает ref. При 5 MiB отказ второго слоя освобождает первый, при 1 MiB нет слоёв. Старый hello работает. Ни одна из этих проверок не моделирует композицию BMW.
+
+Все четыре запуска дали grid OK. При переключении с правой сетки на обе через 115 с показ завершился через исходные 120 с, потеря связи, ненулевая скорость и просрочка тоже остановили сеанс. Откатов нет. DoD Grid на стенде пройден. Далее тест видимости на стоянке по HANDOFF и проверка условного окна в M Dials.
