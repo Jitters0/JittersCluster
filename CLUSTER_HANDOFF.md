@@ -1,18 +1,16 @@
-Прочитай §29 WORKLOG и bench/README.md (Concept).
-Запусти git status -sb, node tools/bake_concept.js --check и node tools/shader_budget.js --all.
-Начни со stress.js, test/concept-audit от c8f2cc6. Проверенный код 6ad22852f1eefb5dae027a040abd148605fa3320. Не менять main.
+Прочитай §30 CLUSTER_WORKLOG.md и раздел Concept в bench/README.md.
+Запусти git status -sb && git log -3 --oneline, затем node tools/bake_concept.js --check и блок ниже.
+Начни с bench/concept.js run() и shared/hud.js _panelFailed() при новом сообщении G30. Не менять main.
 
-Прочитай §27 CLUSTER_WORKLOG.md и раздел аудита CLUSTER_IMPROVEMENT_PLAN.md.
-Запусти git status -sb && git log -3 --oneline, затем команды ниже.
-Начни с bench/replay.js run() и bench/gaps.js для повторения замеров. В Highway по-прежнему нужен реальный источник. Не менять main.
+Ветка test/concept-audit от c8f2cc6ac150eb5efa9900e56825d398c9ae5207 (test/runtime-cleanup). Проверенный код a6b915a56f650eb605c15ca982e39d31842d1cb7. Исходная main 3dac0933da2e4173772b4b84aecd9c5de82b6648. Версии Cluster 1.3.19 и Cruise 1.0.0 оставлены без повышения, обновление Store не опубликовано. Включена работа §27. Ускорены шкалы Concept, проверены оба режима рендерера, нехватка памяти и слоёв, подписки, текстовые поля и переключение тем. Не переносить оценку нагрузки шейдеров и интервалы JS на физическую приборку.
 
-test/runtime-cleanup от 3dac0933da2e4173772b4b84aecd9c5de82b6648. Проверенный код fd0c3c1e356d40a6d757b8ec3eaab7e32aba34cd. Версии 1.3.19 и 1.0.0 не повышались, это проверка ветки. SDK x_call 4.25.3 и каталог 0.1.0 из §0/25 вне репозитория. Host Node 24, приложение Node 8.16.2. Собрать в пустой директории.
+SDK из x_call 4.25.3 и каталог 0.1.0 из §0/25 остаются вне git. Host Node 24, приложение Node 8.16.2, Python с Playwright, Chromium в /usr/bin/chromium или задать CHROMIUM. Сборка в отдельном пустом каталоге. Для запуска из клона после проверки ветки выполнить в bash с доступом к локальным сокетам.
 
 ```bash
 set -e
 R="$(cd ../.cluster-research && pwd)"
 D=$(mktemp -d "$R/audit.XXXXXX")
-git archive 6ad2285 | tar -x -C "$D"
+git archive a6b915a56f650eb605c15ca982e39d31842d1cb7 | tar -x -C "$D"
 cd "$D"
 ln -s "$R/inputs/oap-sdk" oap-sdk
 export MGU_SOMEIP_CATALOG="$R/inputs/1-someip-interfaces.json" BENCH_NODE="$R/node8"
@@ -24,9 +22,12 @@ python3 bench/cruise-catalog.py "$MGU_SOMEIP_CATALOG" dist/jitters_cruise/source
 BENCH_DATA=$(mktemp -d) "$BENCH_NODE" bench/cruise-sources.js
 BENCH_DATA=$(mktemp -d) "$BENCH_NODE" bench/cruise-sources.js real
 find dist/*/source/javascript -name '*.js' -print0 | xargs -0 -P4 -n1 "$BENCH_NODE" --check
-node bench/startup.js dist/jitters_cluster m5 5
+node tools/shader_budget.js --all
+python3 bench/check-shaders.py
+node bench/startup.js dist/jitters_cluster concept 5
+node bench/startup.js dist/jitters_cluster m5 3
 export BENCH_CATALOG="$MGU_SOMEIP_CATALOG" BENCH_STAGE="$PWD/dist/jitters_cluster"
-# Для исходной базы собрать f5fe10d и повторить блок ниже.
+# На каждый запуск создаётся отдельный BENCH_DATA. Для сравнения §28 собрать c8f2cc6 и повторить только replay concept.
 run_cluster_case() (
     export BENCH_DATA=$(mktemp -d) BENCH_PORT=19032
     export BENCH_TRACE="$BENCH_DATA/trace" SCREEN_DIR="$BENCH_DATA"
@@ -38,15 +39,28 @@ run_cluster_case() (
     case "$1" in
       m5) SECONDS_PER_THEME=30 node bench/replay.js "$BENCH_TRACE" m5 ;;
       five) node bench/replay.js "$BENCH_TRACE" ;;
-      *) node "bench/$1.js" ;;
+      concept30) SECONDS_PER_THEME=30 node bench/replay.js "$BENCH_TRACE" concept ;;
+      concept6) SECONDS_PER_THEME=6 node bench/replay.js "$BENCH_TRACE" concept ;;
+      *) node "bench/$1.js" "${@:2}" ;;
     esac
     grep -c 'bench catalog read' "$BENCH_DATA/server.log" || true
 )
-run_cluster_case m5
-run_cluster_case five
+run_cluster_case stress 70 12
+BENCH_LAYER_CAP=8 run_cluster_case stress variants
+BENCH_LAYER_CAP=8 run_cluster_case stress limited
+BENCH_CLIENT_LAYERS=8 run_cluster_case stress refused
+BENCH_LAYER_CAP=8 run_cluster_case concept
+BENCH_LAYER_CAP=8 BENCH_RENDERER=old run_cluster_case concept
+EXPECT_STOCK=1 BENCH_LAYER_CAP=8 BENCH_PIXEL_MIB=5 run_cluster_case concept
 run_cluster_case windows
+BENCH_RENDERER=old run_cluster_case windows old
+BENCH_NEEDLE_MS=30000 run_cluster_case partial
 run_cluster_case media
+run_cluster_case concept6
+run_cluster_case concept30
 ```
+
+Остался физический G30 из #17. На стоянке в P с тестовым пакетом, полученным из указанного SHA, записать версию renderer из hello/status, выбрать Concept, дождаться обеих шкал, открыть и закрыть штатный список музыки, переключить M Dials → Concept → Off. Если пропала часть шкал, зависла тема, приложение перезапустилось или не вернулся BMW, оставить Off и сверить строки panel concept, refused, stalled и Returning to BMW со временем события. Номер 1.3.19 без SHA не идентифицирует тестовую сборку. На машине ветка не проверена.
 
 Штатное скрытие при выборе музыки сохранено. Физический FPS и выдача DCC неизвестны. Не путать отсутствие выборки с OFF. Следующий шаг по круизу при наличии фото Done — apps/jitters_cruise/sources.js describe(). Исторические команды ниже не использовать для текущей сборки.
 

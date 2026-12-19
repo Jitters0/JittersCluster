@@ -1,3 +1,8 @@
+## §30 · Аудит test/concept-audit · a6b915a от c8f2cc6
+- P0 [Concept на G30](https://github.com/Jitters0/JittersCluster/issues/17#issuecomment-7838617119). На bench обе шкалы cview_l/r готовы за 521–776 мс. shared/hud.js _tickPeriod() сохраняет ограничение старого renderer. С render_state при fast медиана интервала 125 → 33 мс, за 30 с 234 → 6 пауз свыше 50 мс. Бюджет с полной нижней строкой 3.1 → 10.0 из 16 MiB. При 5 MiB приложение освобождает панель. Для правок геометрии обязателен повтор tools/bake_concept.js.
+- P1 Исправлены отказы Zeiger, пропуски символов и восстановление доступности в kit/runtime/signals.js watch(). Проверки bench/stress.js, signals-order.js, runtime-cleanup.js, windows.js, media.js, concept.js и check-shaders.py пройдены. Оба приложения собираются. Команды в HANDOFF, замеры и ограничения в §30 WORKLOG.
+- P2 На G30 нужен один тест на стоянке по HANDOFF с привязкой к SHA и версии renderer. Критерии — обе шкалы, возврат после списка и Off, без перезапуска и зависшего перекрытия. Причина #17, физические FPS и поступление DCC открыты. Не менять main.
+
 ## §29 · Concept 6ad2285
 Бюджет и тесты Concept пройдены, в обмен на 6.9 MiB для атласов. Контроль на G30 остаётся открытым. Далее проверить все темы, утечки, статические ошибки и сборку.
 
