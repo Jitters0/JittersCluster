@@ -1,6 +1,6 @@
-Прочитай §28 WORKLOG и PLAN.
-Запусти git status -sb и node tools/shader_budget.js --all.
-Начни с shared/shaders.js CVIEW. Ветка test/concept-audit от c8f2cc6, проверенный код fd0c3c1. Не менять main. Команды сборки ниже.
+Прочитай §29 WORKLOG и bench/README.md (Concept).
+Запусти git status -sb, node tools/bake_concept.js --check и node tools/shader_budget.js --all.
+Начни со stress.js, test/concept-audit от c8f2cc6. Проверенный код 6ad22852f1eefb5dae027a040abd148605fa3320. Не менять main.
 
 Прочитай §27 CLUSTER_WORKLOG.md и раздел аудита CLUSTER_IMPROVEMENT_PLAN.md.
 Запусти git status -sb && git log -3 --oneline, затем команды ниже.
@@ -12,7 +12,7 @@ test/runtime-cleanup от 3dac0933da2e4173772b4b84aecd9c5de82b6648. Провер
 set -e
 R="$(cd ../.cluster-research && pwd)"
 D=$(mktemp -d "$R/audit.XXXXXX")
-git archive fd0c3c1 | tar -x -C "$D"
+git archive 6ad2285 | tar -x -C "$D"
 cd "$D"
 ln -s "$R/inputs/oap-sdk" oap-sdk
 export MGU_SOMEIP_CATALOG="$R/inputs/1-someip-interfaces.json" BENCH_NODE="$R/node8"
