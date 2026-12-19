@@ -241,7 +241,7 @@ function sceneMeta() {
         key: l.key, conn: l.conn, ref: l.ref, app: l.app, kind: l.kind, target: l.target,
         color_mask: l.color_mask, class: l.class, z: l.z, x: l.x, y: l.y, w: l.w, h: l.h, visible: l.visible, opacity: l.opacity,
         sx: l.sx, sy: l.sy, px: l.px, py: l.py, rotate: l.rotate,
-        exclusive: l.exclusive, iw: l.iw, ih: l.ih, fs: l.fs, time: l.time, uniforms: l.uniforms, binds: l.binds, format: l.format,
+        exclusive: l.exclusive, iw: l.iw, ih: l.ih, fs: l.fs, time: l.time, uniforms: l.uniforms, binds: l.binds, format: l.format, sampling: l.sampling,
         state: l.state, reason: l.reason, warnings: l.kind === 'asset' ? [] : layerWarnings(l),
         // animations (PROTOCOL.md "Animations"): each with how long it has played, so the page plays it on from there
         anims: l.anims ? Object.keys(l.anims).map((n) => { const a = l.anims[n]; return { anim: +n, property: a.property, name: a.name, keys: a.keys, loop: a.loop, interp: a.interp, age: Date.now() - a.t0 }; }) : [],
@@ -470,7 +470,7 @@ const renderServer = net.createServer((sock) => {
                 if (all >= TOTAL_ASSETS || mine >= ASSETS_PER_CLIENT) return refuse('asset', m.ref, 'too many assets');
                 if (PIXEL_BYTES && pixelBytes() + (etcB ? m.w * m.h * etcB : m.w * m.h * bpp * 2) > PIXEL_BYTES) return refuse('asset', m.ref, "the service's pixel memory is full");
                 layers.set(key, {
-                    key, conn, ref: m.ref, app: st.app, kind: 'asset', target: m.target, format, bpp, class: '-', z: 0,
+                    key, conn, ref: m.ref, app: st.app, kind: 'asset', target: m.target, format, sampling: m.sampling, bpp, class: '-', z: 0,
                     x: 0, y: 0, w: m.w, h: m.h, iw: m.w, ih: m.h, visible: 0, opacity: 1, exclusive: 0, uniforms: {},
                     image: Buffer.alloc(m.w * m.h * bpp), state: 'shown', reason: '',
                     etc: etcB ? format : null, etcBytes: etcB ? m.w * m.h * etcB : 0, cost: etcB ? m.w * m.h * etcB : 0, etcSent: false,
@@ -539,7 +539,7 @@ const renderServer = net.createServer((sock) => {
                 layers.delete(key);
                 if (boot && boot.loader === key) {
                     boot.drop = age();
-                    if (process.env.BENCH_STARTUP !== 'm5') setTimeout(startupSample, 500);
+                    if (!observeGauges) setTimeout(startupSample, 500);
                 }
                 sceneChanged();
                 return;
@@ -668,6 +668,7 @@ let stopping = false;
 
 // Optional fork-to-receive probe for startup.js. No build, browser or GPU time.
 let boot;
+const observeGauges = ['m5','concept'].includes(process.env.BENCH_STARTUP);
 const age = () => Math.round(performance.now() - boot.start);
 // Approximate on-screen eligibility, sampled at 10 ms. A held effect
 // writes no channels, and the old loader covers the panel until its drop.
@@ -676,6 +677,16 @@ function observeDials() {
     const all = Array.from(layers.values());
     const ready = (l,k) => l.state === 'shown' && l.binds && l.binds[k] && layers.get(l.binds[k])?.sentWhole;
     const drawn = l => l.visible && l.color_mask !== 'none' && !layers.has(boot.loader);
+    if (process.env.BENCH_STARTUP === 'concept') {
+        const gauges = all.filter(l=>ready(l,'u_lookup'));
+        if (gauges.length === 2 && !boot.scaleReady) boot.scaleReady = age();
+        if (gauges.filter(drawn).length === 2 && all.every(l=>l.kind!=='image' || l.sentWhole)) {
+            boot.both = age();
+            boot.done = true;
+            setTimeout(startupSample,500);
+        }
+        return;
+    }
     const dials = all.filter(l=>ready(l,'u_art') && l.z===2);
     const needles = all.filter(l=>ready(l,'u_ntex') && l.z===6);
     if (!boot.scaleReady && dials.length===2) boot.scaleReady = age();
@@ -722,7 +733,7 @@ function startApp() {
     const opts = { cwd: DATA_DIR, stdio: ['ignore', 'pipe', 'pipe', 'ipc'], env: Object.assign({}, process.env, { HUD_CLUSTER_SOCKET: SOCK }) };
     if (APP_NODE) opts.execPath = APP_NODE;
     if (process.send && process.env.BENCH_STARTUP) boot = { start: performance.now() };
-    if (boot && process.env.BENCH_STARTUP === 'm5') setInterval(observeDials, 10);
+    if (boot && observeGauges) setInterval(observeDials, 10);
     child = fork(path.join(__dirname, 'run-app.js'), [STAGE, DATA_DIR], opts);
     const c = child;
     if (drive.value !== null) c.send(drive);

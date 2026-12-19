@@ -142,8 +142,10 @@
       t.stamp = c.stamp || 0;
       if (c.bytes) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, c.width, c.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, c.bytes);
       else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      const asset = scene.find(l => l.key === key);
+      const filter = asset && asset.sampling === 'nearest' ? gl.NEAREST : gl.LINEAR;
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     }
@@ -451,7 +453,12 @@
       scene.forEach((l) => (l.anims || []).forEach((a) => { a.start = pnow - a.age; }));
       if (m.pixels !== undefined) document.getElementById('pixels').textContent = 'pixels: ' + (m.pixels / 1048576).toFixed(1) + ' of ' + (pixelCap ? (pixelCap / 1048576).toFixed(0) + ' MiB' : 'unlimited');
       const keys = new Set(scene.map((l) => l.key));
-      Array.from(images.keys()).forEach((k) => { if (!keys.has(k)) images.delete(k); });
+      for (const k of images.keys()) {
+        if (keys.has(k)) continue;
+        images.delete(k);
+        const texture = textures.get(k);
+        if (texture) { gl.deleteTexture(texture.tex); textures.delete(k); }
+      }
       renderLayerTable(); dirty = true;
     } else if (m.t === 'px') {
       // a rect of an image layer changed (the whole image, or a packed sheet's text update): fetch its bytes

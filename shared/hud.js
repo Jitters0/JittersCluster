@@ -91,7 +91,7 @@
  *             "holeOval" feather px), opened and closed live with "mapLive"
  *   cmap      effect layer; the Concept theme's middle (shaders.js CMAP): black with "bars" (grey dashes); the map window as
  *             fill ("hole", "holeWhen", "holeOval")
- *   cview     effect layer; one of the Concept theme's gauges (shaders.js CVIEW, layout made by tools/gen_concept.py): "path"
+ *   cview     effect layer; one of the Concept theme's gauges (shaders.js CVIEW, rebake with tools/bake_concept.js): "path"
  *             (the glossy line), "flip", "ticks", "swoosh" and "miniBand" (depth bands by arc length), "panel", "quantity"
  *             (speed | rpm), "steps" / "arcs" (value -> arc length), "miniArcs" (the little gauge's empty and full)
  *   eside     effect layer; a side gauge: a thin open arc with inward ticks and a floating radial needle (shaders.js ESIDE, the ePower theme): "center", "radius",
@@ -333,6 +333,7 @@ const sun = require('./sun');
 const textRaster = require('./hud_text');
 const { paintIcon } = require('./icons');
 const sprites = require('./sprites');
+const concept = require('./concept');
 const alpinaGeometry = require('./alpina_geometry');
 const tyreGrade = require('./tyre_grade');
 const shaders = require('./shaders');
@@ -414,6 +415,7 @@ const BOOST_POLL_MS = 1000;      // the engine unit's boost read (only while the
 const RESET_BACK_MS = 18000;     // restartCluster: how long the cluster unit takes to start again before we draw on it
 const RESTART_MS = 4000;         // restartCluster: how long our layers stay gone (the service lets go of a closed client's content after about 3 s)
 const TICK_RATES = { fast: 33, smooth: 50, balanced: 80, light: 125 };   // updateRate: 30, 20, 12 or 8 a second (30: cluster-render takes uniforms at its own 30 Hz tick, more would be lost)
+const stagedTheme = name => name === 'm5' || name === 'concept';
 const TICK_MS = 50;              // 20 Hz: shift bar and gauges
 // the themes whose shaders do the most work per pixel redraw no faster than this (ms between updates), whatever "updateRate" says: the cluster's GPU
 // keeps up (Alpina, Concept and Live Cockpit made it flash / go black)
@@ -1460,10 +1462,10 @@ class HudApp {
      * A sprite (hud/sprites/<name>.json, sprites.js) as an RGBA asset on a connection, sampled smooth, kept like the glyph atlases.
      * With the json's "pivot", "front" and "aspect" (the M Dials needle). Null when it is missing or refused.
      */
-    _spriteAsset(name, ci) {
+    _spriteAsset(name, ci, sprite) {
         const key = 'sprite:' + ci + ':' + name;
         if (this.atlases.has(key)) return this.atlases.get(key);
-        const d = data.json('sprites/' + name + '.json');
+        const d = sprite || data.json('sprites/' + name + '.json');
         if (!d || !d.z) { this.log.warn('sprite "' + name + '" is missing from hud/sprites'); return null; }
         const px = zlibInflate(Buffer.from(d.z, 'base64'));
         if (px.length !== d.w * d.h * 4) { this.log.warn('sprite "' + name + '": size does not match'); return null; }
@@ -1471,7 +1473,11 @@ class HudApp {
         const ref = c.asset({ target: this.target, format: 'rgba8', w: d.w, h: d.h,
             sampling: d.sampling === 'nearest' ? 'nearest' : 'bilinear' });
         if (!ref) { this.log.warn('sprite "' + name + '": asset refused (' + d.w + 'x' + d.h + ')'); return null; }
-        c.pixels(ref, null, px);
+        if (!c.pixels(ref, null, px)) {
+            c.drop(ref);
+            this.log.warn('sprite upload rejected: ' + name);
+            return null;
+        }
         const a = { ref, c, ci, w: d.w, h: d.h, bytes: d.w * d.h * 8,
             layoutOnly: this.activeName === 'm5', pivot: d.pivot || [0, 0.5], front: d.front || 1, aspect: d.aspect || d.h / d.w };
         this.atlases.set(key, a);
@@ -1490,7 +1496,7 @@ class HudApp {
         try {
             const d = data.json('sprites/' + w.lookup + '.json');
             if (!d || d.geometry !== alpinaGeometry.signature(w)) return null;
-            const a = this._spriteAsset(w.lookup, ci);
+            const a = this._spriteAsset(w.lookup, ci, d);
             if (!a) return null;
             a.layoutOnly = true;
             a.alpina = true;
@@ -2601,15 +2607,16 @@ class HudApp {
         });
         const ms = Math.round(mono() - b.start);
         if (b.hold) {
+            const ids = this.activeName === 'concept' ? ['cview_l','cview_r'] : ['spd','rev','spd_n','rev_n'];
             // Only the renderer can confirm attachment. Do not count a
             // locally queued texture, waiting shader or parked target.
             if (ms >= CURTAIN_MAX_MS) {
-                const missing = ['spd','rev','spd_n','rev_n'].filter(id => b[id] === undefined);
-                this._panelFailed('M Dials incomplete after ' + ms + ' ms (' + shown + '/' + wanted +
+                const missing = ids.filter(id => b[id] === undefined);
+                this._panelFailed(this.activeName + ' incomplete after ' + ms + ' ms (' + shown + '/' + wanted +
                     ' shown, pending dials ' + (missing.join(',') || 'none') + ')');
                 return;
             }
-            for (const key of ['spd', 'rev', 'spd_n', 'rev_n']) {
+            for (const key of ids) {
                 const w = this.widgets.get(key);
                 const st = w && this.layerStates.get(w.ci + ':' + w.ref);
                 if (st && st.state === 'shown' && b[key] === undefined) b[key] = ms;
@@ -2618,7 +2625,7 @@ class HudApp {
         if (shown && b.first === undefined) b.first = ms;
         if (shown && wanted === shown && !this._uploading()) {
             if (b.hold) {
-                if (this._layoutName() !== 'm5' || this.recovering) return;
+                if (this._layoutName() !== this.activeName || this.recovering) return;
                 const sockets = this.clients.filter(c => c.ready && c.sock).map(c => c.sock);
                 sockets.forEach(sock => sock.cork());
                 try {
@@ -2627,7 +2634,7 @@ class HudApp {
                         r.c.set(r.ref, l.kind === 'effect' ? {color_mask:'rgba'} : {opacity:1});
                     });
                 } finally { sockets.forEach(sock => sock.uncork()); }
-                this.log.info('M Dials shown ms speed/rpm ' + b.spd + '/' + b.rev +
+                if (this.activeName === 'm5') this.log.info('M Dials shown ms speed/rpm ' + b.spd + '/' + b.rev +
                     ', needles ' + b.spd_n + '/' + b.rev_n + ', reveal sent ' + ms);
             }
             this.log.info('panel ' + this.activeName + ' first shown ' + b.first + ' ms, ' + shown +
@@ -2761,8 +2768,8 @@ class HudApp {
     _curtainFirst() {
         const cur = this.curtain;
         if (this._layoutName() === 'off' || this.restoringList) { this._cancelCurtain(); return false; }
-        // No opaque loader while M Dials can stage transparently over BMW.
-        if (this._layoutName() === 'm5' && this.client.renderState) { this._cancelCurtain(); return false; }
+        // No opaque loader while a theme can stage transparently over BMW.
+        if (stagedTheme(this._layoutName()) && this.client.renderState) { this._cancelCurtain(); return false; }
         if (cur && cur.pending) return true;                 // already on its way up: the rebuild it runs sees this change too
         if (this.target !== 'panel' || this.setting('loadAnim') === false || !this.client.ready) return false;
         const next = this._layoutName();
@@ -2809,13 +2816,13 @@ class HudApp {
             else {
                 const waiting = this._layerRefs().filter((r) => {
                     const st = this.layerStates.get(r.key);
-                    return this._mapVariantVisible(r.mapLive) && (!st || st.state === 'stalled' || (name === 'm5' && st.state !== 'shown'));
+                    return this._mapVariantVisible(r.mapLive) && (!st || st.state === 'stalled' || (stagedTheme(name) && st.state !== 'shown'));
                 });
                 if (waiting.length || this._uploading()) cur.quiet = 0; else if (!cur.quiet) cur.quiet = now;
                 ready = !!cur.quiet && now - cur.quiet >= CURTAIN_SETTLE_MS;
             }
-            if (!ready && name === 'm5' && now - cur.at >= CURTAIN_MAX_MS) {
-                this._panelFailed('M Dials loader timeout');
+            if (!ready && stagedTheme(name) && now - cur.at >= CURTAIN_MAX_MS) {
+                this._panelFailed(name + ' loader timeout');
                 return;
             }
             if (ready || now - cur.at >= CURTAIN_MAX_MS) { this._curtainDown(ready ? 'ready' : 'timed out'); return; }
@@ -2880,7 +2887,7 @@ class HudApp {
         // 'visible:false' would report hidden, with no proof of readiness.
         // render_state allows effects to write no colour channels. Images
         // use ordinary zero alpha. Both keep their normal readiness events.
-        this.stageDials = name === 'm5' && this.client.renderState === true;
+        this.stageDials = stagedTheme(name) && this.client.renderState === true;
         this.holidayAt = this._holidayNow();     // the light string's holiday (garland.js); the minute timer rebuilds when it changes
         this.mapLayout = false;
         this.mapLive = false;
@@ -3025,9 +3032,9 @@ class HudApp {
             });
             plan = this._plan(shown, mx, wx);
         }
-        // M Dials has widely separated labels. Try a tighter packing only
+        // Both dial layouts have widely separated labels. Try a tighter packing only
         // after placement. Retain the same widgets, levels and gear exclusion.
-        if (name === 'm5' && keepStrip) {
+        if (stagedTheme(name) && keepStrip) {
             const tight = this._plan(shown, mx, wx, true);
             const pixels = p => p.reduce((n, e) => n + (e.kind === 'sheet' ? e.w * e.h : 0), 0);
             if (!over(tight) && tight.length <= 27 && pixels(tight) < pixels(plan)) plan = tight;
@@ -3058,14 +3065,16 @@ class HudApp {
         px += atlasBytes;
         this.pixelBytes = px;
         const refs = this._layerRefs();
-        if (this.stageDials) {
+        if (this.stageDials || name === 'concept') {
             const bound = (id, sampler) => {
                 const x = this.widgets.get(id), l = x && x.c.layers.get(x.ref);
                 return l && l.binds['0:' + sampler];
             };
-            if (refs.length !== plan.length || !bound('spd','u_art') || !bound('rev','u_art') ||
-                    !bound('spd_n','u_ntex') || !bound('rev_n','u_ntex')) {
-                this._panelFailed('incomplete M Dials resources');
+            const complete = name === 'concept'
+                ? bound('cview_l','u_lookup') && bound('cview_r','u_lookup')
+                : bound('spd','u_art') && bound('rev','u_art') && bound('spd_n','u_ntex') && bound('rev_n','u_ntex');
+            if (refs.length !== plan.length || !complete) {
+                this._panelFailed('incomplete ' + name + ' resources');
                 return;
             }
         }
@@ -3501,41 +3510,16 @@ class HudApp {
             c.uniform(ref, 'u_oval', [isNum(w.holeOval) ? w.holeOval : 0]);
             c.uniform(ref, 'u_bar', v4(w.bars, 6), { type: 'vec4' });
         } else if (w.type === 'cview') {
-            // one of the Concept theme's gauges (shaders.js CVIEW): the line, its arc lengths, the swoosh bands, the panel (target px)
-            const line4 = (path, n) => {
-                const o = []; let acc = 0;
-                path.slice(0, n).forEach((pt, i) => { if (i) acc += Math.hypot(pt[0] - path[i - 1][0], pt[1] - path[i - 1][1]); o.push(pt[0] - w.x, pt[1] - w.y, acc, 0); });
-                while (o.length < n * 4) o.push(0);
-                return o;
-            };
-            const pack = (a, n) => { const o = a.slice(0, n); while (o.length < n) o.push(0); return o; };
-            const prof = (a, n) => { const o = []; a.slice(0, n).forEach((r) => o.push(r[0], r[1], r[2], 0)); while (o.length < n * 4) o.push(0); return o; };
+            if (w.id !== 'cview_l' && w.id !== 'cview_r') throw Error('unknown Concept gauge');
+            const d = data.json('sprites/' + w.id + '.json');
+            if (d.geometry !== concept.geometry(w) || d.sampling !== 'nearest') throw Error('Concept geometry mismatch');
+            const a = this._spriteAsset(w.id, x.ci, d);
+            if (!a) throw Error('missing Concept atlas');
+            a.layoutOnly = true;
+            c.bind(ref, 'u_lookup', a.ref);
+            c.uniform(ref, 'u_lookupSize', [a.w, a.h]);
             c.uniform(ref, 'u_size', [w.w, w.h]);
-            c.uniform(ref, 'u_flip', [w.flip]);
-            c.uniform(ref, 'u_path', line4(w.path, 24), { type: 'vec4' });
-            c.uniform(ref, 'u_n', [Math.min(24, w.path.length)]);
-            c.uniform(ref, 'u_lwS', w.lineW.map((r) => r[0]));
-            c.uniform(ref, 'u_lwW', w.lineW.map((r) => r[1]));
-            c.uniform(ref, 'u_tk', pack(w.ticks, 28), { type: 'vec4' });
-            c.uniform(ref, 'u_sw', prof(w.swoosh, 12), { type: 'vec4' });
-            c.uniform(ref, 'u_cn', [Math.min(12, w.swoosh.length), Math.min(36, w.panel.length), Math.min(12, w.mini.length), Math.min(14, w.miniBand.length)]);
-            const pp = []; w.panel.slice(0, 36).forEach((pt) => pp.push(pt[0] - w.x, pt[1] - w.y)); while (pp.length < 72) pp.push(0);
-            c.uniform(ref, 'u_pan', pp, { type: 'vec2' });
-            c.uniform(ref, 'u_mp', line4(w.mini, 12), { type: 'vec4' });
-            c.uniform(ref, 'u_msw', prof(w.miniBand, 14), { type: 'vec4' });
-            c.uniform(ref, 'u_ul', [w.underline[0] - w.x, w.underline[1] - w.x, w.underline[2] - w.y, w.underline[3]]);
-            c.uniform(ref, 'u_star', w.star);
-            c.uniform(ref, 'u_sorg', [w.starOrigin[0] - w.x, w.starOrigin[1] - w.y]);
-            // boxes the shader tests a pixel against before the costly parts (shaders.js CVIEW): the line plus its glow's reach
-            // (190 px past the swoosh's depth, where it falls under 1/255), the panel, the little gauge plus its band
-            const box = (a, pad) => {
-                const xs = a.map((pt) => pt[0] - w.x), ys = a.map((pt) => pt[1] - w.y);
-                return [Math.min.apply(null, xs) - pad, Math.min.apply(null, ys) - pad, Math.max.apply(null, xs) + pad, Math.max.apply(null, ys) + pad];
-            };
-            const depth = (r) => r.reduce((m, e) => Math.max(m, Math.abs(e[1]), Math.abs(e[2])), 0);
-            c.uniform(ref, 'u_bb', box(w.path, 190 + depth(w.swoosh)));
-            c.uniform(ref, 'u_bbP', box(w.panel, 2));
-            c.uniform(ref, 'u_bbM', box(w.mini, 40 + depth(w.miniBand)));
+            c.uniform(ref, 'u_start', [w.swoosh[0][0]]);
         } else if (w.type === 'lstrip') {
             // the Live Cockpit theme's bottom strip (shaders.js LSTRIP): the blue / red strip and the Waze map's window ("win", opened by "holeWhen")
             const v2 = (a, n) => { const o = []; (a || []).slice(0, n).forEach((pt) => o.push(pt[0] - w.x, pt[1] - w.y)); while (o.length < n * 2) o.push(0); return o; };
@@ -4564,7 +4548,10 @@ class HudApp {
      * changed. A steppy needle with few updates is the app; with many, the cluster.
      */
     _tickPeriod() {
-        const heavy = this.activeName === 'alpina' && this.alpinaBaked ? 0 : (HEAVY_TICK[this.activeName] || 0);
+        // Only lift the legacy cap on Concept when transparent staging is supported.
+        const baked = (this.activeName === 'alpina' && this.alpinaBaked) ||
+            (this.activeName === 'concept' && this.stageDials);
+        const heavy = baked ? 0 : (HEAVY_TICK[this.activeName] || 0);
         return Math.max(TICK_RATES[this.setting('updateRate')] || TICK_MS, heavy);
     }
 

@@ -80,3 +80,26 @@ node bench/stress.js 500 100
 # restart the server with BENCH_NEEDLE_MS=30000 for this case only
 node bench/partial.js
 ```
+
+### Concept regression (issue #17)
+
+Run `node tools/bake_concept.js` after editing Concept geometry, then rebuild.
+`node tools/bake_concept.js --check` compares the decompressed tiles and layout
+signature. The two texture planes share one asset per gauge. A mismatch must
+release the panel. The old per-fragment path loops are no longer shipped.
+
+For a clean built stage, set BENCH_STAGE to its absolute directory, then:
+
+```bash
+export BENCH_DATA=$(mktemp -d) BENCH_LAYER_CAP=8
+echo '{"starts":1}' > "$BENCH_DATA/session.json"
+node bench/server.js
+```
+
+In another terminal, run `node bench/concept.js` on the same BENCH_PORT.
+Repeat with BENCH_RENDERER=old set on both commands. For the memory failure
+case start a fresh server with BENCH_PIXEL_MIB=5 and run
+`EXPECT_STOCK=1 node bench/concept.js`. Check the server reports returning
+to BMW. `node bench/startup.js dist/jitters_cluster concept 3` samples both
+bound assets, layer states and release of the color masks. As with M Dials,
+this measures eligibility on the bench, not display time on a car.
