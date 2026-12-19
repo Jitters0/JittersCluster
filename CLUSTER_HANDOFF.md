@@ -1,3 +1,7 @@
+Прочитай §28 WORKLOG и PLAN.
+Запусти git status -sb и node tools/shader_budget.js --all.
+Начни с shared/shaders.js CVIEW. Ветка test/concept-audit от c8f2cc6, проверенный код fd0c3c1. Не менять main. Команды сборки ниже.
+
 Прочитай §27 CLUSTER_WORKLOG.md и раздел аудита CLUSTER_IMPROVEMENT_PLAN.md.
 Запусти git status -sb && git log -3 --oneline, затем команды ниже.
 Начни с bench/replay.js run() и bench/gaps.js для повторения замеров. В Highway по-прежнему нужен реальный источник. Не менять main.
