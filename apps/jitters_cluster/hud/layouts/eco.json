@@ -646,7 +646,7 @@
       "w": 240,
       "h": 36,
       "text": "{{ambient}}{{u:temp}}",
-      "font": "e_clock",
+      "font": "a_val",
       "color": "fg",
       "align": "center",
       "conn": 1
@@ -674,7 +674,7 @@
       "w": 120,
       "h": 73,
       "text": "{{stage}}",
-      "font": "e_mid",
+      "font": "s_gear",
       "color": "fg",
       "align": "center",
       "conn": 1,

@@ -14,7 +14,6 @@ The RHMI layout (application.xml + uiDescription.json) is GENERATED from the
 apps use on this firmware (see reference/rhmi-widget-cells.md).
 """
 import gzip, json, os, re, shutil, sys, tarfile, tempfile, uuid
-from xml.sax.saxutils import escape
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pack_data  # noqa: E402
 from localize import unicode_resources, localize_spec, load_locale, languages, credit, credit_name

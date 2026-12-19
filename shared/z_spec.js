@@ -204,12 +204,6 @@ module.exports = {
    ]
   },
   {
-   "key": "weather",
-   "label": "Today's weather in Dark Moon, Underpass and Mist (Open-Meteo, for where the internet connection is; needs the Store's Internet uplink)",
-   "type": "bool",
-   "default": true
-  },
-  {
    "key": "units",
    "label": "Units",
    "type": "choice",

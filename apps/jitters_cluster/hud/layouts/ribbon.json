@@ -1012,6 +1012,7 @@
       "h": 45,
       "text": "{{avgSpeed}} {{u:speedLc}}",
       "font": "b_val",
+      "fit": ["p_row"],
       "color": "fg",
       "align": "right",
       "conn": 2

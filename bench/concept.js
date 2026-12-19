@@ -9,7 +9,8 @@ async function post(route,body={}) {
     assert((await fetch(url+'/'+route,{method:'POST',body:JSON.stringify(body)})).ok);
 }
 const set = (key,value)=>post('setting',{key,value});
-const feed = (speed,rpm,listShown=false)=>post('signals',{mode:'manual',values:{speed,rpm,listShown,gear:3}});
+const feed = (speed,rpm,listShown=false)=>post('signals',{mode:'manual',values:{speed,rpm,listShown,gear:3,
+    fuelL:speed ? 100 : 0, coolant:rpm ? 120 : 50}});
 const gauges = rows=>rows.filter(l=>l.binds && l.binds.u_lookup && l.uniforms.u_val).sort((a,b)=>a.x-b.x);
 async function until(check, label) {
     const end = Date.now()+7500;
@@ -54,13 +55,17 @@ async function run() {
         return console.log('Concept fallback OK');
     }
     let keys = await ready(new Set());
-    const values = a=>gauges(a).map(l=>l.uniforms.u_val.v[0]);
-    await until(a=>values(a).join() === '368.5,374.5','idle');
+    const values = a=>gauges(a).flatMap(l=>l.uniforms.u_val.v.slice(0,2));
+    await until(a=>values(a).join() === '368.5,58.5,374.5,6.5','idle');
     await feed(260,7000);
-    await until(a=>values(a).join() === '1570.5,1531','full scale');
+    await until(a=>values(a).join() === '1570.5,317.5,1531,162','full scale');
     await set('units','us');
+    await feed(130,7000);
+    keys = await ready(keys);
+    // 130 km/h = 80.78 mph, between 75 (1138.4) and 90 (1236.7), snapped to half a pixel.
+    await until(a=>values(a)[0] === 1176.5,'mph scale');
     await feed(0,0);
-    await until(a=>values(a).join() === '368.5,374.5','falling');
+    await until(a=>values(a).join() === '368.5,58.5,374.5,6.5','falling');
     await post('drop-sockets');
     keys = await ready(keys);
     await feed(0,900,true);

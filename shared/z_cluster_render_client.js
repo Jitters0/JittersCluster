@@ -266,6 +266,12 @@ class ClusterRender extends EventEmitter {
             /* a host refused: the service ended it, so it is not sent again (unless one into another target was sent since) */
             const lh = ev.op === 'host' && 'into' in ev ? this.layerHosts.get(ev.target) : null;
             if (lh && lh.into === ev.into) this.layerHosts.delete(ev.target);
+            // A denied layer was never registered. Continuing to animate
+            // it floods the socket with updates for a nonexistent ref.
+            if (ev.op === 'layer' && /too many layers|pixel memory/i.test(ev.reason)) {
+                this.layers.delete(ev.ref);
+                this.pendingFrames.delete(ev.ref);
+            }
             this.emit('refused', ev.op, ev.ref, ev.reason);
         } else if (ev.ev === 'status') {
             this.emit('status', ev.text);

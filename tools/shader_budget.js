@@ -59,7 +59,6 @@ const READS_GOOD = 32, READS_CRASH = 38;
 const TOKENS_GOOD = 8748, TOKENS_THEIRS = 8724;   // ours holds (G01), theirs crashed (see the header)
 const PANEL = 1920 * 720;
 const HUD_UNIFORMS = 20;     // the HUD rule (see the header)
-const NAME_COL = 10;
 
 /** The source as the GPU compiles it: no comments, #define NAME / #ifdef / #ifndef / #else / #endif applied. */
 function preprocess(src) {

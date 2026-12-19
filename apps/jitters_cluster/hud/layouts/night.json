@@ -472,7 +472,7 @@
       "w": 120,
       "h": 73,
       "text": "{{stage}}",
-      "font": "e_mid",
+      "font": "s_gear",
       "color": "fg",
       "align": "center"
     },

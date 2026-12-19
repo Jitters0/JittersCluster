@@ -39,3 +39,28 @@ assert.deepStrictEqual(filtered('time'),lines.slice(0,2));
 assert.deepStrictEqual(filtered('cruise'),[lines[2]]);
 assert.deepStrictEqual(filtered('all'),lines);
 console.log(shared.length+' shared modules and log filters OK');
+
+// Actual dashboard strings must fit at least one packaged face.
+const text = require(path.join(js,'hud_text'));
+function checkLabels(layout,id,labels) {
+    const w = require(path.join(layouts,layout+'.json')).widgets.find(v=>v.id===id);
+    for (const label of labels) {
+        const fits = [w.font].concat(w.fit || []).some(name=>{
+            const metrics = text.loadFont(name).metrics;
+            return Array.from(label).every(c=>metrics.glyphs[c]) &&
+                text.measure(label,name,w.spacing)<=w.w && metrics.cellHeight<=w.h;
+        });
+        assert(fits,layout+' '+id+': '+label);
+    }
+}
+checkLabels('concept','strip_out_u',['°C','°F']);
+checkLabels('highway','outside',['+21°','+115°','-34°']);
+checkLabels('eco','stage',Array.from('PRNDSM'));
+checkLabels('eco','ambient',['-20°C','+115°F']);
+checkLabels('dewdrop','range',['999mi','1200km']);
+console.log('temperature, gear and distance labels OK');
+for (const name of ['night','luxe']) checkLabels(name,'stage',Array.from('PRNDSM'));
+for (const name of ['radar','radarred','rain']) checkLabels(name,'gear',Array.from('PRN12345678'));
+checkLabels('dewdrop','gear',['M1','S8','P']);
+checkLabels('ribbon','avg',['100 km/h','60 mph']);
+for (const name of ['leu','lus','leum3','lusm3']) checkLabels('e36',name+'_out',['-20','115']);

@@ -35,7 +35,13 @@ The page draws whichever target the app's `app.json` `config.target` names. One 
 
 **Car view** (the checkbox on the stage, on by default, `?car=0` turns it off): what the driver actually sees, drawn over the composited layers. On the cluster, a dark mask above the hood line (orange curve: the hood hides the top corners, down to y 273 at the left edge and y 240 at the right), BMW's gear box at x 1406-1597 y 342-419 filled solid black, and the seat-belt light rect at x 587-626 y 663-700. On the HUD, a dark mask outside the window seen through the windshield (x 120, y 100, 485x278; it moves with eye position and HUD height). The numbers come from car photos taken Nov 5 2026 (`design/photos/calibration-2026-11-05.json`) and live in one place, `shared/visible.js`: the server sends them to the page in its `hello` event, and the app's `layouts.js` runs the same `check()` on every layout it loads, so the app log warns per widget (`layout "gt3": speed_box: top-left corner 51 px under the hood`, `... overlaps BMW's gear box ...`, `... 30 px outside the visible HUD window ...`). Warnings only; a layout is never refused for this. The layers table flags each layer the check would warn about (`hood`, `box`, `belt`, `window`; hover for the reason).
 
-**Layer cap:** cluster-render draws at most 8 layers per client connection, 32 across all clients (`CompositorLimits` in its `src/compositor.h`; the 9th is refused with "too many layers"), confirmed on the car with the calibration grid's L1..L16 probe on Nov 5 2026. `BENCH_LAYER_CAP=8 node bench/server.js kurdbimmer_themes` models it, or set the "layer cap" number in the header (POST `/cap`; 0 = unlimited, the default). Layers past the cap, counted per connection in order of arrival across all targets and kinds (a `drop` frees a slot), get the event `{ ev: 'layer', ref, state: 'waiting', reason: 'bench: over the layer cap of N' }` instead of `shown`, are not drawn, and show in red in the layers table. Changing the cap restarts the app so it registers its layers again; the log says so. The `status` op reply includes the cap and how many layers are over it. The cap is per connection: an app that opens a second socket gets another 8 (hud.js `"conn"`), and the layers table shows each layer as connection:ref.
+**Layer limits.** The default model accepts 64 layers per client and 96 total.
+BENCH_CLIENT_LAYERS=8 simulates a hard refusal of layer nine. With that
+server run `node bench/stress.js refused` to test retry exhaustion.
+BENCH_LAYER_CAP=8 (or POST /cap) instead keeps excess layers registered
+in the waiting state, shown in red. Changing this cap restarts the app.
+These are simulated limits. Check the installed renderer before drawing
+conclusions about a car.
 
 **Slow pixels:** `BENCH_STALL_MS=7000` makes every image layer report `stalled` (cluster-render's state until its first pixels are uploaded) for that long, then `shown`. Under 5 s the apps log nothing; past it they warn once per layer and log when it shows.
 
@@ -103,3 +109,16 @@ case start a fresh server with BENCH_PIXEL_MIB=5 and run
 to BMW. `node bench/startup.js dist/jitters_cluster concept 3` samples both
 bound assets, layer states and release of the color masks. As with M Dials,
 this measures eligibility on the bench, not display time on a car.
+
+Run `python3 bench/check-shaders.py` with the Playwright environment used
+by browser_probe.py for a standalone compile/link check of both shader sets.
+Run `node bench/stress.js 70 12` with the default cap and a second-start
+session to check every selectable theme. To model a restricted renderer,
+run `node bench/stress.js limited` against a fresh server with
+BENCH_LAYER_CAP=8. This case requires Zeiger Corsa to release an incomplete
+panel and M Dials to recover on selection.
+
+Run `node bench/stress.js refused` with BENCH_CLIENT_LAYERS=8 on a fresh
+server for hard rejections. This waits through both retries, then checks
+the panel stays released until the next choice. The Concept test also checks
+metric and US scales, falling values, fuel, coolant and the native list.

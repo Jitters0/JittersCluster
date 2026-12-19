@@ -163,6 +163,7 @@
       "h": 32,
       "text": "{{gear}}",
       "font": "bd_gear",
+      "fit": ["m5_lab"],
       "color": [
         244,
         246,
@@ -232,7 +233,7 @@
       "w": 120,
       "h": 36,
       "text": "{{range}}{{u:distLc}}",
-      "font": "bd_num",
+      "font": "a_val",
       "color": [
         244,
         246,

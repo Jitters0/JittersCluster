@@ -376,6 +376,7 @@
       "h": 70,
       "text": "{{gearN}}",
       "font": "rd_big",
+      "fit": ["l_gear"],
       "color": [
         244,
         247,

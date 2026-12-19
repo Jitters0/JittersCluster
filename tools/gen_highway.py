@@ -85,7 +85,7 @@ W.append(text('mode', 90, 236, 320, '{{mode}}', 'hw_word', 'fg', 'left', toggle=
 W.append(text('clock', 1500, 186, 350, '{{time}}', 'hw_clock'))   # "00:00" is 333 px wide
 W.append(text('ampm', 1520, 304, 310, '{{ampm}}', 'head', 'dim'))
 W.append(text('gear', 1520, 385, 150, '{{gear}}', 'hw_val', hotWhen='now', fit=['value']))
-W.append(text('outside', 1680, 385, 150, '{{ambient}}°', 'hw_val', fit=['value']))
+W.append(text('outside', 1680, 385, 150, '{{ambient}}°', 'hw_val', fit=['c_val', 'b_val']))
 W.append({'id': 'fuel_icon', 'type': 'icon', 'icon': 'fuel', 'z': 5, 'x': 1525, 'y': 529, 'w': 30, 'h': 35, 'color': 'dim'})
 W.append(text('range', 1565, 530, 260, '{{range}} {{u:dist}}', 'unit', 'fg', 'right'))
 

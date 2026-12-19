@@ -488,7 +488,7 @@ class Display {
     /** GPU path gone (or off): the HMI's own image shows again - push a frame now. */
     _lost() {
         this.lastWords = null; this.bgShown = null;
-        this.ui._invalidate && this.ui._invalidate();
+        if (this.ui._invalidate) this.ui._invalidate();
         // the HMI's image still shows the plain background: draw the last frame there at once
         // (apps that draw only on changes would otherwise leave it blank)
         // Where the kit runs the screen and only an HMI popup (Option, a call) covers it, the HMI's image

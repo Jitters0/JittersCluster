@@ -205,6 +205,7 @@
       "h": 154,
       "text": "{{gearnum}}",
       "font": "r_big",
+      "fit": ["mt_full_125"],
       "color": "fg",
       "align": "center",
       "conn": 1,

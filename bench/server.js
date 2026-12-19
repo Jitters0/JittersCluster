@@ -6,8 +6,8 @@
  *
  * app_id: jitters_cluster (the default and only app, the 1920x720 cluster).
  * The page draws the target the app's app.json config.target names.
- * The service's limits are modelled: 8 layers per connection (BENCH_LAYER_CAP=8; off by default), 32 across every
- * connection and 16 MiB of pixel memory with each image counted twice (both always on; see bench/README.md).
+ * Default limits: 64 layers per connection, 96 total and 16 MiB of pixel memory.
+ * For older renderer profiles and the separate waiting model see bench/README.md.
  *
  * - Listens on a Unix socket speaking cluster-render protocol v1 (the framing
  *   and ops the vendored client sends: u32 LE length, u8 type 'J'/'F'/'M').
@@ -502,7 +502,6 @@ const renderServer = net.createServer((sock) => {
                 if (why) return refuse('text', m.ref, why);
                 drawTextLayer(l);
                 sendTextPixels(l);
-                textWrites++;
                 return;
             }
             case 'bind': {
@@ -661,7 +660,6 @@ const renderServer = net.createServer((sock) => {
 let child = null;
 let signals = { t: 'signals', mode: 'demo', values: {} };
 let drive = { t: 'drive', value: null };
-let textWrites = 0;          // text layer strings received (cluster-render 0.8.11)
 let fakeNav = null;                         // the fake route (POST /nav, fake-nav.js), replayed to a restarted app   // the drive mode buttons (FES actualValueModeDrivingExperience), null = car hasn't said
 let restartTimer = null;
 let stopping = false;

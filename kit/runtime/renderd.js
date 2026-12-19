@@ -149,7 +149,7 @@ class RenderClient extends EventEmitter {
             this.connected = true;
             this._reset();
             this.inbuf = Buffer.alloc(0);   // (a message cut off with the last connection)
-            s.setNoDelay && s.setNoDelay(true);
+            if (s.setNoDelay) s.setNoDelay(true);
             this.native = false; this.info = null; this.onScreen = null;
             this.claimed = null;
             this._write(msg(M.HELLO, this._hello()));

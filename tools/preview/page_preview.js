@@ -14,8 +14,6 @@ fs.mkdirSync(stage, { recursive: true });
 fs.readdirSync(path.join(root, 'shared')).filter((n) => n.endsWith('.js')).forEach((n) => fs.copyFileSync(path.join(root, 'shared', n), path.join(stage, n)));
 fs.cpSync(path.join(root, 'kit', 'runtime'), path.join(stage, 'kit'), { recursive: true });
 // the theme pictures: previews.js reads them from the packed hud data on the car; here straight from the json files
-const zlib = require('zlib');
-const pics = [];
 fs.writeFileSync(path.join(stage, 'previews.js'), `'use strict';
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const dir = ${JSON.stringify(path.join(root, 'apps', 'jitters_cluster', 'hud', 'previews'))};

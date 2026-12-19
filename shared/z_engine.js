@@ -95,7 +95,8 @@ class ZSettings {
 
 class ZeigerEngine {
     /** ctx: the app's (hud.js's). log: where its lines go (prefixed "Zeiger:"). */
-    constructor(ctx, log) {
+    constructor(ctx, log, panelFailed) {
+        this.panelFailed = panelFailed;
         this.ctx = ctx;
         this.log = log;
         this.hud = null;
@@ -128,7 +129,6 @@ class ZeigerEngine {
 
     stop() {
         if (!this.hud) return;
-        try { if (this.hud.wx) this.hud.wx.stop(); } catch (e) { /* stopping anyway */ }
         try { this.hud.stop(); } catch (e) { /* stopping anyway */ }
     }
 
@@ -146,7 +146,7 @@ class ZeigerEngine {
             const zctx = {
                 settings: this.settings, log, dataDir, signals: this.ctx.signals,
                 spec: { id, config: spec.config, settings: spec.settings, version: spec.version },
-                slow: this.ctx.slow,
+                slow: this.ctx.slow, panelFailed: this.panelFailed,
             };
             const hud = new HudApp(zctx);
             // no hud.wx (Dec 12 2026): Dark Moon, Underpass and Mist show the car's outside temperature only, nothing is

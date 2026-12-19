@@ -673,7 +673,7 @@ class HudApp {
         this.layouts = new Layouts(ctx.dataDir, this.log, this.size);
         this.safe = new SafeStart(ctx.dataDir, ctx.settings.file, this.log);   // the heavy themes stay locked for the first start (safe_start.js)
         this.favs = new Favorites(ctx.dataDir, this.log);       // the starred themes (favorites.js)
-        this.zeiger = new ZeigerEngine(ctx, this.log);       // a "z_" theme is drawn by Zeiger's engine (z_engine.js), made at its first use
+        this.zeiger = new ZeigerEngine(ctx, this.log, reason => this._panelFailed(reason));       // a "z_" theme is drawn by Zeiger's engine (z_engine.js), made at its first use
         this.logos = new Logos(ctx.dataDir, this.log);        // the owner's badge logo PNGs (logos.js)
         this.widgets = new Map();        // widget.id -> { w, ref, sheet | null, last, lastPaint }
         this.sheets = [];                // the packed image layers: { ref, klass, z, x, y, w, h, members, buf }
@@ -2728,6 +2728,7 @@ class HudApp {
         if (this.target !== 'panel' || this.panelFault || !this.started) return;
         this.buildTiming = null;
         this.panelFault = reason;
+        if (this.zeiger.name) this.zeiger.show(null);
         this.log.warn('Returning to BMW: ' + reason);
         // Closing releases even half-created resources whose refs the
         // renderer refused. Do not send drops against unregistered refs.
@@ -4863,7 +4864,7 @@ class HudApp {
                 s = t.replace(/\s+$/, '') + '...';
             }
             const has = (n) => { const g = textRaster.loadFont(n).metrics.glyphs; return s.split('').every((ch) => ch === ' ' || g[ch]); };
-            if (w.fit && (textRaster.measure(s, font, w.spacing) > w.w || !has(font))) {
+            if (w.fit && (!has(font) || textRaster.measure(s, font, w.spacing) > w.w)) {
                 const f = w.fit.find((n) => has(n) && textRaster.measure(s, n, w.spacing) <= w.w) || w.fit[w.fit.length - 1];
                 offsetY = textRaster.loadFont(w.font).metrics.baseline - textRaster.loadFont(f).metrics.baseline;
                 font = f;

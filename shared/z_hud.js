@@ -1432,6 +1432,22 @@ class HudApp {
             const key = ci + ':' + ref;
             const old = this.layerStates.get(key);
             this.layerStates.set(key, { state, reason });
+            // A hard resource limit can leave only the background over BMW.
+            // Give a theme switch time to release old layers, then check only
+            // current widgets. Ordinary parked/contended slots are unrelated.
+            if (this.ctx.panelFailed && this._layerLimitReached(state, reason) && !this.limitTimer) {
+                this.limitTimer = setTimeout(() => {
+                    this.limitTimer = null;
+                    if (!this.started || this.activeName === 'off') return;
+                    for (const r of this._layerRefs()) {
+                        const st = this.layerStates.get(r.key);
+                        if (st && this._layerLimitReached(st.state, st.reason)) {
+                            this.ctx.panelFailed(this.activeName + ': ' + st.reason);
+                            break;
+                        }
+                    }
+                }, 1500);
+            }
             if (state === 'error' && /etc2/.test(String(reason))) this._etcRefused(String(reason));
             if (state === 'error' || ((state === 'waiting' || state === 'stalled') && (!old || old.state !== state))) {
                 const w = this._widgetOf(ci, ref);
@@ -1453,6 +1469,8 @@ class HudApp {
             if (op === 'layer' || op === 'asset') {
                 if (!this.refusedRefs) this.refusedRefs = new Set();
                 this.refusedRefs.add(rk);
+                // Only suppress follow-up errors for recent rejected refs.
+                if (this.refusedRefs.size > 128) this.refusedRefs.delete(this.refusedRefs.values().next().value);
                 if (this.curtain && this.curtain.c === c && this.curtain.refs.indexOf(ref) >= 0) {                 // one piece less
                     this.curtain.refs = this.curtain.refs.filter((r) => r !== ref);
                     if (!this.curtain.refs.length) this.curtain = null;
@@ -1648,6 +1666,9 @@ class HudApp {
     }
 
     stop() {
+        this.started = false;
+        clearTimeout(this.retryT); this.retryT = null;
+        clearTimeout(this.limitTimer); this.limitTimer = null;
         clearTimeout(this.rebuildT); this.rebuildT = null;
         clearInterval(this.tickTimer);
         clearInterval(this.needleTimer); this.needleTimer = null;
@@ -1881,6 +1902,10 @@ class HudApp {
         this.log.info('guide hold: a see-through 16x16 layer on "map", so cluster-render hides BMW\'s maneuver box');
     }
 
+    _layerLimitReached(state, reason) {
+        return state === 'waiting' && /layer cap|too many layers|pixel memory/i.test(reason);
+    }
+
     _layerRefs() {
         const refs = [], seen = {};
         this.widgets.forEach((x) => {
@@ -1968,8 +1993,7 @@ class HudApp {
 
     _status() {
         // the Waze map's state rides along while that setting is on (and redraws the page's Map tab when it changes)
-        const s = this.statusText() + (this.waze && (this.mapAlways || this.setting('mapInTheme') === true) ? '; Waze: ' + this.waze.info().text : '') +
-            (this.wx && this.wx.wanted ? '; Weather: ' + this.wx.info() : '');
+        const s = this.statusText() + (this.waze && (this.mapAlways || this.setting('mapInTheme') === true) ? '; Waze: ' + this.waze.info().text : '');
         if (s === this.lastStatus) return;
         this.lastStatus = s;
         this.statusListeners.forEach((fn) => { try { fn(s); } catch (e) { this.log.warn('status listener: ' + e); } });
@@ -2610,7 +2634,8 @@ class HudApp {
             if (kind === 'slotUnit') return this.sensorUnit(sn);
             if (kind === 'slotSuffix') return sn && sn.suffix ? sn.suffix : '';
         }
-        if (tok.indexOf('wx') === 0) return this._wxToken(tok);
+        // Legacy edited layouts may still contain old forecast tokens.
+        if (tok.indexOf('wx') === 0) return ['wxIcon','wxText','wxLine'].includes(tok) ? '' : '--';
         if (tok.indexOf('tyreP:') === 0) { const v = this._tyre('p', tok.slice(6)); return isNum(v) ? (us ? fix(v * 14.5038, 0) : fix(v, 1)) : '--'; }
         if (tok.indexOf('tyreT:') === 0) { const v = this._tyre('t', tok.slice(6)); return isNum(v) ? String(Math.round(us ? v * 9 / 5 + 32 : v)) : '--'; }
         if (tok.indexOf('dial:speed:') === 0) {     // a speed dial's label i ({{dial:speed:<i>}}): DIAL_SPEED's steps
@@ -2787,27 +2812,6 @@ class HudApp {
         const setting = this.ctx.settings.item('timeZone') ? this.setting('timeZone') : TZ_AUTO;
         const p = tz.place(isNum(setting) && setting !== TZ_AUTO ? setting : this.config.utcOffsetMinutes);
         return p ? [p.lat, p.lon] : [tz.FALLBACK.lat, tz.FALLBACK.lon];
-    }
-
-    /** Today's weather (shared/weather.js, Zeiger addition): {{wxIcon}} the icon font's letter, {{wxText}} the day's
-     *  weather in a word or two (or why there is none), {{wxLine}} "H 18°  L 7°   RAIN 40%", {{wxHi}} {{wxLo}} {{wxNow}}
-     *  (° in the units setting), {{wxRain}} (%). Empty or -- while there's no forecast for today. */
-    _wxToken(tok) {
-        const t = this.wx && this.wx.wants('layout') ? this.wx.today() : null, us = this.setting('units') === 'us';
-        const deg = (v) => (isNum(v) ? String(Math.round(us ? v * 9 / 5 + 32 : v)) : '--');
-        switch (tok) {
-            case 'wxIcon': return t ? t.icon : '';
-            case 'wxText':
-                if (t) return t.word;
-                if (!this.wx || !this.wx.wants('layout')) return '';
-                return this.wx.state === 'offline' ? 'NO INTERNET' : this.wx.state === 'error' ? 'NO FORECAST' : '';
-            case 'wxLine': return t ? 'H ' + deg(t.hi) + '°  L ' + deg(t.lo) + '°' + (isNum(t.rain) ? '   RAIN ' + Math.round(t.rain) + '%' : '') : '';
-            case 'wxHi': return deg(t && t.hi);
-            case 'wxLo': return deg(t && t.lo);
-            case 'wxNow': return deg(t && t.now);
-            case 'wxRain': return t && isNum(t.rain) ? String(Math.round(t.rain)) : '--';
-            default: return '--';
-        }
     }
 
     /**
@@ -3260,7 +3264,15 @@ class HudApp {
      * anything, at most REFUSED_RETRIES times until something else rebuilds.
      */
     _refusedRetry() {
-        if (this.retryT || (this.retries || 0) >= REFUSED_RETRIES) return;
+        if (!this.started || this.retryT) return;
+        if (this.retries >= REFUSED_RETRIES) {
+            // No complete layout after releasing the previous theme. Do
+            // not leave a partial cluster up or retry until the next choice.
+            if (this.ctx.panelFailed && this.activeName !== 'off') {
+                this.ctx.panelFailed(this.activeName + ': renderer out of resources');
+            }
+            return;
+        }
         this.retries = (this.retries || 0) + 1;
         this.retryT = setTimeout(() => this._guard('retry', () => {
             this.retryT = null;
@@ -3295,6 +3307,8 @@ class HudApp {
         this.widgets.clear();
         this.sheets = [];
         this.pixelBytes = 0;
+        clearTimeout(this.limitTimer);
+        this.limitTimer = null;
         this.layerStates = new Map();
         this.refused = null;
         clearTimeout(this.statusAskT); this.statusAskT = null;
@@ -3310,7 +3324,6 @@ class HudApp {
         this.mapLayout = false;
         this.mapAlways = false;
         this.mapShown = this.setting('mapUp');
-        if (this.wx) this.wx.want(false);    // the layout below asks again
         if (name === 'off') {
             this._dropOld(old, null);
             pictures.keepOnly([]);
@@ -3395,7 +3408,6 @@ class HudApp {
         this._wazeWant();
         // the layout's Lighting setting, if it has one ("nightSetting"): read by "@night" from here on
         this.nightKey = typeof layout.nightSetting === 'string' ? layout.nightSetting : null;
-        if (this.wx) this.wx.want(layout.wantsWeather === true && this.setting('weather') !== false);
         this.layoutSlots = layout.slots || [];
         // "themeBy": { "setting", "themes": { value: theme } }: the palette by a setting (Vintage's colour, Zeiger 0.50.4)
         const tb = layout.themeBy && layout.themeBy.themes ? layout.themeBy.themes[this._look(layout.themeBy.setting)] : null;
